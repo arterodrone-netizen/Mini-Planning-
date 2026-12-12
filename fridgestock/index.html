@@ -116,10 +116,15 @@ main .wrap{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap
 .phead{display:flex;align-items:center;gap:12px;padding:16px 16px 10px;position:relative;z-index:2}
 .phead h2{margin:0;font-size:22px;flex:1;line-height:1.1}
 .phead h2 small{display:block;font-size:13px;font-weight:400;opacity:.75}
-.close{border:0;border-radius:14px;min-width:46px;min-height:46px;font-size:22px;font-weight:700;background:rgba(255,255,255,.7);color:#14201a;box-shadow:0 4px 0 rgba(0,0,0,.18)}
-.close:active{transform:translateY(4px);box-shadow:none}
-.pbody{flex:1;overflow-y:auto;padding:8px 14px calc(24px + env(safe-area-inset-bottom));position:relative;z-index:1}
-.padd{display:block;margin:6px auto 0;border:2px dashed currentColor;background:transparent;border-radius:16px;padding:10px 18px;min-height:46px;font-weight:600;opacity:.8}
+.pbody{flex:1;overflow-y:auto;padding:8px 14px 16px;position:relative;z-index:1}
+/* barre du bas : à portée de pouce */
+.pfoot{position:relative;z-index:2;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;padding:12px 14px calc(14px + env(safe-area-inset-bottom));
+  background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-top:1px solid rgba(0,0,0,.08)}
+.pfoot button{border:0;border-radius:18px;min-height:58px;font-size:17px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px}
+.pfoot .close{background:var(--ink);color:var(--bg);box-shadow:0 4px 0 rgba(0,0,0,.35)}
+.pfoot .padd{background:var(--red);color:#fff;box-shadow:0 4px 0 var(--reddk)}
+.pfoot button:active{transform:translateY(4px);box-shadow:none}
+.pfoot svg{width:20px;height:20px}
 /* porte */
 .panel.door{background:linear-gradient(90deg,#f7f9f8,#eef2f0);color:#14201a;border-left:10px solid #dfe5e2}
 .panel.door .shelf{margin-bottom:34px}
@@ -255,18 +260,21 @@ input,select{border:2px solid var(--line);background:var(--card);border-radius:1
 
 <div class="scrim" id="scrim"></div>
 <section class="panel door" id="p-porte" aria-label="Porte du frigo" inert>
-  <div class="phead"><h2>La porte<small>Bouteilles, œufs, jus, sauces</small></h2><button type="button" class="close" data-close aria-label="Fermer la porte">✕</button></div>
-  <div class="pbody"><div data-shelves="porte"></div><button type="button" class="padd" data-add="porte">+ Ranger dans la porte</button></div>
+  <div class="phead"><h2>La porte<small>Bouteilles, œufs, jus, sauces</small></h2></div>
+  <div class="pbody"><div data-shelves="porte"></div></div>
+  <div class="pfoot"><button type="button" class="padd" data-add="porte" aria-label="Ranger dans la porte">+ Ranger</button><button type="button" class="close" data-close aria-label="Fermer la porte"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>Fermer</button></div>
 </section>
 <section class="panel freeze" id="p-congel" aria-label="Congélateur" inert>
   <svg class="icicles" id="icicles" preserveAspectRatio="none" viewBox="0 0 600 70" aria-hidden="true"></svg>
   <div class="frost"></div>
-  <div class="phead"><h2>Le congélateur<small>Surgelés et glaces</small></h2><button type="button" class="close" data-close aria-label="Fermer le congélateur">✕</button></div>
-  <div class="pbody"><div data-shelves="congel"></div><button type="button" class="padd" data-add="congel">+ Ranger au congélateur</button></div>
+  <div class="phead"><h2>Le congélateur<small>Surgelés et glaces</small></h2></div>
+  <div class="pbody"><div data-shelves="congel"></div></div>
+  <div class="pfoot"><button type="button" class="padd" data-add="congel" aria-label="Ranger au congélateur">+ Ranger</button><button type="button" class="close" data-close aria-label="Fermer le congélateur"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>Fermer</button></div>
 </section>
 <section class="panel pantry" id="p-placard" aria-label="Placard" inert>
-  <div class="phead"><h2>Le placard<small>Pâtes, riz, conserves, pain</small></h2><button type="button" class="close" data-close aria-label="Fermer le placard">✕</button></div>
-  <div class="pbody"><div data-shelves="placard"></div><button type="button" class="padd" data-add="placard">+ Ranger dans le placard</button></div>
+  <div class="phead"><h2>Le placard<small>Pâtes, riz, conserves, pain</small></h2></div>
+  <div class="pbody"><div data-shelves="placard"></div></div>
+  <div class="pfoot"><button type="button" class="padd" data-add="placard" aria-label="Ranger dans le placard">+ Ranger</button><button type="button" class="close" data-close aria-label="Fermer le placard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>Fermer</button></div>
 </section>
 
 <dialog id="dlg"><form id="frm" class="dlgin" method="dialog">
@@ -443,6 +451,14 @@ document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openPanel(b.da
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>closePanel());
 document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>openForm(null,b.dataset.add));
 $('scrim').onclick=()=>closePanel();
+document.querySelectorAll('.panel').forEach(p=>{let x0=null,y0=0;
+  p.addEventListener('touchstart',e=>{const t=e.touches[0];x0=t.clientX;y0=t.clientY;p.style.transition='none'},{passive:true});
+  p.addEventListener('touchmove',e=>{if(x0===null)return;const t=e.touches[0],dx=t.clientX-x0,dy=t.clientY-y0;
+    if(Math.abs(dy)>Math.abs(dx)&&dx<30){x0=null;p.style.transform='';p.style.transition='';return}
+    if(dx>0)p.style.transform=`translateX(${dx}px)`},{passive:true});
+  p.addEventListener('touchend',e=>{if(x0===null){p.style.transition='';return}const dx=e.changedTouches[0].clientX-x0;x0=null;
+    p.style.transition='';p.style.transform='';if(dx>90)closePanel()});
+});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&openLoc&&!document.querySelector('dialog[open]'))closePanel()});
 // stalactites du congélateur
 {let d='M0 0H600V6',x=600;while(x>0){const w=10+Math.random()*16,h=14+Math.random()*48;d+=`L${(x-w/2).toFixed(1)} ${h.toFixed(1)}L${(x-w).toFixed(1)} 6`;x-=w}d+='L0 6Z';

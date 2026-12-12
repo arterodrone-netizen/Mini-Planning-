@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Fridgestock</title>
-<meta name="claude:search" content="Fridgestock, application de gestion du frigo : on note les produits du réfrigérateur, du congélateur et du placard avec leur date de péremption, et l'app signale ce qu'il faut manger en premier. Elle propose des recettes avec ce qui reste et compte les produits mangés ou jetés. Un frigo dessiné, blanc et rouge tomate, avec des étagères de produits. Anti-gaspillage, inventaire alimentaire, suivi des dates limites.">
+<meta name="claude:search" content="Fridgestock, application de gestion du frigo : on note les produits du réfrigérateur, du congélateur et du placard avec leur date de péremption, et l'app signale ce qu'il faut manger en premier. Elle propose des recettes avec ce qui reste et compte les produits mangés ou jetés. Un frigo dessiné, blanc et rouge tomate, avec un titre givré et enneigé, avec des étagères de produits. Anti-gaspillage, inventaire alimentaire, suivi des dates limites.">
 <meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Fridgestock">
@@ -25,9 +25,20 @@ button{cursor:pointer}
 :focus-visible{outline:3px solid var(--red);outline-offset:2px}
 .band{padding:clamp(20px,3vw,40px) max(4vw,16px,env(safe-area-inset-right,0px)) clamp(20px,3vw,40px) max(4vw,16px,env(safe-area-inset-left,0px))}
 .wrap{max-width:1240px;margin:0 auto}
-header{background:var(--red);color:#fff;padding-top:max(20px,env(safe-area-inset-top))}
+header{background:var(--red);color:#fff;padding-top:max(20px,env(safe-area-inset-top));position:relative;overflow:hidden}
+header .wrap{position:relative;z-index:1}
+.flake{position:absolute;top:-10px;border-radius:50%;background:#fff;opacity:.75;animation:fall linear infinite;pointer-events:none}
+@keyframes fall{to{transform:translate(var(--dx),260px)}}
+@media(prefers-reduced-motion:reduce){.flake{display:none}}
 header .wrap{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px 24px}
-h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0;font-weight:700}
+h1{font-size:clamp(38px,7vw,60px);line-height:1.05;margin:0 0 .12em;font-weight:700;letter-spacing:.01em;filter:drop-shadow(0 .05em 0 rgba(110,15,8,.45))}
+h1 span{position:relative;display:inline-block;color:transparent;-webkit-background-clip:text;background-clip:text;
+ background-image:radial-gradient(circle at 30% 40%,#fff 0 .7px,transparent 1.3px),radial-gradient(circle at 70% 75%,rgba(255,255,255,.85) 0 .6px,transparent 1.2px),linear-gradient(170deg,#fff 0 28%,#e3f6ff 48%,#a9def5 78%,#7cc6ea);
+ background-size:7px 8px,11px 9px,100% 100%}
+h1 span.a::before,h1 span.x::before{content:"";position:absolute;left:-2%;right:-2%;height:.15em;background:#fff;border-radius:60% 55% 45% 50%/90% 85% 35% 40%;box-shadow:0 .03em 0 #cfeaf7}
+h1 span.a::before{top:.13em}h1 span.x::before{top:.26em;height:.12em;left:4%;right:4%}
+h1 span.drip::after{content:"";position:absolute;left:18%;width:64%;top:calc(100% - .2em);height:.26em;background:linear-gradient(#fff,#bfe6f8);
+ clip-path:polygon(0 0,100% 0,92% 30%,84% 0,74% 85%,62% 0,50% 45%,40% 0,28% 100%,16% 0,8% 40%)}
 #sum{margin:6px 0 0;font-size:18px;max-width:60ch}
 #addBtn{background:#fff;color:#c5261b;border:0;border-radius:999px;padding:12px 22px;font-weight:600;min-height:48px;box-shadow:0 3px 0 rgba(0,0,0,.18)}
 main .wrap{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:28px;align-items:start}
@@ -98,7 +109,7 @@ input,select{border:2px solid var(--line);background:var(--card);border-radius:1
 </head>
 <body>
 <header class="band"><div class="wrap">
-  <div><h1>Fridgestock</h1><p id="sum">Ton frigo est vide pour l'instant.</p></div>
+  <div><h1 aria-label="Fridgestock"><span class="a" aria-hidden="true">F</span><span class="x drip" aria-hidden="true">r</span><span aria-hidden="true">i</span><span class="a drip" aria-hidden="true">d</span><span aria-hidden="true">g</span><span class="x" aria-hidden="true">e</span><span class="drip" aria-hidden="true">s</span><span class="a" aria-hidden="true">t</span><span class="x drip" aria-hidden="true">o</span><span class="x" aria-hidden="true">c</span><span class="a" aria-hidden="true">k</span></h1><p id="sum">Ton frigo est vide pour l'instant.</p></div>
   <button id="addBtn" type="button">+ Ajouter un produit</button>
 </div></header>
 
@@ -291,6 +302,8 @@ $('list').onclick=e=>{
   if(b.dataset.a==='edit')openForm(items.find(i=>i.id===id));else consume(id,b.dataset.a);
 };
 
+{const h=document.querySelector('header');for(let i=0;i<18;i++){const f=document.createElement('i');f.className='flake';const z=2+Math.random()*4;
+f.style.cssText=`left:${Math.random()*100}%;width:${z}px;height:${z}px;--dx:${(Math.random()*40-20).toFixed(0)}px;animation-duration:${(6+Math.random()*8).toFixed(1)}s;animation-delay:-${(Math.random()*14).toFixed(1)}s`;h.appendChild(f)}}
 render();
 // passage à minuit : les jours restants se mettent à jour
 let day=ymd(today());setInterval(()=>{if(ymd(today())!==day){day=ymd(today());render()}},60000);

@@ -36,10 +36,17 @@ button:active,button.press{transform:translateY(2px) scale(.96);filter:brightnes
 .wrap{max-width:1240px;margin:0 auto}
 .px{padding-left:max(16px,4vw,env(safe-area-inset-left,0px));padding-right:max(16px,4vw,env(safe-area-inset-right,0px))}
 
-/* ---------- en-tête léger, sans bandeau ---------- */
-header{position:fixed;top:0;left:0;right:0;z-index:40;padding-top:env(safe-area-inset-top);background:var(--bg);border-bottom:1px solid transparent;transition:border-color .2s,box-shadow .2s,background-color .2s}
-header.scrolled{background:color-mix(in srgb,var(--bg) 80%,transparent);-webkit-backdrop-filter:saturate(1.6) blur(14px);backdrop-filter:saturate(1.6) blur(14px);border-bottom-color:var(--line);box-shadow:0 8px 20px -14px rgba(0,0,0,.35)}
-header .wrap{display:grid;grid-template-columns:46px minmax(0,1fr) 46px;align-items:center;gap:8px;padding-top:8px;padding-bottom:8px}
+/* ---------- en-tête léger, sans bandeau ----------
+   Au défilement, rien ne change de taille dans la page : seuls le fond, le logo et le « + »
+   glissent et rétrécissent (translate / scale), ce que le téléphone anime sans effort. */
+:root{--hd:24px}
+header{position:fixed;top:0;left:0;right:0;z-index:40;padding-top:env(safe-area-inset-top);pointer-events:none}
+header .wrap{position:relative;display:grid;grid-template-columns:46px minmax(0,1fr) 46px;align-items:center;gap:8px;padding-top:8px;padding-bottom:8px}
+header .wrap>*{pointer-events:auto}
+.hbg{position:absolute;left:0;right:0;top:0;bottom:0;background:var(--bg);pointer-events:none;
+  transition:translate .45s cubic-bezier(.22,1,.36,1);will-change:translate}
+.hbg::after{content:"";position:absolute;left:0;right:0;bottom:0;height:16px;translate:0 100%;opacity:0;
+  background:linear-gradient(rgba(0,0,0,.10),transparent);border-top:1px solid var(--line);transition:opacity .3s}
 .brand{grid-column:2;justify-self:center;display:flex;align-items:center;gap:10px;border:0;background:transparent;border-radius:16px;padding:4px 10px;color:var(--ink)}
 .brand:active,.brand.press{transform:scale(.95);filter:none}
 .logo{width:38px;height:38px;flex:none;filter:drop-shadow(0 3px 0 rgba(197,38,27,.25))}
@@ -49,16 +56,12 @@ header .wrap{display:grid;grid-template-columns:46px minmax(0,1fr) 46px;align-it
 #addBtn{grid-column:3;width:46px;height:46px;padding:0;border:0;border-radius:50%;background:var(--red);color:#fff;font-size:28px;font-weight:600;line-height:1;
   display:grid;place-items:center;box-shadow:0 4px 0 var(--reddk),0 8px 14px -6px rgba(197,38,27,.5)}
 #addBtn:active,#addBtn.press{transform:translateY(4px);box-shadow:0 0 0 var(--reddk)}
-header .wrap{transition:padding .28s ease,gap .28s ease}
-.logo,.wordmark{transition:width .28s ease,height .28s ease,font-size .28s ease}
-.brand{transition:padding .28s ease,gap .28s ease,transform .3s cubic-bezier(.2,.8,.2,1)}
-#addBtn{transition:width .28s ease,height .28s ease,font-size .28s ease,box-shadow .1s,transform .3s cubic-bezier(.2,.8,.2,1)}
-header.mini .wrap{grid-template-columns:minmax(0,1fr) auto auto minmax(0,1fr);gap:6px;padding-top:4px;padding-bottom:4px}
-header.mini .brand{grid-column:2;padding:2px 4px;gap:6px}
-header.mini .logo{width:24px;height:24px;filter:none}
-header.mini .wordmark{font-size:17px}
-header.mini #addBtn{grid-column:3;width:30px;height:30px;font-size:20px;box-shadow:0 2px 0 var(--reddk)}
-@media(prefers-reduced-motion:reduce){header,header *{transition:none!important}}
+.brand,#addBtn{transition:translate .45s cubic-bezier(.22,1,.36,1),scale .45s cubic-bezier(.22,1,.36,1),transform .09s ease,box-shadow .09s;will-change:translate,scale}
+header.mini .hbg{translate:0 calc(-1 * var(--hd))}
+header.mini .hbg::after{opacity:1}
+header.mini .brand{translate:var(--bx,0) calc(var(--hd) / -2);scale:.64}
+header.mini #addBtn{translate:var(--ax,0) calc(var(--hd) / -2);scale:.66}
+@media(prefers-reduced-motion:reduce){.hbg,.hbg::after,.brand,#addBtn{transition:none}}
 
 /* ---------- appui long : grosse croix pour supprimer ---------- */
 .tile{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -116,9 +119,9 @@ main .wrap{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap
 .empty b{display:block;color:var(--ink);font-size:19px;margin-bottom:4px}
 
 /* ---------- panneaux qui glissent (porte, congélateur, placard) ---------- */
-.scrim{position:fixed;left:0;right:0;bottom:0;top:var(--hh);background:rgba(10,20,15,.4);opacity:0;pointer-events:none;transition:opacity .3s;z-index:30}
+.scrim{position:fixed;left:0;right:0;bottom:0;top:calc(var(--hh) - var(--hd));background:rgba(10,20,15,.4);opacity:0;pointer-events:none;transition:opacity .3s;z-index:30}
 .scrim.on{opacity:1;pointer-events:auto}
-.panel{position:fixed;top:var(--hh);right:0;bottom:0;width:min(620px,100%);z-index:35;transform:translateX(105%);transition:transform .42s cubic-bezier(.2,.8,.2,1);
+.panel{position:fixed;top:calc(var(--hh) - var(--hd));padding-top:var(--hd);right:0;bottom:0;width:min(620px,100%);z-index:35;transform:translateX(105%);transition:transform .42s cubic-bezier(.2,.8,.2,1);
   display:flex;flex-direction:column;border-radius:26px 0 0 0;overflow:hidden;box-shadow:-12px 0 30px rgba(0,0,0,.25)}
 .panel.on{transform:none}
 @media(prefers-reduced-motion:reduce){.panel,.scrim{transition:none}}
@@ -142,7 +145,7 @@ main .wrap{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap
 .panel.door .tile{background:#fff;color:#14201a}
 /* congélateur */
 .panel.freeze{background:radial-gradient(120% 60% at 0 0,#ffffff 0,transparent 40%),radial-gradient(120% 60% at 100% 100%,#ffffff 0,transparent 35%),linear-gradient(var(--ice1),var(--ice2));color:var(--ink)}
-.icicles{position:absolute;left:0;right:0;top:0;height:70px;z-index:3;pointer-events:none}
+.icicles{position:absolute;left:0;right:0;top:var(--hd);height:70px;z-index:3;pointer-events:none}
 .panel.freeze .phead{padding-top:40px}
 .panel.freeze .shelf::after{background:linear-gradient(#ffffff,#b9e2f7);height:12px;box-shadow:0 4px 0 rgba(60,140,190,.25)}
 .panel.freeze .tile{background:linear-gradient(#ffffff,#eef8ff);color:#14201a;box-shadow:0 3px 0 #a9d4ee}
@@ -231,7 +234,7 @@ input,select{border:2px solid var(--line);background:var(--card);border-radius:1
 </style>
 </head>
 <body>
-<header id="hdr"><div class="wrap px">
+<header id="hdr"><div class="hbg"></div><div class="wrap px">
   <button class="brand" id="home" type="button" aria-label="Fridgestock, revenir à l'accueil">
     <svg class="logo" viewBox="0 0 200 200" aria-hidden="true"><rect width="200" height="200" rx="50" fill="#ff4b3e"/><rect x="62" y="38" width="76" height="124" rx="16" fill="none" stroke="#fff" stroke-width="11"/><path d="M62 84h76" stroke="#fff" stroke-width="11"/><path d="M120 56v12M120 100v24" stroke="#fff" stroke-width="10" stroke-linecap="round"/></svg>
     <span class="wordmark">Fridgestock</span>
@@ -618,20 +621,21 @@ $('addBtn').onclick=()=>openForm();
 $('snackU').onclick=()=>{if(undo){undo();undo=null}$('snack').classList.remove('on')};
 
 /* ---------- hauteur de l'en-tête, flocons, minuit ---------- */
-// la barre rétrécit dès qu'on descend, et ne reprend sa taille qu'en haut de la page
-const reduceMo=matchMedia('(prefers-reduced-motion: reduce)');
-function setMini(on){const h=$('hdr');if(h.classList.contains('mini')===on)return;
-  const els=[$('home'),$('addBtn')],r0=els.map(e=>e.getBoundingClientRect());
-  h.classList.toggle('mini',on);h.classList.toggle('scrolled',on);
-  if(reduceMo.matches)return;
-  els.forEach((e,i)=>{const r1=e.getBoundingClientRect();e.style.transition='none';e.style.transform=`translate(${r0[i].left-r1.left}px,${r0[i].top-r1.top}px)`});
-  els.forEach(e=>{e.offsetWidth;e.style.transition='';e.style.transform=''})}
-function updMini(){const pb=openLoc?$('p-'+openLoc)?.querySelector('.pbody'):null;const y=pb?pb.scrollTop:scrollY;
-  const on=$('hdr').classList.contains('mini');if(!on&&y>12)setMini(true);else if(on&&y<=2)setMini(false)}
+// la barre rétrécit dès qu'on descend et ne reprend sa taille qu'en haut de la page.
+// Les positions de destination sont calculées une fois (au chargement / redimensionnement),
+// jamais pendant le défilement : seul un changement de classe a lieu en défilant.
+function placeMini(){const h=$('hdr'),b=$('home'),a=$('addBtn'),W=h.clientWidth,bs=.64,as=.66,gap=6;
+  const T=b.offsetWidth*bs+gap+a.offsetWidth*as,x0=(W-T)/2;
+  const bx=x0+b.offsetWidth*bs/2-(b.offsetLeft+b.offsetWidth/2),ax=x0+b.offsetWidth*bs+gap+a.offsetWidth*as/2-(a.offsetLeft+a.offsetWidth/2);
+  h.style.setProperty('--bx',bx.toFixed(1)+'px');h.style.setProperty('--ax',ax.toFixed(1)+'px')}
+let miniOn=false,miniQ=false;
+function updMini(){if(miniQ)return;miniQ=true;requestAnimationFrame(()=>{miniQ=false;
+  const pb=openLoc?$('p-'+openLoc)?.querySelector('.pbody'):null,y=pb?pb.scrollTop:scrollY;
+  const on=miniOn?y>2:y>12;if(on!==miniOn){miniOn=on;$('hdr').classList.toggle('mini',on)}})}
 addEventListener('scroll',updMini,{passive:true});
 document.querySelectorAll('.pbody').forEach(pb=>pb.addEventListener('scroll',updMini,{passive:true}));
-const setHH=()=>{const h=$('hdr').offsetHeight;document.documentElement.style.setProperty('--hh',h+'px');
-  if(!$('hdr').classList.contains('mini'))document.body.style.paddingTop=h+'px'};
+const setHH=()=>{const h=$('hdr').offsetHeight;document.documentElement.style.setProperty('--hh',h+'px');document.body.style.paddingTop=h+'px';placeMini()};
+document.fonts?.ready.then(setHH);
 new ResizeObserver(setHH).observe($('hdr'));setHH();
 let lastW=0;new ResizeObserver(()=>{const w=$('shelves').clientWidth;if(Math.abs(w-lastW)>20){lastW=w;paintShelves()}}).observe($('shelves'));
 

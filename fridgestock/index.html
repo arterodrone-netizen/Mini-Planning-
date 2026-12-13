@@ -21,23 +21,23 @@
 --red:#ff4b3e;--reddk:#c5261b;--redbtn:#d93025;--redbtndk:#a51f17;--redink:#c5261b;--green:#1b7340;--amber:#965a00;
 --body:#f4f7f6;--liner:#e6f0ec;--glass:rgba(170,205,215,.55);
 --ice1:#e8f6ff;--ice2:#cdeafc;--wood1:#f3e4cc;--wood2:#e2c9a3;
---killbg:rgba(255,255,255,.62);--foot:rgba(255,255,255,.86);
+--killbg:rgba(255,255,255,.62);--foot:rgba(255,255,255,.86);--tapbg:#fde2df;--tapink:#a51f17;
 --hh:64px}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;
 --bg:#0f1714;--ink:#eef4f0;--soft:#a3b3ab;--box:#18231e;--line:#2a3832;--card:#1d2a24;
 --redink:#ff8278;--green:#58c987;--amber:#ffb547;--body:#1a2520;--liner:#121c18;--glass:rgba(120,170,185,.35);
---ice1:#0f2230;--ice2:#16324a;--wood1:#2b2116;--wood2:#3a2c1c;--killbg:rgba(29,42,36,.62);--foot:rgba(15,23,20,.9)}}
+--ice1:#0f2230;--ice2:#16324a;--wood1:#2b2116;--wood2:#3a2c1c;--killbg:rgba(29,42,36,.62);--foot:rgba(15,23,20,.9);--tapbg:#4a1d19;--tapink:#ffb3ac}}
 :root[data-theme=dark]{color-scheme:dark;
 --bg:#0f1714;--ink:#eef4f0;--soft:#a3b3ab;--box:#18231e;--line:#2a3832;--card:#1d2a24;
 --redink:#ff8278;--green:#58c987;--amber:#ffb547;--body:#1a2520;--liner:#121c18;--glass:rgba(120,170,185,.35);
---ice1:#0f2230;--ice2:#16324a;--wood1:#2b2116;--wood2:#3a2c1c;--killbg:rgba(29,42,36,.62);--foot:rgba(15,23,20,.9)}
+--ice1:#0f2230;--ice2:#16324a;--wood1:#2b2116;--wood2:#3a2c1c;--killbg:rgba(29,42,36,.62);--foot:rgba(15,23,20,.9);--tapbg:#4a1d19;--tapink:#ffb3ac}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom)}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .09s ease,box-shadow .09s ease,filter .09s}
 /* tous les boutons s'enfoncent */
-button:active,button.press{transform:translateY(2px) scale(.96);filter:brightness(.95)}
+button:active,button.press,button.tap{transform:translateY(2px) scale(.96);filter:brightness(.95)}
 @media(prefers-reduced-motion:reduce){button{transition:none}}
 :focus-visible{outline:3px solid var(--red);outline-offset:2px}
 .wrap{max-width:1240px;margin:0 auto}
@@ -170,7 +170,7 @@ main .wrap{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap
 .phead{display:flex;align-items:center;gap:12px;padding:16px 16px 10px;position:relative;z-index:2}
 .phead h2{margin:0;font-size:22px;flex:1;line-height:1.1}
 .phead h2 small{display:block;font-size:13px;font-weight:400;opacity:.75}
-.pbody{flex:1;overflow-y:auto;padding:8px 14px 16px;position:relative;z-index:1}
+.pbody{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:8px 14px 16px;position:relative;z-index:1}
 /* barre du bas : à portée de pouce */
 .pfoot{position:relative;z-index:2;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;padding:12px 14px calc(14px + env(safe-area-inset-bottom));
   background:var(--foot);border-top:1px solid rgba(0,0,0,.08)}
@@ -208,7 +208,7 @@ aside section{margin-bottom:28px}
 .day b{font-size:17px;color:var(--ink);line-height:1.2}
 .day .dots{display:flex;gap:3px;margin-top:4px;min-height:8px}
 .day .dots i{width:8px;height:8px;border-radius:50%}
-.day[aria-pressed=true]{background:var(--ink);color:var(--bg)}.day[aria-pressed=true] b{color:var(--bg)}
+.day[aria-pressed=true]{background:var(--redbtn);color:#fff;box-shadow:0 3px 0 var(--redbtndk)}.day[aria-pressed=true] b,.day[aria-pressed=true] *{color:#fff}
 .wl{list-style:none;margin:0;padding:0}
 .wl li{display:grid;grid-template-columns:92px minmax(0,1fr);gap:10px;padding:9px 0;border-bottom:1px solid var(--line);align-items:baseline}
 .wl em{font-style:normal;font-weight:600;font-size:14px}
@@ -222,10 +222,13 @@ aside section{margin-bottom:28px}
 .ing li::before{content:"";position:absolute;left:4px;top:12px;width:14px;height:14px;border-radius:50%;border:2px solid var(--line)}
 .ing li.have::before{background:var(--green);border-color:var(--green)}
 .ing li.have{font-weight:600}
+.base{margin:0;padding:0 0 0 20px;color:var(--soft)}.base li{padding:3px 0}
+.rtimes{display:flex;gap:8px}.rtimes span{flex:1;background:var(--box);border-radius:12px;padding:8px 6px;text-align:center;font-size:13px;color:var(--soft)}.rtimes b{display:block;font-size:16px;color:var(--ink)}
+.rtip{background:var(--box);border-radius:14px;padding:12px 14px;border-left:4px solid var(--redbtn)}.rtip b{display:block;margin-bottom:4px}
 .steps{margin:0;padding:0;list-style:none;counter-reset:s}
 .steps li{counter-increment:s;position:relative;padding:8px 0 10px 42px}
 .steps li::before{content:counter(s);position:absolute;left:0;top:6px;width:30px;height:30px;border-radius:50%;background:var(--redbtn);color:#fff;font-weight:700;display:grid;place-items:center;font-size:15px}
-#recDlg .dlgin{max-height:88vh;overflow-y:auto;padding-bottom:0}
+#recDlg .dlgin{max-height:88vh;overflow-y:auto;overscroll-behavior:contain;padding-bottom:0}
 #recDlg .foot{position:sticky;bottom:0;margin:0 -20px;padding:12px 20px calc(14px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
 .rc b{display:block;font-size:17px}
 .rc .u{color:var(--green);font-size:14px}.rc .m{color:var(--soft);font-size:14px}
@@ -241,6 +244,16 @@ aside section{margin-bottom:28px}
 /* ---------- fenêtres ---------- */
 dialog{border:0;border-radius:26px 26px 0 0;padding:0;width:100%;max-width:560px;margin:auto auto 0;background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
 @media(min-width:700px){dialog{border-radius:26px;margin:auto}}
+dialog{overscroll-behavior:contain}
+/* boutons neutres : ils se colorent au toucher pour qu'on voie qu'on a bien appuyé */
+.quick button,.day,.pill,.lnk,.rc,.sres button,.btn3:not(.eat):not(.was),.del{transition:background-color .15s,color .15s,border-color .15s,box-shadow .15s,transform .1s}
+.quick button[aria-pressed=true]{background:var(--redbtn);color:#fff;box-shadow:0 3px 0 var(--redbtndk)}
+.quick button:not([aria-pressed=true]):active,.quick button.tap:not([aria-pressed=true]),.day:not([aria-pressed=true]):active,.day.tap:not([aria-pressed=true]),
+.lnk:active,.lnk.tap,.rc:active,.rc.tap,.sres button:active,.sres button.tap,.btn3:not(.eat):not(.was):active,.btn3.tap:not(.eat):not(.was),.del:active,.del.tap{background:var(--tapbg);color:var(--tapink)}
+.day:not([aria-pressed=true]):active b,.day.tap:not([aria-pressed=true]) b,.rc:active .note,.rc.tap .note,.rc:active .m,.rc.tap .m,.sres button:active .note,.sres button.tap .note{color:var(--tapink)}
+.pill:active,.pill.tap{background:var(--tapbg);color:var(--tapink);border-color:var(--redbtn)}
+.side:active,.side.tap{box-shadow:0 0 0 3px var(--redbtn)}
+.day[aria-pressed=true] .dots i{box-shadow:0 0 0 1.5px #fff}
 dialog::backdrop{background:rgba(10,20,15,.5)}
 dialog[open]{animation:pop .28s cubic-bezier(.2,.8,.2,1)}
 @keyframes pop{from{transform:translateY(30px) scale(.97);opacity:0}}
@@ -419,23 +432,158 @@ const KNOWN=[
 ['confiture',60,'autre','frigo','🍯'],['miel',365,'autre','placard','🍯'],['chocolat',180,'autre','placard','🍫'],['conserve',365,'autre','placard','🥫'],['café',180,'autre','placard','☕'],
 ['thé',365,'autre','placard','🍵'],['huile',365,'autre','placard','🫒'],['olives',30,'autre','frigo','🫒'],['cornichons',60,'autre','frigo','🥒'],['houmous',5,'autre','frigo','🥣'],
 ['tofu',7,'autre','frigo','🥣'],['glace',180,'autre','congel','🍨'],['pizza',180,'autre','congel','🍕'],['frites',180,'feculent','congel','🍟'],['glaçons',365,'boisson','congel','🧊']];
-// recettes : ingrédients donnés par leur nom de référence (voir KNOWN)
-const RECIPES=[['Omelette garnie','10 min',['œufs','fromage','champignons','jambon','tomate']],
-['Quiche lorraine','45 min',['œufs','crème fraîche','lardons','pâte brisée','lait']],
-['Gratin de légumes','40 min',['courgette','crème fraîche','fromage','pomme de terre','aubergine']],
-['Soupe de légumes','30 min',['carotte','poireau','pomme de terre','courgette','oignon']],
-['Salade composée','10 min',['salade','tomate','concombre','œufs','fromage']],
-['Pâtes carbonara','15 min',['pâtes','lardons','œufs','crème fraîche','fromage']],
-['Smoothie','5 min',['banane','yaourt','lait','fraises','pomme']],
-['Pain perdu','15 min',['pain','œufs','lait','beurre']],
-['Croque-monsieur','15 min',['pain','jambon','fromage','beurre']],
-['Riz cantonais','20 min',['riz','œufs','jambon','petits pois','oignon']],
-['Poêlée de poulet','25 min',['poulet','poivron','oignon','courgette']],
-['Compote maison','20 min',['pomme','poire','banane','citron']],
-['Ratatouille','50 min',['courgette','aubergine','poivron','tomate','oignon']],
-['Gâteau au yaourt','40 min',['yaourt','œufs','farine','beurre']],
-['Fajitas','25 min',['poulet','poivron','oignon','tortillas','crème fraîche']],
-['Saumon et riz citronné','20 min',['saumon','riz','citron','crème fraîche']]];
+// recettes : n nom, s portions, p/c/r préparation/cuisson/repos (min), t matériel,
+// i ingrédients principaux [texte, nom de référence (voir KNOWN)], b à avoir aussi (placard), e étapes, x bon à savoir
+const REC=[
+{n:'Omelette garnie',s:'2 pers.',p:10,c:10,r:0,t:['Poêle antiadhésive de 24 cm','Saladier','Fourchette','Spatule'],
+ i:[['4 œufs','œufs'],['40 g de fromage râpé (emmental ou comté)','fromage'],['150 g de champignons de Paris','champignons'],['1 tranche de jambon blanc','jambon'],['1 tomate','tomate']],
+ b:['15 g de beurre','Sel, poivre'],
+ e:['Essuie les champignons avec un papier humide et coupe-les en lamelles de 3 mm. Coupe la tomate en dés de 1 cm en retirant les pépins, et le jambon en lanières.',
+  'Fais fondre la moitié du beurre dans la poêle à feu moyen-vif. Fais sauter les champignons 5 à 6 min, jusqu\'à ce que leur eau soit évaporée et qu\'ils soient dorés. Ajoute la tomate 1 min, sale un peu, puis réserve dans une assiette.',
+  'Casse les œufs dans le saladier, ajoute une pincée de sel et du poivre, et bats 30 s à la fourchette, juste pour mélanger les blancs et les jaunes.',
+  'Baisse à feu moyen. Fais fondre le reste du beurre jusqu\'à ce qu\'il mousse, sans le laisser brunir, puis verse les œufs. Pendant 1 min, ramène les bords déjà pris vers le centre avec la spatule.',
+  'Quand le dessus est encore un peu baveux (2 à 3 min en tout), répartis les légumes, le jambon et le fromage sur une moitié. Laisse 30 s, plie l\'omelette en deux et fais-la glisser dans l\'assiette.'],
+ x:'Ne cuis pas trop l\'omelette : le dessus finit de cuire avec sa propre chaleur une fois pliée. C\'est ce qui la garde moelleuse.'},
+{n:'Quiche lorraine',s:'6 pers.',p:15,c:45,r:10,t:['Moule à tarte de 26 à 28 cm','Papier cuisson et légumes secs (pour cuire le fond)','Poêle','Saladier','Fouet'],
+ i:[['1 pâte brisée (230 g)','pâte brisée'],['200 g de lardons fumés','lardons'],['3 œufs','œufs'],['20 cl de crème fraîche','crème fraîche'],['20 cl de lait entier','lait']],
+ b:['Poivre','2 pincées de muscade','1 petite pincée de sel (les lardons sont déjà salés)'],
+ e:['Préchauffe le four à 180 °C.',
+  'Étale la pâte dans le moule avec son papier et pique le fond à la fourchette. Couvre-la d\'une feuille de papier cuisson et de légumes secs, puis enfourne 10 min. Retire le papier et les légumes secs : le fond ne sera pas détrempé.',
+  'Pendant ce temps, fais revenir les lardons 5 min dans la poêle sans matière grasse, à feu moyen, jusqu\'à ce qu\'ils soient légèrement dorés. Égoutte-les sur du papier absorbant.',
+  'Dans le saladier, fouette les œufs avec la crème et le lait. Ajoute le poivre, la muscade et très peu de sel.',
+  'Répartis les lardons sur le fond de tarte, puis verse le mélange par-dessus.',
+  'Enfourne 30 à 35 min, à mi-hauteur. La quiche est cuite quand le dessus est doré et que le centre ne tremble plus quand tu bouges le moule.',
+  'Laisse-la reposer 10 min avant de la couper : elle se tiendra mieux.'],
+ x:'La vraie quiche lorraine ne contient pas de fromage. Si tu en ajoutes (50 g d\'emmental râpé), c\'est une variante. Elle se garde 3 jours au frigo.'},
+{n:'Gratin de légumes',s:'4 pers.',p:20,c:50,r:5,t:['Plat à gratin de 20 × 30 cm','Casserole','Poêle','Couteau ou mandoline'],
+ i:[['500 g de pommes de terre à chair ferme','pomme de terre'],['2 courgettes (500 g)','courgette'],['1 aubergine (300 g)','aubergine'],['20 cl de crème fraîche','crème fraîche'],['80 g de fromage râpé','fromage']],
+ b:['1 gousse d\'ail','3 c. à soupe d\'huile d\'olive','1 noix de beurre pour le plat','Sel, poivre'],
+ e:['Préchauffe le four à 200 °C. Frotte le plat avec la gousse d\'ail coupée en deux, puis beurre-le.',
+  'Épluche les pommes de terre et coupe-les en rondelles de 5 mm. Plonge-les 8 min dans l\'eau bouillante salée : elles doivent rester un peu fermes. Égoutte-les.',
+  'Coupe l\'aubergine et les courgettes en rondelles de 5 mm. Fais dorer l\'aubergine 2 min par face dans l\'huile d\'olive, à la poêle et à feu moyen (ajoute l\'huile petit à petit, l\'aubergine en boit beaucoup).',
+  'Dans le plat, alterne les couches de pommes de terre, de courgettes et d\'aubergine. Sale et poivre chaque couche.',
+  'Verse la crème sur les légumes, puis parsème de fromage.',
+  'Enfourne 35 à 40 min, à mi-hauteur. C\'est prêt quand le dessus est bien doré et qu\'une lame de couteau traverse les pommes de terre sans résistance. Laisse reposer 5 min.'],
+ x:'Si tes courgettes sont très gorgées d\'eau, sale les rondelles, laisse-les 15 min dans une passoire puis éponge-les : le gratin sera moins liquide.'},
+{n:'Soupe de légumes',s:'4 pers. (1,5 l)',p:15,c:30,r:0,t:['Grande casserole avec couvercle','Mixeur plongeant','Économe'],
+ i:[['3 carottes (300 g)','carotte'],['1 poireau','poireau'],['2 pommes de terre (300 g)','pomme de terre'],['1 courgette','courgette'],['1 oignon','oignon']],
+ b:['1 l d\'eau','1 cube de bouillon de légumes','1 c. à soupe d\'huile','Sel, poivre'],
+ e:['Épluche les carottes, les pommes de terre et l\'oignon. Coupe-les en morceaux de 2 cm, ainsi que la courgette (inutile de l\'éplucher).',
+  'Coupe le poireau en deux dans la longueur et rince-le bien entre les feuilles pour enlever la terre, puis émince-le.',
+  'Dans la casserole, fais revenir l\'oignon et le poireau dans l\'huile 5 min à feu moyen, sans qu\'ils dorent.',
+  'Ajoute le reste des légumes, l\'eau et le cube. Porte à ébullition, couvre et laisse frémir 25 min, jusqu\'à ce que les carottes s\'écrasent facilement à la fourchette.',
+  'Hors du feu, mixe la soupe (attention aux éclaboussures). Goûte, puis ajuste le sel (le cube est déjà salé) et le poivre. Si elle est trop épaisse, ajoute un peu d\'eau.'],
+ x:'Se garde 3 jours au frigo dans une boîte fermée, ou 3 mois au congélateur. Mets-la au frais dès qu\'elle a tiédi, dans les 2 h.'},
+{n:'Salade composée',s:'2 pers.',p:15,c:10,r:0,t:['Casserole','Saladier','Essoreuse à salade'],
+ i:[['1 salade (laitue ou batavia)','salade'],['2 tomates','tomate'],['½ concombre','concombre'],['2 œufs','œufs'],['60 g de fromage (comté ou feta)','fromage']],
+ b:['Vinaigrette : 1 c. à café de moutarde','1 c. à soupe de vinaigre','3 c. à soupe d\'huile','Sel, poivre'],
+ e:['Porte une casserole d\'eau à ébullition. Plonges-y les œufs délicatement avec une cuillère et compte 9 à 10 min. Passe-les ensuite 5 min dans l\'eau froide, puis écale-les.',
+  'Lave la salade, essore-la bien. Coupe les tomates en quartiers, le concombre en rondelles et le fromage en dés.',
+  'Au fond du saladier, mélange la moutarde, le vinaigre, le sel et le poivre, puis ajoute l\'huile en fouettant.',
+  'Juste avant de servir, ajoute la salade et les légumes et mélange. Pose les œufs coupés en quartiers et le fromage par-dessus.'],
+ x:'Assaisonne au dernier moment : la vinaigrette fait flétrir la salade en quelques minutes.'},
+{n:'Pâtes carbonara',s:'2 pers.',p:10,c:12,r:0,t:['Grande casserole','Poêle','Bol','Fouet ou fourchette','Louche'],
+ i:[['200 g de spaghetti','pâtes'],['100 g de lardons (ou guanciale, la joue de porc italienne)','lardons'],['2 œufs + 1 jaune','œufs'],['50 g de parmesan ou de pecorino râpé','fromage']],
+ b:['Poivre noir du moulin (beaucoup)','Gros sel pour l\'eau des pâtes'],
+ e:['Porte 2 l d\'eau à ébullition, ajoute 1 c. à soupe rase de gros sel, puis plonge les pâtes. Compte le temps indiqué sur le paquet moins 1 min.',
+  'Pendant ce temps, fais dorer les lardons dans la poêle sans matière grasse, 5 à 6 min à feu moyen, jusqu\'à ce qu\'ils soient croustillants. Éteins le feu et garde leur graisse.',
+  'Dans le bol, fouette les œufs, le jaune, le fromage (garde-en une pincée) et beaucoup de poivre.',
+  'Avant d\'égoutter les pâtes, garde une louche (10 cl) d\'eau de cuisson. Égoutte, puis verse les pâtes dans la poêle des lardons, toujours feu éteint, et mélange 30 s.',
+  'Attends 1 min que la poêle ne soit plus brûlante. Verse le mélange œufs-fromage en remuant sans arrêt et ajoute l\'eau de cuisson cuillère par cuillère, jusqu\'à obtenir une sauce crémeuse. Si les œufs font des grumeaux, c\'est trop chaud. Sers aussitôt avec le reste du fromage et du poivre.'],
+ x:'La carbonara traditionnelle ne contient pas de crème : l\'onctuosité vient des œufs, du fromage et de l\'eau de cuisson. Ajouter 5 cl de crème est une variante. Les œufs restent peu cuits : déconseillé aux femmes enceintes, aux jeunes enfants et aux personnes fragiles.'},
+{n:'Smoothie',s:'2 verres de 25 cl',p:5,c:0,r:0,t:['Blender ou mixeur'],
+ i:[['1 banane bien mûre','banane'],['1 yaourt nature (125 g)','yaourt'],['15 cl de lait','lait'],['100 g de fraises (6 à 8)','fraises'],['1 pomme','pomme']],
+ b:['1 c. à café de miel (facultatif)'],
+ e:['Lave les fraises puis retire leur queue. Lave la pomme, enlève le trognon et les pépins, et coupe-la en dés (épluche-la si ton mixeur est peu puissant). Coupe la banane en rondelles.',
+  'Verse d\'abord le lait et le yaourt dans le blender, puis ajoute les fruits : les lames tournent mieux.',
+  'Mixe 1 min à pleine vitesse, jusqu\'à ce que ce soit bien lisse. Si c\'est trop épais, ajoute un peu de lait.',
+  'Sers tout de suite : la pomme et la banane noircissent vite.'],
+ x:'Pour un smoothie bien frais sans glaçons, congèle la banane en rondelles la veille.'},
+{n:'Pain perdu',s:'2 pers.',p:5,c:10,r:0,t:['Assiette creuse','Fouet ou fourchette','Poêle','Spatule'],
+ i:[['4 tranches de pain rassis (1,5 cm d\'épaisseur)','pain'],['2 œufs','œufs'],['20 cl de lait','lait'],['20 g de beurre','beurre']],
+ b:['2 c. à soupe de sucre (30 g), plus un peu pour servir','Cannelle ou sucre vanillé (facultatif)'],
+ e:['Dans l\'assiette creuse, fouette les œufs avec le lait, le sucre et la cannelle.',
+  'Trempe chaque tranche 10 à 20 s par face : le pain doit être bien imbibé sans se défaire.',
+  'Fais fondre la moitié du beurre dans la poêle à feu moyen. Quand il mousse, pose 2 tranches.',
+  'Fais-les dorer 2 à 3 min de chaque côté, puis recommence avec le reste du beurre et les 2 autres tranches.',
+  'Sers chaud, saupoudré d\'un peu de sucre.'],
+ x:'Utilise du pain d\'un ou deux jours : le pain frais se défait quand on le trempe.'},
+{n:'Croque-monsieur',s:'2 croques',p:10,c:10,r:0,t:['Four','Plaque et papier cuisson','Couteau à beurre'],
+ i:[['4 tranches de pain de mie','pain'],['2 tranches de jambon blanc','jambon'],['80 g d\'emmental ou de comté râpé','fromage'],['20 g de beurre mou','beurre']],
+ b:['Poivre','Muscade (facultatif)'],
+ e:['Préchauffe le four à 200 °C et couvre la plaque de papier cuisson.',
+  'Beurre les 4 tranches de pain sur une seule face.',
+  'Pose 2 tranches sur la plaque, côté beurré dessous. Mets sur chacune 20 g de fromage, puis une tranche de jambon pliée à la taille du pain. Poivre.',
+  'Referme avec les 2 autres tranches, côté beurré dessus, et répartis le reste du fromage (40 g).',
+  'Enfourne 8 à 10 min, jusqu\'à ce que le fromage soit fondu et doré et que le pain soit croustillant dessous.'],
+ x:'Sans four : fais-les cuire à la poêle à feu moyen, 3 min par face, avec un couvercle pour que le fromage fonde.'},
+{n:'Riz cantonais',s:'2 pers.',p:10,c:15,r:0,t:['Wok ou grande poêle','Casserole','Bol'],
+ i:[['150 g de riz cru (450 g une fois cuit), cuit la veille','riz'],['2 œufs','œufs'],['2 tranches de jambon (100 g)','jambon'],['100 g de petits pois','petits pois'],['1 oignon','oignon']],
+ b:['2 c. à soupe d\'huile neutre','1 à 2 c. à soupe de sauce soja','Sel, poivre'],
+ e:['Si tu cuis le riz pour la recette : cuis-le selon le paquet, étale-le dans un plat et mets-le au frigo dans l\'heure, pendant au moins 2 h. Le riz froid ne colle pas.',
+  'Cuis les petits pois 5 min dans l\'eau bouillante salée, puis égoutte-les.',
+  'Bats les œufs avec une pincée de sel. Dans le wok bien chaud avec ½ c. à soupe d\'huile, verse-les et remue 1 min, jusqu\'à ce qu\'ils soient juste pris. Réserve.',
+  'Mets le reste de l\'huile dans le wok et fais revenir l\'oignon émincé 2 min à feu vif. Ajoute le riz froid, égrène-le et fais-le sauter 4 à 5 min en remuant sans arrêt, jusqu\'à ce qu\'il soit bien chaud partout.',
+  'Ajoute le jambon en dés, les petits pois, les œufs et la sauce soja. Mélange 2 min et sers bien chaud.'],
+ x:'Le riz cuit doit aller au frigo dans l\'heure et se manger dans les 24 h : laissé à température ambiante, une bactérie (Bacillus cereus) peut s\'y développer. Réchauffe-le une seule fois, bien chaud.'},
+{n:'Poêlée de poulet',s:'2 pers.',p:15,c:20,r:0,t:['Grande poêle','Planche à découper','Spatule'],
+ i:[['2 blancs de poulet (300 g)','poulet'],['1 poivron rouge','poivron'],['1 oignon','oignon'],['1 courgette','courgette']],
+ b:['2 c. à soupe d\'huile d\'olive','1 c. à café de paprika','Sel, poivre'],
+ e:['Coupe le poulet en cubes de 2 cm. Lave ensuite la planche, le couteau et tes mains avant de toucher aux légumes.',
+  'Épépine le poivron et coupe-le en lanières. Émince l\'oignon. Coupe la courgette en demi-rondelles de 1 cm.',
+  'Chauffe 1 c. à soupe d\'huile à feu moyen-vif. Fais dorer le poulet avec le paprika 6 à 8 min en remuant. Coupe le plus gros morceau : la chair doit être blanche à cœur et le jus clair. Réserve dans une assiette propre.',
+  'Dans la même poêle, avec le reste de l\'huile, fais revenir l\'oignon et le poivron 5 min, puis ajoute la courgette 5 min. Les légumes doivent rester un peu croquants.',
+  'Remets le poulet, sale, poivre et mélange 2 min pour tout réchauffer. Sers avec du riz ou des pâtes.'],
+ x:'Le poulet doit toujours être cuit à cœur : 74 °C au thermomètre, plus aucune trace rose.'},
+{n:'Compote maison',s:'4 pers. (600 g)',p:15,c:20,r:0,t:['Casserole avec couvercle','Économe','Fourchette ou mixeur'],
+ i:[['4 pommes (600 g)','pomme'],['2 poires','poire'],['1 banane','banane'],['½ citron','citron']],
+ b:['5 cl d\'eau','1 c. à soupe de sucre (facultatif)','Cannelle (facultatif)'],
+ e:['Épluche les pommes et les poires, retire le cœur et les pépins, et coupe-les en morceaux de 2 cm. Arrose-les du jus du demi-citron pour qu\'ils ne noircissent pas.',
+  'Mets-les dans la casserole avec l\'eau (et le sucre si tu en mets). Couvre et laisse cuire 15 min à feu doux, en remuant toutes les 5 min.',
+  'Ajoute la banane en rondelles et laisse cuire encore 5 min. Les fruits doivent s\'écraser sans résistance.',
+  'Écrase à la fourchette ou mixe, selon la texture que tu aimes. Ajoute la cannelle et laisse refroidir.'],
+ x:'Se garde 4 à 5 jours au frigo dans un bocal fermé.'},
+{n:'Ratatouille',s:'4 pers.',p:25,c:55,r:0,t:['Cocotte ou faitout avec couvercle','Planche et couteau','Cuillère en bois'],
+ i:[['2 courgettes','courgette'],['1 aubergine','aubergine'],['2 poivrons (1 rouge, 1 vert)','poivron'],['4 tomates bien mûres (ou 400 g de tomates concassées)','tomate'],['2 oignons','oignon']],
+ b:['2 gousses d\'ail','5 c. à soupe d\'huile d\'olive','1 c. à café d\'herbes de Provence (ou thym et laurier)','Sel, poivre'],
+ e:['Coupe les courgettes, l\'aubergine, les poivrons épépinés et les tomates en dés de 2 cm. Émince les oignons et écrase l\'ail.',
+  'Dans la cocotte à feu moyen, fais revenir les oignons dans 2 c. à soupe d\'huile 5 min, jusqu\'à ce qu\'ils soient translucides. Ajoute l\'ail 1 min.',
+  'Ajoute 1 c. à soupe d\'huile et les poivrons, et laisse cuire 5 min. Ajoute l\'aubergine avec le reste de l\'huile et laisse encore 5 min en remuant.',
+  'Ajoute les courgettes, les tomates, les herbes, 1 c. à café rase de sel et du poivre. Mélange.',
+  'Couvre et laisse mijoter 40 min à feu doux, en remuant toutes les 10 min. Si c\'est trop liquide, retire le couvercle pour les 10 dernières minutes. Les légumes doivent être fondants.'],
+ x:'Encore meilleure réchauffée le lendemain. Se garde 3 jours au frigo.'},
+{n:'Gâteau au yaourt',s:'6 à 8 pers.',p:10,c:35,r:10,t:['Moule rond de 22 à 24 cm','Saladier','Fouet','Le pot de yaourt vide comme mesure'],
+ i:[['1 yaourt nature (125 g)','yaourt'],['3 œufs','œufs'],['3 pots de farine (210 g)','farine']],
+ b:['2 pots de sucre (200 g)','½ pot d\'huile neutre (6 cl)','1 sachet de levure chimique (11 g)','1 pincée de sel','1 noix de beurre pour le moule'],
+ e:['Préchauffe le four à 180 °C. Beurre le moule et saupoudre-le d\'un peu de farine.',
+  'Verse le yaourt dans le saladier. Essuie le pot : il sert de mesure pour la suite.',
+  'Ajoute 2 pots de sucre et les œufs, et fouette 1 min, jusqu\'à ce que ce soit mousseux.',
+  'Ajoute 3 pots de farine, la levure et le sel. Mélange juste jusqu\'à ce qu\'il n\'y ait plus de grumeaux, sans trop travailler la pâte.',
+  'Incorpore ½ pot d\'huile (en dernier, pour ne pas graisser le pot avant de mesurer la farine).',
+  'Verse dans le moule et enfourne 30 à 35 min, à mi-hauteur, sans ouvrir le four pendant les 20 premières minutes. Le gâteau est cuit quand une lame plantée au centre ressort sèche.',
+  'Laisse tiédir 10 min avant de démouler.'],
+ x:'La recette d\'origine se fait à l\'huile. Tu peux la remplacer par 50 g de beurre fondu.'},
+{n:'Fajitas',s:'2 pers. (4 fajitas)',p:15,c:15,r:0,t:['Grande poêle','Planche à découper','Bol'],
+ i:[['2 blancs de poulet (300 g)','poulet'],['1 poivron','poivron'],['1 oignon','oignon'],['4 tortillas de blé','tortillas'],['4 c. à soupe de crème fraîche','crème fraîche']],
+ b:['1 c. à soupe d\'huile','1 c. à café de cumin','1 c. à café de paprika','½ citron vert (facultatif)','Sel, poivre'],
+ e:['Coupe le poulet en lanières de 1 cm. Lave ensuite la planche, le couteau et tes mains. Dans le bol, mélange le poulet avec le cumin, le paprika, du sel et 1 c. à café d\'huile.',
+  'Épépine le poivron et coupe-le en lanières. Coupe l\'oignon en fines demi-lunes.',
+  'Chauffe le reste de l\'huile à feu vif. Fais dorer le poulet 5 à 6 min, jusqu\'à ce qu\'il soit bien blanc à cœur. Réserve.',
+  'Dans la même poêle, fais revenir le poivron et l\'oignon 5 min : ils doivent rester un peu croquants. Remets le poulet 1 min et arrose de jus de citron vert.',
+  'Réchauffe les tortillas 20 s par face dans une poêle sèche. Garnis-les de poulet et de légumes, ajoute une cuillère de crème, puis roule-les.'],
+ x:'Le poulet doit être cuit à cœur : plus aucune trace rose et un jus clair.'},
+{n:'Saumon et riz citronné',s:'2 pers.',p:10,c:20,r:0,t:['Casserole','Poêle antiadhésive','Petite casserole','Râpe fine (pour le zeste)'],
+ i:[['2 pavés de saumon avec la peau (2 × 130 g)','saumon'],['150 g de riz basmati','riz'],['1 citron','citron'],['10 cl de crème fraîche liquide','crème fraîche']],
+ b:['1 c. à soupe d\'huile','Aneth ou ciboulette (facultatif)','Sel, poivre'],
+ e:['Rince le riz et fais-le cuire dans une grande casserole d\'eau bouillante salée, selon le paquet (environ 11 min pour un basmati). Égoutte-le.',
+  'Pendant ce temps, râpe le zeste du citron (seulement la partie jaune), puis presse-le.',
+  'Sèche les pavés avec du papier absorbant et sale-les. Chauffe l\'huile dans la poêle à feu moyen-vif et pose le saumon côté peau. Laisse 5 min sans y toucher : la peau devient croustillante.',
+  'Retourne-les et cuis 2 à 3 min. La chair doit se détacher en lamelles, rose pâle au centre.',
+  'Dans la petite casserole, chauffe la crème 2 min avec 1 c. à soupe de jus de citron, du sel, du poivre et l\'aneth, sans faire bouillir fort.',
+  'Mélange le zeste au riz. Sers le saumon sur le riz, nappé de sauce, avec un filet de jus de citron.'],
+ x:'Pour les femmes enceintes et les personnes fragiles, cuis le saumon jusqu\'à ce que la chair soit opaque à cœur (63 °C).'}];
+const dur=m=>m<60?m+' min':Math.floor(m/60)+' h'+(m%60?' '+String(m%60).padStart(2,'0'):'');
+const RECIPES=REC.map(r=>[r.n,dur(r.p+r.c+r.r),r.i.map(x=>x[1])]);
 
 const norm=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/œ/g,'oe').trim();
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -567,14 +715,29 @@ function render(){
   if($('itemDlg').open&&curItem){const it=items.find(i=>i.id===curItem);if(it)paintItem(it);else $('itemDlg').close()}
 }
 
+/* couleur au toucher : reste visible un court instant même après un appui très bref */
+const TAPS='.quick button,.day,.pill,.lnk,.rc,.sres button,.btn3,.del,.side';
+document.addEventListener('touchstart',()=>{},{passive:true});
+document.addEventListener('pointerdown',e=>{const b=e.target.closest?.(TAPS);if(!b)return;b.classList.add('tap');
+  const off=()=>{setTimeout(()=>b.classList.remove('tap'),180);removeEventListener('pointerup',off);removeEventListener('pointercancel',off)};
+  addEventListener('pointerup',off);addEventListener('pointercancel',off)});
+/* ---------- page bloquée derrière un rangement ou une fenêtre ---------- */
+// la page d'accueil ne défile plus tant qu'un rangement, une fiche, le formulaire ou une recette est ouvert,
+// et on retrouve exactement la même position en refermant.
+let lockedY=null;
+function syncLock(){const on=!!(openLoc||document.querySelector('dialog[open]')),b=document.body.style;
+  if(on&&lockedY===null){lockedY=scrollY;Object.assign(b,{position:'fixed',top:-lockedY+'px',left:'0',right:'0'})}
+  else if(!on&&lockedY!==null){const y=lockedY;lockedY=null;Object.assign(b,{position:'',top:'',left:'',right:''});scrollTo(0,y)}
+  updMini()}
+document.querySelectorAll('dialog').forEach(d=>{const sm=d.showModal.bind(d);d.showModal=()=>{sm();syncLock()};d.addEventListener('close',syncLock)});
 /* ---------- panneaux ---------- */
 function openPanel(loc){
-  closePanel(true);openLoc=loc;document.body.classList.add('pan');histSync();
+  closePanel(true);openLoc=loc;document.body.classList.add('pan');syncLock();histSync();
   try{if(!localStorage.getItem('fs-astuce-glisse')&&matchMedia('(pointer:coarse)').matches){localStorage.setItem('fs-astuce-glisse','1');setTimeout(()=>toast('Astuce : glisse vers la droite pour refermer'),700)}}catch(e){}const p=$('p-'+loc);p.inert=false;p.classList.add('on');$('scrim').classList.add('on');
   setTimeout(()=>p.querySelector('.close').focus({preventScroll:true}),60);paintShelves();updMini();
 }
 function closePanel(silent){
-  document.querySelectorAll('.panel.on').forEach(p=>{p.classList.remove('on');p.inert=true});$('scrim').classList.remove('on');openLoc=null;document.body.classList.remove('pan');histSync();updMini();
+  document.querySelectorAll('.panel.on').forEach(p=>{p.classList.remove('on');p.inert=true});$('scrim').classList.remove('on');openLoc=null;document.body.classList.remove('pan');syncLock();histSync();
 }
 document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openPanel(b.dataset.open));
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>closePanel());
@@ -596,7 +759,7 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&openLoc&&!document.querySele
 /* ---------- accueil : le titre s'enfonce puis ramène au début ---------- */
 function pressFx(el){el.classList.add('press');setTimeout(()=>el.classList.remove('press'),160)}
 $('home').onclick=()=>{pressFx($('home'));
-  document.querySelectorAll('dialog[open]').forEach(d=>d.close());closePanel();daySel=null;render();
+  document.querySelectorAll('dialog[open]').forEach(d=>d.close());closePanel();if(lockedY!==null)lockedY=0;daySel=null;render();
   scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})};
 
 /* ---------- un produit ---------- */
@@ -647,47 +810,18 @@ $('alList').onclick=e=>{const b=e.target.closest('button[data-a]');if(b)consume(
 document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d)d.close()}));
 
 
-const DETAIL={
-'Omelette garnie':['2 pers.',['4 oeufs','50 g de fromage râpé','100 g de champignons','1 tranche de jambon','1 tomate','1 noisette de beurre','Sel, poivre'],
- ['Lave les champignons et coupe-les en lamelles. Coupe la tomate en dés et le jambon en lanières.','Fais revenir les champignons 5 min dans le beurre à feu moyen, à la poêle.','Bats les oeufs en omelette avec le sel et le poivre.','Verse les oeufs sur les champignons, puis ajoute le jambon, la tomate et le fromage.','Laisse cuire 3 à 4 min sans remuer, jusqu\'à ce que le dessus soit juste pris. Plie l\'omelette en deux et sers.']],
-'Quiche lorraine':['4 à 6 pers.',['1 pâte brisée','200 g de lardons','3 oeufs','20 cl de crème fraîche','20 cl de lait','Sel, poivre, muscade'],
- ['Préchauffe le four à 180 °C.','Étale la pâte dans un moule et pique le fond avec une fourchette.','Fais dorer les lardons 5 min à la poêle sans matière grasse, puis égoutte-les.','Bats les oeufs avec la crème, le lait, un peu de poivre et de muscade (peu de sel, les lardons sont salés).','Répartis les lardons sur la pâte et verse l\'appareil par-dessus.','Enfourne 35 à 40 min, jusqu\'à ce que la quiche soit bien dorée.']],
-'Gratin de légumes':['4 pers.',['2 courgettes','1 aubergine','4 pommes de terre','20 cl de crème fraîche','100 g de fromage râpé','1 gousse d\'ail','Sel, poivre'],
- ['Préchauffe le four à 200 °C. Frotte un plat à gratin avec la gousse d\'ail coupée.','Épluche les pommes de terre et coupe tous les légumes en fines rondelles.','Fais précuire les pommes de terre 8 min dans l\'eau bouillante salée.','Alterne les couches de légumes dans le plat en salant et poivrant.','Verse la crème, puis parsème de fromage râpé.','Enfourne 35 min, jusqu\'à ce que le dessus soit gratiné et les légumes tendres.']],
-'Soupe de légumes':['4 pers.',['3 carottes','1 poireau','2 pommes de terre','1 courgette','1 oignon','1 l d\'eau','1 cube de bouillon','Sel, poivre'],
- ['Épluche et coupe tous les légumes en morceaux. Lave bien le poireau.','Fais revenir l\'oignon 3 min dans un filet d\'huile, dans une grande casserole.','Ajoute les légumes, l\'eau et le cube de bouillon.','Porte à ébullition puis laisse cuire 25 min à feu doux.','Mixe, goûte, puis ajuste le sel et le poivre. Sers chaud, avec un peu de crème si tu veux.']],
-'Salade composée':['2 pers.',['1 salade','2 tomates','1/2 concombre','2 oeufs','60 g de fromage en dés','3 c. à soupe d\'huile','1 c. à soupe de vinaigre','1 c. à café de moutarde'],
- ['Fais cuire les oeufs 10 min dans l\'eau bouillante, refroidis-les et écale-les.','Lave et essore la salade. Coupe les tomates et le concombre en morceaux.','Prépare la vinaigrette : moutarde, vinaigre, sel, poivre, puis l\'huile.','Mélange la salade, les légumes et le fromage, puis ajoute les oeufs en quartiers.','Assaisonne juste avant de servir.']],
-'Pâtes carbonara':['2 pers.',['200 g de pâtes','100 g de lardons','2 oeufs','50 g de fromage râpé (parmesan)','10 cl de crème (facultatif)','Poivre'],
- ['Fais cuire les pâtes dans l\'eau bouillante salée selon le paquet. Garde une louche d\'eau de cuisson.','Fais dorer les lardons à la poêle sans matière grasse.','Dans un bol, bats les oeufs avec le fromage, du poivre et la crème si tu en mets.','Égoutte les pâtes et verse-les dans la poêle, hors du feu, avec les lardons.','Ajoute le mélange aux oeufs et remue vite, avec un peu d\'eau de cuisson, pour obtenir une sauce crémeuse. Sers tout de suite.']],
-'Smoothie':['2 verres',['1 banane','1 yaourt nature','15 cl de lait','6 fraises','1 pomme'],
- ['Épluche la banane. Lave les fraises et la pomme, retire le trognon de la pomme.','Coupe les fruits en morceaux.','Mets tout dans le mixeur avec le yaourt et le lait.','Mixe 1 min, jusqu\'à ce que ce soit bien lisse. Sers bien frais.']],
-'Pain perdu':['2 pers.',['4 tranches de pain rassis','2 oeufs','20 cl de lait','2 c. à soupe de sucre','1 noix de beurre','Cannelle (facultatif)'],
- ['Bats les oeufs avec le lait, le sucre et la cannelle dans une assiette creuse.','Trempe chaque tranche de pain des deux côtés pour qu\'elle s\'imbibe bien.','Fais fondre le beurre dans une poêle à feu moyen.','Fais dorer les tranches 2 à 3 min de chaque côté.','Sers chaud, saupoudré d\'un peu de sucre.']],
-'Croque-monsieur':['2 pers.',['4 tranches de pain de mie','2 tranches de jambon','80 g de fromage râpé','20 g de beurre'],
- ['Préchauffe le four à 200 °C.','Beurre les tranches de pain sur une face.','Pose sur 2 tranches (côté beurré dessous) le jambon et la moitié du fromage, puis referme.','Parsème le dessus avec le reste du fromage.','Enfourne 10 min, jusqu\'à ce que ce soit doré et fondant.']],
-'Riz cantonais':['2 pers.',['150 g de riz','2 oeufs','2 tranches de jambon','100 g de petits pois','1 oignon','2 c. à soupe de sauce soja','1 c. à soupe d\'huile'],
- ['Fais cuire le riz, puis laisse-le refroidir (le riz de la veille est idéal).','Fais cuire les petits pois 5 min à l\'eau bouillante.','Bats les oeufs et fais une omelette fine, puis coupe-la en lanières.','Fais revenir l\'oignon émincé dans l\'huile, puis ajoute le riz et fais-le sauter 3 min.','Ajoute le jambon en dés, les petits pois, l\'omelette et la sauce soja. Mélange 2 min et sers.']],
-'Poêlée de poulet':['2 pers.',['2 blancs de poulet','1 poivron','1 oignon','1 courgette','2 c. à soupe d\'huile d\'olive','1 c. à café de paprika','Sel, poivre'],
- ['Coupe le poulet en morceaux et les légumes en lanières.','Fais dorer le poulet 6 min dans l\'huile, avec le paprika. Réserve-le.','Dans la même poêle, fais revenir l\'oignon et le poivron 5 min.','Ajoute la courgette et laisse cuire 5 min.','Remets le poulet, sale, poivre, et laisse encore 3 min. Sers avec du riz ou des pâtes.']],
-'Compote maison':['4 pers.',['4 pommes','2 poires','1 banane','1/2 citron','5 cl d\'eau','Cannelle (facultatif)'],
- ['Épluche les fruits et coupe-les en morceaux.','Mets-les dans une casserole avec l\'eau et le jus du demi-citron.','Laisse cuire 20 min à feu doux, à couvert, en remuant de temps en temps.','Écrase à la fourchette ou mixe selon la texture que tu aimes. Ajoute la cannelle si tu veux.']],
-'Ratatouille':['4 pers.',['2 courgettes','1 aubergine','2 poivrons','4 tomates','2 oignons','2 gousses d\'ail','4 c. à soupe d\'huile d\'olive','Herbes de Provence, sel, poivre'],
- ['Coupe tous les légumes en dés.','Fais revenir les oignons et l\'ail 5 min dans l\'huile, dans une grande cocotte.','Ajoute les poivrons et l\'aubergine, et laisse cuire 10 min.','Ajoute les courgettes, les tomates et les herbes, puis sale et poivre.','Couvre et laisse mijoter 35 min à feu doux, en remuant de temps en temps.']],
-'Gâteau au yaourt':['6 pers.',['1 yaourt nature (le pot sert de mesure)','2 pots de sucre','3 pots de farine','3 oeufs','50 g de beurre fondu','1 sachet de levure'],
- ['Préchauffe le four à 180 °C et beurre un moule.','Verse le yaourt dans un saladier et garde le pot pour mesurer.','Ajoute le sucre et les oeufs, et mélange bien.','Ajoute la farine et la levure, puis le beurre fondu.','Verse dans le moule et enfourne 30 à 35 min. Une lame plantée au centre doit ressortir sèche.']],
-'Fajitas':['2 à 3 pers.',['2 blancs de poulet','1 poivron','1 oignon','4 tortillas','4 c. à soupe de crème fraîche','1 c. à café d\'épices (cumin, paprika)','1 c. à soupe d\'huile'],
- ['Coupe le poulet, le poivron et l\'oignon en lanières.','Fais dorer le poulet 6 min dans l\'huile avec les épices.','Ajoute le poivron et l\'oignon, et laisse cuire 6 min.','Réchauffe les tortillas 30 s à la poêle.','Garnis chaque tortilla de poulet et de légumes, ajoute une cuillère de crème, puis roule.']],
-'Saumon et riz citronné':['2 pers.',['2 pavés de saumon','150 g de riz','1 citron','10 cl de crème','Aneth (facultatif)','Sel, poivre'],
- ['Fais cuire le riz selon le paquet.','Fais cuire le saumon à la poêle, 4 min côté peau puis 2 min de l\'autre côté.','Fais chauffer la crème avec le jus d\'un demi-citron, sel, poivre et aneth.','Mélange le zeste du citron au riz cuit.','Sers le saumon sur le riz, nappé de sauce, avec le reste du citron en quartiers.']]};
 function openRecipe(r){
-  const d=DETAIL[r.name];if(!d)return;const[serv,ing,steps]=d;
-  $('recBody').innerHTML=`<h2>${r.name}</h2><div class="rmeta"><span class="chip ok">${r.time}</span><span class="chip warn">${serv}</span></div>
-<p class="note" style="margin:0">Les ingrédients en vert sont déjà chez toi.</p>
-<div><h3>Ingrédients</h3><ul class="ing">${ing.map(t=>{const k=info(t)?.key;return`<li class="${k&&r.used.includes(k)?'have':''}">${esc(t)}</li>`}).join('')}</ul></div>
-<div><h3>Préparation</h3><ol class="steps">${steps.map(t=>`<li>${esc(t)}</li>`).join('')}</ol></div>
+  const d=REC.find(x=>x.n===r.name);if(!d)return;
+  const tm=[['Préparation',d.p],['Cuisson',d.c],['Repos',d.r]].filter(x=>x[1]).map(([l,m])=>`<span><b>${dur(m)}</b>${l}</span>`).join('');
+  $('recBody').innerHTML=`<h2>${esc(d.n)}</h2><div class="rmeta"><span class="chip ok">${r.time} en tout</span><span class="chip warn">${d.s}</span></div>
+<div class="rtimes">${tm}</div>
+<div><h3>Ingrédients</h3><p class="note" style="margin:0 0 4px">En vert : ce que tu as déjà.</p><ul class="ing">${d.i.map(([t,k])=>`<li class="${r.used.includes(k)?'have':''}">${esc(t)}</li>`).join('')}</ul></div>
+<div><h3>À avoir aussi</h3><ul class="base">${d.b.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>
+<div><h3>Matériel</h3><ul class="base">${d.t.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>
+<div><h3>Préparation</h3><ol class="steps">${d.e.map(t=>`<li>${esc(t)}</li>`).join('')}</ol></div>
+<div class="rtip"><b>Bon à savoir</b>${esc(d.x)}</div>
 <div class="foot"><button type="button" class="pill" id="recClose">Fermer</button></div>`;
-  $('recDlg').showModal();$('recClose').onclick=()=>$('recDlg').close();
+  $('recDlg').showModal();$('recBody').scrollTop=0;$('recClose').onclick=()=>$('recDlg').close();
 }
 $('recMore').onclick=()=>{recAll=!recAll;render()};
 $('rec').onclick=e=>{const b=e.target.closest('.rc');if(b)openRecipe(lastRecs[+b.dataset.r])};
@@ -724,14 +858,16 @@ function openForm(it,loc){
   $('fName').value=it?it.name:'';$('fQty').value=it?it.qty:1;$('fLoc').value=it?it.loc:(loc||openLoc||'frigo');
   $('fLoc').dataset.touched=it||loc||openLoc?'1':'';
   $('fDate').value=it?it.exp:plus(7);$('fDate').dataset.touched=it?'1':'';$('fDel').hidden=!it;$('fName').setCustomValidity('');
-  $('dlg').showModal();if(!it)$('fName').focus();
+  syncChips();$('dlg').showModal();if(!it)$('fName').focus();
 }
 $('known').innerHTML=KNOWN.map(k=>`<option value="${k[0].charAt(0).toUpperCase()+k[0].slice(1)}">`).join('');
 $('quick').innerHTML=[[1,'Demain'],[3,'3 jours'],[7,'1 semaine'],[14,'2 semaines'],[30,'1 mois'],[90,'3 mois']].map(([n,l])=>`<button type="button" data-d="${n}">${l}</button>`).join('');
-$('quick').onclick=e=>{const b=e.target.closest('button');if(b){$('fDate').value=plus(+b.dataset.d);$('fDate').dataset.touched='1'}};
-$('fDate').oninput=()=>{$('fDate').dataset.touched='1'};
+// le bouton de durée choisi reste en couleur tant que la date correspond
+function syncChips(){const v=$('fDate').value;$('quick').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',v===plus(+b.dataset.d)))}
+$('quick').onclick=e=>{const b=e.target.closest('button');if(b){$('fDate').value=plus(+b.dataset.d);$('fDate').dataset.touched='1';syncChips()}};
+$('fDate').oninput=()=>{$('fDate').dataset.touched='1';syncChips()};
 $('fLoc').onchange=()=>{$('fLoc').dataset.touched='1'};
-$('fName').oninput=()=>{$('fName').setCustomValidity('');if(editing)return;const k=info($('fName').value);if(k){if(!$('fDate').dataset.touched)$('fDate').value=plus(k.days);if(!$('fLoc').dataset.touched)$('fLoc').value=k.loc||'frigo'}};
+$('fName').oninput=()=>{$('fName').setCustomValidity('');if(editing)return;const k=info($('fName').value);if(k){if(!$('fDate').dataset.touched){$('fDate').value=plus(k.days);syncChips()}if(!$('fLoc').dataset.touched)$('fLoc').value=k.loc||'frigo'}};
 $('fCancel').onclick=()=>$('dlg').close();
 $('fDel').onclick=()=>{const it=editing;$('dlg').close();items=items.filter(i=>i!==it);dropItem(it.id);render();toast(`${it.name} supprimé`,()=>{items.push(it);putItem(it);render()})};
 $('frm').onsubmit=e=>{
@@ -768,7 +904,7 @@ function placeMini(){const h=$('hdr'),b=$('home'),a=$('addBtn'),W=h.clientWidth,
   h.style.setProperty('--bx',bx.toFixed(1)+'px');h.style.setProperty('--ax',ax.toFixed(1)+'px')}
 let miniOn=false,miniQ=false;const short=matchMedia('(max-height:520px)');short.addEventListener?.('change',()=>{updMini()});
 function updMini(){if(miniQ)return;miniQ=true;requestAnimationFrame(()=>{miniQ=false;
-  const pb=openLoc?$('p-'+openLoc)?.querySelector('.pbody'):null,y=pb?pb.scrollTop:scrollY;
+  const pb=openLoc?$('p-'+openLoc)?.querySelector('.pbody'):null,y=pb?pb.scrollTop:lockedY!==null?lockedY:scrollY;
   const on=short.matches||(miniOn?y>2:y>12);if(on!==miniOn){miniOn=on;$('hdr').classList.toggle('mini',on)}})}
 addEventListener('scroll',updMini,{passive:true});
 document.querySelectorAll('.pbody').forEach(pb=>pb.addEventListener('scroll',updMini,{passive:true}));
@@ -790,7 +926,7 @@ try{if(!localStorage.getItem('fridgestock-sans-exemple-v1')){
 /* bouton retour du téléphone : ferme d'abord la fenêtre ou le rangement ouvert.
    Une seule entrée d'historique « tampon » tant que quelque chose est ouvert. (Pas dans l'aperçu Claude.) */
 if(!window.claude?.use&&history.pushState){
-  let tampon=false,ignore=0;
+  let tampon=false,ignore=0;try{history.scrollRestoration='manual'}catch(e){}
   const ouvert=()=>!!(document.querySelector('dialog[open]')||openLoc);
   const sync=()=>setTimeout(()=>{if(ouvert()&&!tampon){history.pushState({fs:1},'');tampon=true}
     else if(!ouvert()&&tampon){tampon=false;ignore++;history.back()}},0);

@@ -1,5 +1,5 @@
 // Boussole : fonctionne aussi sans connexion (le frigo compris)
-const CACHE='boussole-v3';
+const CACHE='boussole-v4';
 const FILES=['./','./index.html','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png','./icons/icon-180.png','./icons/icon.svg',
   './frigo/','./frigo/index.html','./frigo/manifest.webmanifest','./frigo/icons/icon-180.png','./frigo/icons/icon-192.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)));self.skipWaiting()});

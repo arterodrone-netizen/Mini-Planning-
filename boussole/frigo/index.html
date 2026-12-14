@@ -1,0 +1,976 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fridgestock</title>
+<meta name="claude:search" content="Fridgestock, application de gestion du frigo : on range les produits sur les étagères du frigo, dans la porte, le congélateur ou le placard avec leur date de péremption, et l'app met en haut ce qu'il faut manger en premier. Vue de la semaine, alerte des produits périmés, recettes avec ce qui reste, compteur des produits mangés ou jetés. En-tête blanc et léger avec un logo frigo rouge tomate, qui rétrécit au défilement ; appui long sur un produit pour le supprimer. Anti-gaspillage, inventaire alimentaire, suivi des dates limites.">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1714" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Fridgestock">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Crect width='200' height='200' rx='46' fill='%23ff4b3e'/%3E%3Crect x='62' y='38' width='76' height='124' rx='16' fill='none' stroke='%23fff' stroke-width='9'/%3E%3Cpath d='M62 84h76' stroke='%23fff' stroke-width='9'/%3E%3Cpath d='M120 56v12M120 100v24' stroke='%23fff' stroke-width='8' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800&display=swap">
+<style>
+:root{color-scheme:light;
+--bg:#ffffff;--ink:#14201a;--soft:#5b6b63;--box:#f3f6f4;--line:#d6e0db;--card:#ffffff;
+--red:#ff4b3e;--reddk:#c5261b;--redbtn:#d93025;--redbtndk:#a51f17;--redink:#c5261b;--green:#1b7340;--amber:#965a00;
+--body:#f4f7f6;--liner:#e6f0ec;--glass:rgba(170,205,215,.55);
+--ice1:#e8f6ff;--ice2:#cdeafc;--wood1:#f3e4cc;--wood2:#e2c9a3;
+--killbg:rgba(255,255,255,.62);--foot:rgba(255,255,255,.86);--tapbg:#fde2df;--tapink:#a51f17;
+--hh:64px}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;
+--bg:#0f1714;--ink:#eef4f0;--soft:#a3b3ab;--box:#18231e;--line:#2a3832;--card:#1d2a24;
+--redink:#ff8278;--green:#58c987;--amber:#ffb547;--body:#1a2520;--liner:#121c18;--glass:rgba(120,170,185,.35);
+--ice1:#0f2230;--ice2:#16324a;--wood1:#2b2116;--wood2:#3a2c1c;--killbg:rgba(29,42,36,.62);--foot:rgba(15,23,20,.9);--tapbg:#4a1d19;--tapink:#ffb3ac}}
+:root[data-theme=dark]{color-scheme:dark;
+--bg:#0f1714;--ink:#eef4f0;--soft:#a3b3ab;--box:#18231e;--line:#2a3832;--card:#1d2a24;
+--redink:#ff8278;--green:#58c987;--amber:#ffb547;--body:#1a2520;--liner:#121c18;--glass:rgba(120,170,185,.35);
+--ice1:#0f2230;--ice2:#16324a;--wood1:#2b2116;--wood2:#3a2c1c;--killbg:rgba(29,42,36,.62);--foot:rgba(15,23,20,.9);--tapbg:#4a1d19;--tapink:#ffb3ac}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom)}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .09s ease,box-shadow .09s ease,filter .09s}
+/* tous les boutons s'enfoncent */
+button:active,button.press,button.tap{transform:translateY(2px) scale(.96);filter:brightness(.95)}
+@media(prefers-reduced-motion:reduce){button{transition:none}}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto}
+.px{padding-left:max(16px,4vw,env(safe-area-inset-left,0px));padding-right:max(16px,4vw,env(safe-area-inset-right,0px))}
+
+/* ---------- en-tête léger, sans bandeau ----------
+   Au défilement, rien ne change de taille dans la page : seuls le fond, le logo et le « + »
+   glissent et rétrécissent (translate / scale), ce que le téléphone anime sans effort. */
+:root{--hd:24px}
+header{position:fixed;top:0;left:0;right:0;z-index:40;padding-top:env(safe-area-inset-top);pointer-events:none}
+header .wrap{position:relative;display:grid;grid-template-columns:46px minmax(0,1fr) 46px;align-items:center;gap:8px;padding-top:8px;padding-bottom:8px}
+header .wrap>*{pointer-events:auto}
+.hbg{position:absolute;left:0;right:0;top:0;bottom:0;background:var(--bg);pointer-events:none;
+  transition:translate .45s cubic-bezier(.22,1,.36,1);will-change:translate}
+.hbg::after{content:"";position:absolute;left:0;right:0;bottom:0;height:16px;translate:0 100%;opacity:0;
+  background:linear-gradient(rgba(0,0,0,.10),transparent);border-top:1px solid var(--line);transition:opacity .3s}
+.brand{grid-column:2;justify-self:center;position:relative;display:flex;align-items:center;gap:10px;border:0;background:transparent;border-radius:16px;padding:4px 10px;color:var(--ink)}
+.brand:active,.brand.press{transform:scale(.95);filter:none}
+.logo{width:38px;height:38px;flex:none;filter:drop-shadow(0 3px 0 rgba(197,38,27,.25))}
+.wordmark{font-size:27px;font-weight:800;line-height:1.1;letter-spacing:-.01em;color:var(--ink);
+  background:linear-gradient(100deg,var(--ink) 0 52%,var(--red) 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+@media(max-width:380px){.wordmark{font-size:23px}.logo{width:32px;height:32px}}
+#addBtn{grid-column:3;position:relative;width:46px;height:46px;padding:0;border:0;border-radius:50%;background:var(--redbtn);color:#fff;font-size:28px;font-weight:600;line-height:1;
+  display:grid;place-items:center;box-shadow:0 4px 0 var(--reddk),0 8px 14px -6px rgba(197,38,27,.5)}
+#addBtn:active,#addBtn.press{transform:translateY(4px);box-shadow:0 0 0 var(--reddk)}
+.brand,#addBtn{transition:translate .45s cubic-bezier(.22,1,.36,1),scale .45s cubic-bezier(.22,1,.36,1),transform .09s ease,box-shadow .09s;will-change:translate,scale}
+header.mini .hbg{translate:0 calc(-1 * var(--hd))}
+header.mini .hbg::after{opacity:1}
+header.mini .brand{translate:var(--bx,0) calc(var(--hd) / -2);scale:.64}
+header.mini #addBtn{translate:var(--ax,0) calc(var(--hd) / -2);scale:.66}
+/* zone de toucher élargie (≥ 44 px même quand la barre est réduite) */
+.brand::after,#addBtn::after{content:"";position:absolute;inset:-14px -6px}
+#addBtn::after{inset:-14px;border-radius:50%}
+@media(prefers-reduced-motion:reduce){.hbg,.hbg::after,.brand,#addBtn{transition:none}}
+
+/* ---------- gros bouton « + » à portée de pouce ---------- */
+#fab{position:fixed;z-index:25;right:max(18px,env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));width:64px;height:64px;border:0;border-radius:50%;
+  background:var(--redbtn);color:#fff;display:grid;place-items:center;box-shadow:0 5px 0 var(--redbtndk),0 12px 24px -8px rgba(165,31,23,.6);transition:transform .25s cubic-bezier(.22,1,.36,1),opacity .2s}
+#fab svg{width:30px;height:30px}
+#fab:active{transform:translateY(5px);box-shadow:0 0 0 var(--redbtndk)}
+body.pan #fab{transform:scale(.4);opacity:0;pointer-events:none}
+main .wrap{padding-bottom:110px!important}
+.hint{margin:12px 6px 2px;font-size:14px;color:var(--soft);text-align:center}
+@keyframes ping{40%{transform:scale(1.18)}}
+.side.ping{animation:ping .5s ease 2}
+@media(prefers-reduced-motion:reduce){#fab{transition:none}.side.ping{animation:none}}
+
+/* ---------- appui long : grosse croix pour supprimer ---------- */
+.tile{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.tile.arm{z-index:2}
+.kill{position:absolute;inset:0;display:grid;place-items:center;border-radius:16px;background:var(--killbg);animation:kin .18s ease-out}
+.kill b{width:60px;height:60px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font-size:32px;font-weight:700;line-height:1;
+  box-shadow:0 4px 0 var(--reddk),0 10px 18px -6px rgba(197,38,27,.55)}
+@keyframes kin{from{opacity:0;transform:scale(.7)}}
+@media(prefers-reduced-motion:reduce){.kill{animation:none}}
+
+/* ---------- résumé + alerte ---------- */
+.sumbar{display:flex;align-items:center;gap:12px;padding-top:18px;padding-bottom:4px}
+#sum{margin:0;font-size:18px;font-weight:500}
+#alertBtn{flex:none;display:flex;align-items:center;gap:7px;min-height:46px;padding:0 14px;border:0;border-radius:14px;background:var(--redbtn);color:#fff;font-weight:600;font-size:15px;white-space:nowrap;box-shadow:0 4px 0 var(--redbtndk)}
+#alertBtn:active,#alertBtn.press{transform:translateY(4px);box-shadow:0 0 0 var(--redbtndk)}
+#alertBtn svg{width:20px;height:20px;flex:none}
+#alertBtn b{font-weight:800}
+@media(max-width:400px){#alertBtn{padding:0 11px;font-size:14px}}
+.srow{padding-top:10px;padding-bottom:2px}
+.search{display:flex;align-items:center;gap:8px;background:var(--box);border:2px solid var(--line);border-radius:16px;padding:0 12px;min-height:48px;font-weight:400}
+.search:focus-within{border-color:var(--ink)}
+.search svg{width:20px;height:20px;flex:none;color:var(--soft)}
+.search input{border:0;background:transparent;padding:0;min-height:44px;flex:1;outline:none}
+.sres{list-style:none;margin:8px 0 0;padding:6px;background:var(--card);border:2px solid var(--line);border-radius:16px}
+.sres button{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;border:0;background:transparent;text-align:left;padding:6px;border-radius:12px;min-height:52px}
+.sres button:active{background:var(--box)}
+.sres .ico{width:40px;height:40px;font-size:22px}
+.sres .nm{font-weight:600;overflow-wrap:anywhere}
+.sres .note{display:block}
+.sres li.none{padding:12px;color:var(--soft)}
+#alertBtn[hidden]{display:none}
+
+main .wrap{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:28px;align-items:start;padding-top:14px;padding-bottom:40px}
+@media(max-width:860px){main .wrap{grid-template-columns:minmax(0,1fr)}}
+
+/* ---------- le frigo ---------- */
+.fridge{background:var(--body);border:2px solid var(--line);border-radius:30px;padding:12px;position:relative;box-shadow:0 14px 0 -6px var(--line)}
+.fridge::before{content:"";position:absolute;left:-10px;top:90px;width:10px;height:120px;border-radius:8px 0 0 8px;background:var(--line)}
+.ftop{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:2px 4px 12px}
+.ftop h2{margin:0;font-size:20px;line-height:1.1}
+.ftop h2 small{display:block;font-size:13px;font-weight:400;color:var(--soft)}
+.sides{display:flex;gap:8px}
+.side{position:relative;width:54px;height:54px;border-radius:16px;border:0;display:grid;place-items:center;padding:0}
+.side svg{width:28px;height:28px}
+.side .n.z{display:none}
+.side .n{position:absolute;top:-6px;right:-6px;font-size:13px;font-weight:700;min-width:22px;height:22px;border-radius:11px;display:grid;place-items:center;padding:0 5px;background:var(--ink);color:var(--bg)}
+.side span.l{position:absolute;inset:auto -12px -22px;font-size:13px;color:var(--soft);font-weight:500;text-align:center;white-space:nowrap}
+.side.door{background:linear-gradient(#fff,#eef2f0);color:var(--reddk);border:2px solid #f0c9c5;box-shadow:0 5px 0 #e3a9a3}
+.side.freeze{background:linear-gradient(#bfe8ff,#6cc0f0);color:#0b4f80;border:2px solid #9fd6f2;box-shadow:0 5px 0 #3d93c9}
+.side.pantry{background:linear-gradient(#f0d9b5,#d9b47e);color:#6a4515;border:2px solid #e8cba0;box-shadow:0 5px 0 #a87d43}
+.side:active,.side.press{transform:translateY(5px);box-shadow:0 0 0 transparent}
+.sides{padding-bottom:22px}
+
+.inside{background:var(--liner);border-radius:20px;padding:10px 10px 4px;min-height:360px;box-shadow:inset 0 3px 10px rgba(0,0,0,.06)}
+.shelf{display:grid;gap:8px;padding:8px 6px 0;position:relative;margin-bottom:16px;min-height:126px;align-items:stretch}
+.shelf::after{content:"";position:absolute;left:-4px;right:-4px;bottom:-12px;height:10px;border-radius:3px;background:var(--glass);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 3px 4px rgba(0,0,0,.08)}
+.tile{position:relative;border:0;background:var(--card);border-radius:16px;padding:10px 6px 8px;display:flex;flex-direction:column;align-items:center;gap:4px;
+  box-shadow:0 3px 0 var(--line);text-align:center;min-height:118px;width:100%;justify-content:flex-start}
+.tile .chip{margin-top:auto}
+.tile.new{animation:tnew .45s cubic-bezier(.22,1,.36,1)}
+@keyframes tnew{from{opacity:0;transform:scale(.6) translateY(10px)}}
+@media(prefers-reduced-motion:reduce){.tile.new{animation:none}}
+.tile:active,.tile.press{transform:translateY(3px);box-shadow:0 0 0 var(--line)}
+.tile.bad{box-shadow:0 3px 0 var(--red),0 0 0 2px var(--red) inset}
+.ico{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font-size:28px;line-height:1;flex:none}
+.tile .nm{font-weight:600;font-size:14px;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.chip{font-size:13px;font-weight:700;border-radius:999px;padding:2px 8px;white-space:nowrap}
+.tile .chip{white-space:nowrap;padding:2px 8px}
+.chip.bad{background:#ffe1de;color:#b3241a}.chip.warn{background:#fff0d6;color:#8a5200}.chip.ok{background:#dcf3e5;color:#1b6b3b}
+.tile .q{position:absolute;top:6px;right:6px;font-size:13px;font-weight:700;background:var(--redbtn);color:#fff;border-radius:999px;padding:1px 7px;box-shadow:0 2px 0 var(--redbtndk)}
+.empty{text-align:center;padding:40px 16px 30px;color:var(--soft)}
+.empty b{display:block;color:var(--ink);font-size:19px;margin-bottom:4px}
+.panel.door .empty{color:#5b6b63}.panel.door .empty b{color:#14201a}
+.panel.freeze .empty,.panel.pantry .empty{color:inherit;opacity:.8}.panel.freeze .empty b,.panel.pantry .empty b{color:inherit}
+
+/* ---------- panneaux qui glissent (porte, congélateur, placard) ---------- */
+.scrim{position:fixed;left:0;right:0;bottom:0;top:calc(var(--hh) - var(--hd));background:rgba(10,20,15,.4);opacity:0;pointer-events:none;transition:opacity .3s;z-index:30}
+.scrim.on{opacity:1;pointer-events:auto}
+.panel{position:fixed;top:calc(var(--hh) - var(--hd));padding-top:var(--hd);right:0;bottom:0;width:min(620px,100%);z-index:35;transform:translateX(105%);transition:transform .42s cubic-bezier(.2,.8,.2,1);
+  display:flex;flex-direction:column;border-radius:26px 0 0 0;overflow:hidden;box-shadow:-12px 0 30px rgba(0,0,0,.25)}
+.panel.on{transform:none}
+@media(prefers-reduced-motion:reduce){.panel,.scrim{transition:none}}
+.phead{display:flex;align-items:center;gap:12px;padding:16px 16px 10px;position:relative;z-index:2}
+.phead h2{margin:0;font-size:22px;flex:1;line-height:1.1}
+.phead h2 small{display:block;font-size:13px;font-weight:400;opacity:.75}
+.pbody{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:8px 14px 16px;position:relative;z-index:1}
+/* barre du bas : à portée de pouce */
+.pfoot{position:relative;z-index:2;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;padding:12px 14px calc(14px + env(safe-area-inset-bottom));
+  background:var(--foot);border-top:1px solid rgba(0,0,0,.08)}
+.pfoot button{border:0;border-radius:18px;min-height:58px;font-size:17px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px}
+.pfoot .close{background:var(--ink);color:var(--bg);box-shadow:0 4px 0 rgba(0,0,0,.35)}
+.pfoot .padd{background:var(--redbtn);color:#fff;box-shadow:0 4px 0 var(--redbtndk)}
+.pfoot button:active{transform:translateY(4px);box-shadow:none}
+.pfoot svg{width:20px;height:20px}
+/* porte */
+.panel.door{background:linear-gradient(90deg,#f7f9f8,#eef2f0);color:#14201a;border-left:10px solid #dfe5e2}
+.panel.door .shelf{margin-bottom:34px}
+.panel.door .shelf::after{bottom:-24px;height:30px;left:-6px;right:-6px;border-radius:4px 4px 12px 12px;background:linear-gradient(rgba(255,120,110,.35),rgba(255,75,62,.5));
+  border-top:3px solid rgba(255,255,255,.9);box-shadow:0 4px 6px rgba(0,0,0,.08);pointer-events:none}
+.panel.door .tile{background:#fff;color:#14201a}
+/* congélateur */
+.panel.freeze{background:radial-gradient(120% 60% at 0 0,#ffffff 0,transparent 40%),radial-gradient(120% 60% at 100% 100%,#ffffff 0,transparent 35%),linear-gradient(var(--ice1),var(--ice2));color:var(--ink)}
+.icicles{position:absolute;left:0;right:0;top:var(--hd);height:70px;z-index:3;pointer-events:none}
+.panel.freeze .phead{padding-top:40px}
+.panel.freeze .shelf::after{background:linear-gradient(#ffffff,#b9e2f7);height:12px;box-shadow:0 4px 0 rgba(60,140,190,.25)}
+.panel.freeze .tile{background:linear-gradient(#ffffff,#eef8ff);color:#14201a;box-shadow:0 3px 0 #a9d4ee}
+.frost{position:absolute;inset:0;pointer-events:none;z-index:0;opacity:.6;
+  background-image:radial-gradient(circle,#fff 0 1.2px,transparent 1.6px),radial-gradient(circle,#fff 0 .8px,transparent 1.2px);background-size:46px 52px,23px 29px;background-position:0 0,11px 17px}
+/* placard */
+.panel.pantry{background:repeating-linear-gradient(90deg,var(--wood1) 0 38px,var(--wood2) 38px 40px);color:var(--ink)}
+.panel.pantry .shelf::after{background:linear-gradient(#c79a5c,#9b7038);height:12px}
+.panel.pantry .tile{color:#14201a;background:#fffaf2}
+
+/* ---------- colonne de droite ---------- */
+aside h2{font-size:22px;margin:0 0 10px;line-height:1.15}
+.shead{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.lnk{border:0;background:var(--box);color:var(--ink);font-weight:600;border-radius:999px;padding:0 16px;min-height:44px;font-size:15px}
+aside section{margin-bottom:28px}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-bottom:8px}
+.day{border:0;background:var(--box);border-radius:14px;padding:6px 0 8px;font-size:13px;color:var(--soft);display:flex;flex-direction:column;align-items:center;min-height:64px;box-shadow:0 3px 0 var(--line)}
+.day b{font-size:17px;color:var(--ink);line-height:1.2}
+.day .dots{display:flex;gap:3px;margin-top:4px;min-height:8px}
+.day .dots i{width:8px;height:8px;border-radius:50%}
+.day[aria-pressed=true]{background:var(--redbtn);color:#fff;box-shadow:0 3px 0 var(--redbtndk)}.day[aria-pressed=true] b,.day[aria-pressed=true] *{color:#fff}
+.wl{list-style:none;margin:0;padding:0}
+.wl li{display:grid;grid-template-columns:92px minmax(0,1fr);gap:10px;padding:9px 0;border-bottom:1px solid var(--line);align-items:baseline}
+.wl em{font-style:normal;font-weight:600;font-size:14px}
+.rc{display:block;width:100%;text-align:left;border:0;background:var(--box);border-radius:16px;padding:14px 16px;margin-bottom:12px;box-shadow:0 4px 0 var(--line)}
+.rc:active,.rc.press{transform:translateY(4px);box-shadow:none}
+.rc .go2{float:right;font-weight:700;color:var(--redink);font-size:14px}
+.rmeta{display:flex;gap:8px;flex-wrap:wrap}
+.rd h3{margin:4px 0 6px;font-size:17px}
+.ing{list-style:none;margin:0;padding:0}
+.ing li{padding:7px 0 7px 30px;border-bottom:1px solid var(--line);position:relative}
+.ing li::before{content:"";position:absolute;left:4px;top:.75em;width:14px;height:14px;border-radius:50%;border:2px solid var(--line)}
+.ing li.have::before{background:var(--green);border-color:var(--green)}
+.ing li.have{font-weight:600}
+.base{margin:0;padding:0 0 0 20px;color:var(--soft)}.base li{padding:3px 0}
+.rtimes{display:flex;gap:8px}.rtimes span{flex:1;background:var(--box);border-radius:12px;padding:8px 6px;text-align:center;font-size:13px;color:var(--soft)}.rtimes b{display:block;font-size:16px;color:var(--ink)}
+.rtip{background:var(--box);border-radius:14px;padding:12px 14px;border-left:4px solid var(--redbtn)}.rtip b{display:block;margin-bottom:4px}
+.steps{margin:0;padding:0;list-style:none;counter-reset:s}
+.steps li{counter-increment:s;position:relative;padding:8px 0 10px 42px}
+.steps li::before{content:counter(s);position:absolute;left:0;top:calc(8px + .75em - 15px);width:30px;height:30px;border-radius:50%;background:var(--redbtn);color:#fff;font-weight:700;display:grid;place-items:center;font-size:15px}
+#recDlg .dlgin{max-height:88vh;overflow-y:auto;overscroll-behavior:contain;padding-bottom:0}
+#recDlg .foot{position:sticky;bottom:0;margin:0 -20px;padding:12px 20px calc(14px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
+.rc b{display:block;font-size:17px}
+.rc .u{color:var(--green);font-size:14px}.rc .m{color:var(--soft);font-size:14px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stats div{background:var(--box);border-radius:16px;padding:14px}
+.stats strong{display:block;font-size:40px;line-height:1;font-weight:700}
+.stats .g strong{color:var(--green)}.stats .r strong{color:var(--redink)}
+.ratio{height:12px;border-radius:6px;background:var(--red);overflow:hidden;margin-top:10px}
+.ratio i{display:block;height:100%;background:var(--green);transition:width .4s ease}
+.ratio.none{background:var(--line)}
+.note{font-size:14px;color:var(--soft)}
+
+/* ---------- fenêtres ---------- */
+dialog{border:0;border-radius:26px 26px 0 0;padding:0;width:100%;max-width:560px;margin:auto auto 0;background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+@media(min-width:700px){dialog{border-radius:26px;margin:auto}}
+dialog{overscroll-behavior:contain}
+.fwarn{margin:-4px 0 0;padding:10px 12px;border-radius:12px;background:var(--tapbg);color:var(--tapink);font-size:14px;font-weight:600}
+html{scrollbar-gutter:stable}
+/* boutons neutres : ils se colorent au toucher pour qu'on voie qu'on a bien appuyé */
+.quick button,.day,.pill,.lnk,.rc,.sres button,.btn3:not(.eat):not(.was),.del{transition:background-color .15s,color .15s,border-color .15s,box-shadow .15s,transform .1s}
+.quick button[aria-pressed=true]{background:var(--redbtn);color:#fff;box-shadow:0 3px 0 var(--redbtndk)}
+.quick button:not([aria-pressed=true]):active,.quick button.tap:not([aria-pressed=true]),.day:not([aria-pressed=true]):active,.day.tap:not([aria-pressed=true]),
+.lnk:active,.lnk.tap,.rc:active,.rc.tap,.sres button:active,.sres button.tap,.btn3:not(.eat):not(.was):active,.btn3.tap:not(.eat):not(.was),.del:active,.del.tap{background:var(--tapbg);color:var(--tapink)}
+.day:not([aria-pressed=true]):active b,.day.tap:not([aria-pressed=true]) b,.rc:active .note,.rc.tap .note,.rc:active .m,.rc.tap .m,.sres button:active .note,.sres button.tap .note{color:var(--tapink)}
+.pill:active,.pill.tap{background:var(--tapbg);color:var(--tapink);border-color:var(--redbtn)}
+.side:active,.side.tap{box-shadow:0 0 0 3px var(--redbtn)}
+.day[aria-pressed=true] .dots i{box-shadow:0 0 0 1.5px #fff}
+dialog::backdrop{background:rgba(10,20,15,.5)}
+dialog[open]{animation:pop .28s cubic-bezier(.2,.8,.2,1)}
+@keyframes pop{from{transform:translateY(30px) scale(.97);opacity:0}}
+@media(prefers-reduced-motion:reduce){dialog[open]{animation:none}}
+.dlgin{padding:22px 20px calc(20px + env(safe-area-inset-bottom));display:grid;gap:14px}
+.dlgin h2{margin:0;font-size:24px;line-height:1.15}
+label{display:grid;gap:4px;font-weight:500;font-size:15px}
+input,select{border:2px solid var(--line);background:var(--card);border-radius:12px;padding:10px 12px;min-height:48px;font-size:16px;width:100%}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.quick{display:flex;flex-wrap:wrap;gap:6px}
+.quick button{border:0;background:var(--box);border-radius:999px;padding:6px 14px;min-height:44px;font-size:14px;box-shadow:0 3px 0 var(--line)}
+.foot{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.go{background:var(--redbtn);color:#fff;border:0;border-radius:999px;padding:12px 24px;min-height:48px;font-weight:600;box-shadow:0 4px 0 var(--redbtndk)}
+.go:active{transform:translateY(4px);box-shadow:none}
+.pill{border:2px solid var(--ink);background:transparent;border-radius:999px;padding:8px 18px;min-height:48px;font-weight:600}
+.del{margin-right:auto;background:transparent;border:0;color:var(--redink);font-weight:600;min-height:48px}
+.btn3{border:0;border-radius:14px;min-height:50px;padding:0 16px;font-weight:700;background:linear-gradient(var(--card),var(--box));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 4px 0 var(--line),0 7px 12px rgba(0,0,0,.12)}
+.btn3.eat{background:linear-gradient(#34a464,#1f7a44 70%);color:#fff;text-shadow:0 1px 0 rgba(0,0,0,.3);
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.35),inset 0 -2px 0 rgba(0,0,0,.12),0 5px 0 #13552e,0 9px 16px rgba(19,85,46,.4)}
+.btn3.was{background:linear-gradient(#fff,#fff3f2);color:#b3241a;border:2px solid #f3c0bb;
+  box-shadow:inset 0 1px 0 #fff,0 4px 0 #e9a8a1,0 7px 12px rgba(179,36,26,.15)}
+.btn3:active,.btn3.press{transform:translateY(4px);box-shadow:inset 0 2px 5px rgba(0,0,0,.2),0 1px 0 rgba(0,0,0,.1)}
+.ihead{display:flex;gap:14px;align-items:center}
+.ihead>div{min-width:0;flex:1}.ihead h2,.al .nm,.wl span,#snackT,.rc b,#sum{overflow-wrap:anywhere}
+.ihead .ico{width:64px;height:64px;font-size:38px}
+.iacts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.iacts .wide{grid-column:1/-1}
+.al{list-style:none;margin:0;padding:0;max-height:55vh;overflow-y:auto}
+.al li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.al .ico{width:44px;height:44px;font-size:24px}
+.al .nm{font-weight:600}
+.al .a{display:flex;gap:6px}
+.al .btn3{min-height:44px;padding:0 12px;font-size:14px}
+#snack{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translate(-50%,160%);background:var(--ink);color:var(--bg);border-radius:14px;padding:10px 10px 10px 18px;display:flex;gap:14px;align-items:center;transition:transform .25s,visibility .25s;visibility:hidden;max-width:calc(100% - 32px);z-index:60}
+body.pan #snack{bottom:calc(98px + env(safe-area-inset-bottom))}
+#snack.on{transform:translate(-50%,0);visibility:visible}
+#snack button{background:transparent;border:0;color:var(--red);font-weight:700;min-height:40px;padding:0 10px}
+/* écrans bas (téléphone en paysage) : barre toujours réduite, rangements compacts */
+@media(max-height:520px){.panel{padding-top:0}.icicles{display:none}.panel.freeze .phead{padding-top:16px}.phead{padding:8px 16px 4px}.phead h2{font-size:18px}.phead h2 small{display:none}
+  .pfoot{padding:8px 14px calc(8px + env(safe-area-inset-bottom))}.pfoot button{min-height:46px}.pbody{padding-top:4px}#fab{width:56px;height:56px}}
+</style>
+</head>
+<body>
+<header id="hdr"><div class="hbg"></div><div class="wrap px">
+  <button class="brand" id="home" type="button" aria-label="Fridgestock, revenir à l'accueil">
+    <svg class="logo" viewBox="0 0 200 200" aria-hidden="true"><rect width="200" height="200" rx="50" fill="#ff4b3e"/><rect x="62" y="38" width="76" height="124" rx="16" fill="none" stroke="#fff" stroke-width="11"/><path d="M62 84h76" stroke="#fff" stroke-width="11"/><path d="M120 56v12M120 100v24" stroke="#fff" stroke-width="10" stroke-linecap="round"/></svg>
+    <span class="wordmark">Fridgestock</span>
+  </button>
+  <button id="addBtn" type="button" aria-label="Ajouter un produit">+</button>
+</div></header>
+
+<div class="wrap px sumbar">
+  <p id="sum">Ton frigo est vide pour l'instant.</p>
+  <button id="alertBtn" type="button" hidden aria-label="Voir les produits à vérifier"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17.2v.1"/></svg><span><b id="alertN">0</b> à vérifier</span></button>
+</div>
+<div class="wrap px srow">
+  <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+  <input id="q" type="search" placeholder="Chercher un produit" aria-label="Chercher un produit" autocomplete="off" enterkeyhint="search"></label>
+  <ul class="sres" id="sres" hidden></ul>
+</div>
+
+<main><div class="wrap px">
+  <div class="fridge">
+    <div class="ftop">
+      <h2>Le frigo<small id="fcount"></small></h2>
+      <div class="sides">
+        <button type="button" class="side door" data-open="porte" aria-label="Ouvrir la porte du frigo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M8 8h3M8 8v3"/><path d="M5 14h14"/><path d="M8.5 17.5h4"/><path d="M16 6v3"/></svg><b class="n" id="nPorte">0</b><span class="l">Porte</span></button>
+        <button type="button" class="side freeze" data-open="congel" aria-label="Ouvrir le congélateur"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2v20M3.5 7l17 10M3.5 17l17-10"/><path d="M9.5 3.5 12 6l2.5-2.5M9.5 20.5 12 18l2.5 2.5M3 10.5 6.3 9.5 5.5 6.2M18.5 17.8l-.8-3.3 3.3-1M3 13.5l3.3 1-.8 3.3M18.5 6.2l-.8 3.3 3.3 1"/></svg><b class="n" id="nCongel">0</b><span class="l">Congélo</span></button>
+        <button type="button" class="side pantry" data-open="placard" aria-label="Ouvrir le placard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M12 3v18M9.5 11v2M14.5 11v2"/></svg><b class="n" id="nPlacard">0</b><span class="l">Placard</span></button>
+      </div>
+    </div>
+    <div class="inside" id="shelves"></div>
+    <p class="hint" id="hint" hidden>Touche un produit pour le voir · reste appuyé dessus pour le supprimer</p>
+  </div>
+  <aside>
+    <section><div class="shead"><h2 id="wkTitle">Ta semaine</h2><button type="button" class="lnk" id="wkAll" hidden>Tout voir</button></div><div class="week" id="week"></div><ul class="wl" id="wl"></ul></section>
+    <section><h2>Idées de recettes</h2><div id="rec"></div><button type="button" class="lnk" id="recMore" hidden></button></section>
+    <section><h2>Ce mois-ci</h2>
+      <div class="stats"><div class="g"><strong id="sEat">0</strong>mangés</div><div class="r"><strong id="sWas">0</strong>jetés</div></div>
+      <div class="ratio"><i id="ratio" style="width:50%"></i></div>
+      <p class="note" id="sNote"></p>
+    </section>
+  </aside>
+</div></main>
+
+<button id="fab" type="button" aria-label="Ajouter un produit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+<div class="scrim" id="scrim"></div>
+<section class="panel door" id="p-porte" aria-label="Porte du frigo" inert>
+  <div class="phead"><h2>La porte<small>Bouteilles, œufs, jus, sauces</small></h2></div>
+  <div class="pbody"><div data-shelves="porte"></div></div>
+  <div class="pfoot"><button type="button" class="padd" data-add="porte" aria-label="Ranger dans la porte">+ Ranger</button><button type="button" class="close" data-close aria-label="Fermer la porte"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>Fermer</button></div>
+</section>
+<section class="panel freeze" id="p-congel" aria-label="Congélateur" inert>
+  <svg class="icicles" id="icicles" preserveAspectRatio="none" viewBox="0 0 600 70" aria-hidden="true"></svg>
+  <div class="frost"></div>
+  <div class="phead"><h2>Le congélateur<small>Surgelés et glaces</small></h2></div>
+  <div class="pbody"><div data-shelves="congel"></div></div>
+  <div class="pfoot"><button type="button" class="padd" data-add="congel" aria-label="Ranger au congélateur">+ Ranger</button><button type="button" class="close" data-close aria-label="Fermer le congélateur"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>Fermer</button></div>
+</section>
+<section class="panel pantry" id="p-placard" aria-label="Placard" inert>
+  <div class="phead"><h2>Le placard<small>Pâtes, riz, conserves, pain</small></h2></div>
+  <div class="pbody"><div data-shelves="placard"></div></div>
+  <div class="pfoot"><button type="button" class="padd" data-add="placard" aria-label="Ranger dans le placard">+ Ranger</button><button type="button" class="close" data-close aria-label="Fermer le placard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>Fermer</button></div>
+</section>
+
+<dialog id="dlg"><form id="frm" class="dlgin" method="dialog">
+  <h2 id="fTitle">Ajouter un produit</h2>
+  <label>Produit<input id="fName" list="known" autocomplete="off" required maxlength="60" placeholder="ex. yaourt nature" enterkeyhint="done"></label>
+  <datalist id="known"></datalist>
+  <div class="row">
+    <label>Quantité<input id="fQty" type="number" min="1" max="999" step="1" value="1" inputmode="numeric"></label>
+    <label>Rangement<select id="fLoc"><option value="frigo">Étagères du frigo</option><option value="porte">Porte du frigo</option><option value="congel">Congélateur</option><option value="placard">Placard</option></select></label>
+  </div>
+  <label>À consommer avant le<input id="fDate" type="date" required></label>
+  <p id="fWarn" class="fwarn" role="alert" hidden></p>
+  <div class="quick" id="quick"></div>
+  <div class="foot">
+    <button type="button" class="del" id="fDel" hidden>Supprimer</button>
+    <button type="button" class="pill" id="fCancel">Annuler</button>
+    <button type="submit" class="go">Enregistrer</button>
+  </div>
+</form></dialog>
+
+<dialog id="itemDlg"><div class="dlgin" id="itemBody"></div></dialog>
+
+<dialog id="alertDlg"><div class="dlgin">
+  <h2>À vérifier</h2>
+  <p class="note" style="margin:-8px 0 0">Les produits périmés et ceux à manger d'ici demain.</p>
+  <ul class="al" id="alList"></ul>
+  <div class="foot"><button type="button" class="pill" id="alClose">Fermer</button></div>
+</div></dialog>
+
+<dialog id="recDlg"><div class="dlgin rd" id="recBody"></div></dialog>
+
+<div id="snack" role="status"><span id="snackT"></span><button type="button" id="snackU">Annuler</button></div>
+
+<script>
+{
+const LOCS={frigo:'Frigo',porte:'Porte du frigo',congel:'Congélateur',placard:'Placard'};
+const DANS={frigo:'sur les étagères du frigo',porte:'dans la porte du frigo',congel:'au congélateur',placard:'dans le placard'};
+const CAT={laitier:'#dcebfb',viande:'#fde0dd',poisson:'#d9f2f3',legume:'#def2e1',fruit:'#fdebd5',feculent:'#f1e5d2',boisson:'#e2e8fb',autre:'#ebe7fa'};
+const CATEMO={laitier:'🥛',viande:'🥩',poisson:'🐟',legume:'🥦',fruit:'🍎',feculent:'🍞',boisson:'🧃',autre:'🥫'};
+// nom, durée en jours, catégorie, rangement, icône, [nom de référence pour les recettes]
+const KNOWN=[
+['lait',7,'laitier','porte','🥛'],['yaourt',14,'laitier','frigo','🥣'],['fromage blanc',7,'laitier','frigo','🥣'],['fromage',14,'laitier','frigo','🧀'],
+['emmental',21,'laitier','frigo','🧀','fromage'],['comté',21,'laitier','frigo','🧀','fromage'],['parmesan',30,'laitier','frigo','🧀','fromage'],['mozzarella',5,'laitier','frigo','🧀','fromage'],
+['camembert',10,'laitier','frigo','🧀','fromage'],['chèvre',10,'laitier','frigo','🧀','fromage'],['feta',14,'laitier','frigo','🧀','fromage'],['raclette',14,'laitier','frigo','🧀','fromage'],
+['beurre',30,'laitier','porte','🧈'],['crème fraîche',7,'laitier','frigo','🥛'],['crème',7,'laitier','frigo','🥛','crème fraîche'],['crème glacée',180,'autre','congel','🍨','glace'],
+['œufs',21,'laitier','porte','🥚'],
+['jambon',4,'viande','frigo','🍖'],['lardons',7,'viande','frigo','🥓'],['bacon',7,'viande','frigo','🥓','lardons'],['poulet',2,'viande','frigo','🍗'],['dinde',2,'viande','frigo','🍗'],
+['bœuf',3,'viande','frigo','🥩'],['viande hachée',1,'viande','frigo','🥩'],['steak haché',1,'viande','frigo','🥩'],['steak',3,'viande','frigo','🥩'],['porc',3,'viande','frigo','🥩'],
+['agneau',3,'viande','frigo','🥩'],['veau',3,'viande','frigo','🥩'],['côtelettes',3,'viande','frigo','🥩'],['saucisses',4,'viande','frigo','🌭'],['merguez',4,'viande','frigo','🌭'],
+['chorizo',21,'viande','frigo','🌭'],['saucisson',30,'viande','frigo','🌭'],['pâté',5,'viande','frigo','🍖'],['rillettes',7,'viande','frigo','🍖'],['nuggets',180,'viande','congel','🍗'],
+['saumon',2,'poisson','frigo','🐟'],['poisson',2,'poisson','frigo','🐟'],['cabillaud',2,'poisson','frigo','🐟'],['thon',2,'poisson','frigo','🐟'],['sardines',2,'poisson','frigo','🐟'],
+['crevettes',2,'poisson','frigo','🦐'],['surimi',7,'poisson','frigo','🦐'],
+['salade',4,'legume','frigo','🥬'],['laitue',4,'legume','frigo','🥬','salade'],['mâche',4,'legume','frigo','🥬','salade'],['roquette',4,'legume','frigo','🥬','salade'],
+['tomate',6,'legume','frigo','🍅'],['courgette',7,'legume','frigo','🥒'],['carotte',14,'legume','frigo','🥕'],['poivron',7,'legume','frigo','🫑'],['concombre',6,'legume','frigo','🥒'],
+['champignons',4,'legume','frigo','🍄'],['aubergine',7,'legume','frigo','🍆'],['poireau',10,'legume','frigo','🥬'],['brocoli',5,'legume','frigo','🥦'],['chou',10,'legume','frigo','🥬'],
+['épinards',4,'legume','frigo','🥬'],['haricots verts',5,'legume','frigo','🥬'],['radis',5,'legume','frigo','🥕'],['betterave',7,'legume','frigo','🥕'],['avocat',4,'legume','frigo','🥑'],
+['maïs',5,'legume','frigo','🌽'],['petits pois',5,'legume','frigo','🌱'],['légumes',7,'legume','frigo','🥦'],
+['ail',30,'legume','placard','🧄'],['oignon',30,'legume','placard','🧅'],['échalote',30,'legume','placard','🧅'],['pomme de terre',30,'legume','placard','🥔'],
+['patate douce',21,'legume','placard','🍠'],['patate',30,'legume','placard','🥔','pomme de terre'],['courge',30,'legume','placard','🎃'],['potiron',30,'legume','placard','🎃'],
+['fraises',3,'fruit','frigo','🍓'],['framboises',2,'fruit','frigo','🍓'],['myrtilles',3,'fruit','frigo','🫐'],['banane',5,'fruit','placard','🍌'],['pomme',21,'fruit','frigo','🍎'],
+['poire',7,'fruit','frigo','🍐'],['citron',21,'fruit','frigo','🍋'],['orange',14,'fruit','frigo','🍊'],['clémentine',14,'fruit','frigo','🍊'],['mandarine',14,'fruit','frigo','🍊'],
+['raisin',5,'fruit','frigo','🍇'],['cerises',4,'fruit','frigo','🍒'],['kiwi',10,'fruit','frigo','🥝'],['ananas',5,'fruit','placard','🍍'],['pastèque',5,'fruit','frigo','🍉'],
+['melon',5,'fruit','frigo','🍈'],['pêche',4,'fruit','frigo','🍑'],['abricot',4,'fruit','frigo','🍑'],['prune',5,'fruit','frigo','🍑'],['mangue',5,'fruit','placard','🥭'],
+['compote',30,'fruit','placard','🍎'],
+['pain de mie',10,'feculent','placard','🍞','pain'],['pain',3,'feculent','placard','🥖'],['baguette',1,'feculent','placard','🥖','pain'],['brioche',7,'feculent','placard','🍞','pain'],
+['pâte brisée',10,'feculent','frigo','🥧'],['pâte feuilletée',10,'feculent','frigo','🥧'],['pâte à pizza',7,'feculent','frigo','🍕'],['pâte à tarte',10,'feculent','frigo','🥧','pâte brisée'],
+['pâtes',365,'feculent','placard','🍝'],['spaghetti',365,'feculent','placard','🍝','pâtes'],['riz',365,'feculent','placard','🍚'],['semoule',365,'feculent','placard','🌾'],
+['quinoa',365,'feculent','placard','🌾'],['lentilles',365,'feculent','placard','🌾'],['farine',180,'feculent','placard','🌾'],['sucre',730,'autre','placard','🍬'],
+['tortillas',14,'feculent','placard','🌮'],['céréales',90,'feculent','placard','🥣'],['croissant',2,'feculent','placard','🥐'],['biscuits',90,'feculent','placard','🍪'],
+['gâteau',4,'autre','frigo','🍰'],['chips',60,'feculent','placard','🥔'],
+['jus',7,'boisson','porte','🧃'],['eau',365,'boisson','porte','💧'],['soda',180,'boisson','porte','🥤'],['coca',180,'boisson','porte','🥤','soda'],['bière',180,'boisson','porte','🍺'],
+['vin',365,'boisson','porte','🍷'],['ketchup',60,'autre','porte','🍅'],['moutarde',90,'autre','porte','🥫'],['mayonnaise',60,'autre','porte','🥫'],['sauce',30,'autre','porte','🥫'],
+['confiture',60,'autre','frigo','🍯'],['miel',365,'autre','placard','🍯'],['chocolat',180,'autre','placard','🍫'],['conserve',365,'autre','placard','🥫'],['café',180,'autre','placard','☕'],
+['thé',365,'autre','placard','🍵'],['huile',365,'autre','placard','🫒'],['olives',30,'autre','frigo','🫒'],['cornichons',60,'autre','frigo','🥒'],['houmous',5,'autre','frigo','🥣'],
+['tofu',7,'autre','frigo','🥣'],['glace',180,'autre','congel','🍨'],['pizza',180,'autre','congel','🍕'],['frites',180,'feculent','congel','🍟'],['glaçons',365,'boisson','congel','🧊']];
+// recettes : n nom, s portions, p/c/r préparation/cuisson/repos (min), t matériel,
+// i ingrédients principaux [texte, nom de référence (voir KNOWN)], b à avoir aussi (placard), e étapes, x bon à savoir
+const REC=[
+{n:'Omelette garnie',s:'2 pers.',p:10,c:10,r:0,t:['Poêle antiadhésive de 24 cm','Saladier','Fourchette','Spatule'],
+ i:[['4 œufs','œufs'],['40 g de fromage râpé (emmental ou comté)','fromage'],['150 g de champignons de Paris','champignons'],['1 tranche de jambon blanc','jambon'],['1 tomate','tomate']],
+ b:['15 g de beurre','Sel, poivre'],
+ e:['Essuie les champignons avec un papier humide et coupe-les en lamelles de 3 mm. Coupe la tomate en dés de 1 cm en retirant les pépins, et le jambon en lanières.',
+  'Fais fondre la moitié du beurre dans la poêle à feu moyen-vif. Fais sauter les champignons 5 à 6 min, jusqu\'à ce que leur eau soit évaporée et qu\'ils soient dorés. Ajoute la tomate 1 min, sale un peu, puis réserve dans une assiette.',
+  'Casse les œufs dans le saladier, ajoute une pincée de sel et du poivre, et bats 30 s à la fourchette, juste pour mélanger les blancs et les jaunes.',
+  'Baisse à feu moyen. Fais fondre le reste du beurre jusqu\'à ce qu\'il mousse, sans le laisser brunir, puis verse les œufs. Pendant 1 min, ramène les bords déjà pris vers le centre avec la spatule.',
+  'Quand le dessus est encore un peu baveux (2 à 3 min en tout), répartis les légumes, le jambon et le fromage sur une moitié. Laisse 30 s, plie l\'omelette en deux et fais-la glisser dans l\'assiette.'],
+ x:'Ne cuis pas trop l\'omelette : le dessus finit de cuire avec sa propre chaleur une fois pliée. C\'est ce qui la garde moelleuse.'},
+{n:'Quiche lorraine',s:'6 pers.',p:15,c:45,r:10,t:['Moule à tarte de 26 à 28 cm','Papier cuisson et légumes secs (pour cuire le fond)','Poêle','Saladier','Fouet'],
+ i:[['1 pâte brisée (230 g)','pâte brisée'],['200 g de lardons fumés','lardons'],['3 œufs','œufs'],['20 cl de crème fraîche','crème fraîche'],['20 cl de lait entier','lait']],
+ b:['Poivre','2 pincées de muscade','1 petite pincée de sel (les lardons sont déjà salés)'],
+ e:['Préchauffe le four à 180 °C.',
+  'Étale la pâte dans le moule avec son papier et pique le fond à la fourchette. Couvre-la d\'une feuille de papier cuisson et de légumes secs, puis enfourne 10 min. Retire le papier et les légumes secs : le fond ne sera pas détrempé.',
+  'Pendant ce temps, fais revenir les lardons 5 min dans la poêle sans matière grasse, à feu moyen, jusqu\'à ce qu\'ils soient légèrement dorés. Égoutte-les sur du papier absorbant.',
+  'Dans le saladier, fouette les œufs avec la crème et le lait. Ajoute le poivre, la muscade et très peu de sel.',
+  'Répartis les lardons sur le fond de tarte, puis verse le mélange par-dessus.',
+  'Enfourne 30 à 35 min, à mi-hauteur. La quiche est cuite quand le dessus est doré et que le centre ne tremble plus quand tu bouges le moule.',
+  'Laisse-la reposer 10 min avant de la couper : elle se tiendra mieux.'],
+ x:'La vraie quiche lorraine ne contient pas de fromage. Si tu en ajoutes (50 g d\'emmental râpé), c\'est une variante. Elle se garde 3 jours au frigo.'},
+{n:'Gratin de légumes',s:'4 pers.',p:20,c:50,r:5,t:['Plat à gratin de 20 × 30 cm','Casserole','Poêle','Couteau ou mandoline'],
+ i:[['500 g de pommes de terre à chair ferme','pomme de terre'],['2 courgettes (500 g)','courgette'],['1 aubergine (300 g)','aubergine'],['20 cl de crème fraîche','crème fraîche'],['80 g de fromage râpé','fromage']],
+ b:['1 gousse d\'ail','3 c. à soupe d\'huile d\'olive','1 noix de beurre pour le plat','Sel, poivre'],
+ e:['Préchauffe le four à 200 °C. Frotte le plat avec la gousse d\'ail coupée en deux, puis beurre-le.',
+  'Épluche les pommes de terre et coupe-les en rondelles de 5 mm. Plonge-les 8 min dans l\'eau bouillante salée : elles doivent rester un peu fermes. Égoutte-les.',
+  'Coupe l\'aubergine et les courgettes en rondelles de 5 mm. Fais dorer l\'aubergine 2 min par face dans l\'huile d\'olive, à la poêle et à feu moyen (ajoute l\'huile petit à petit, l\'aubergine en boit beaucoup).',
+  'Dans le plat, alterne les couches de pommes de terre, de courgettes et d\'aubergine. Sale et poivre chaque couche.',
+  'Verse la crème sur les légumes, puis parsème de fromage.',
+  'Enfourne 35 à 40 min, à mi-hauteur. C\'est prêt quand le dessus est bien doré et qu\'une lame de couteau traverse les pommes de terre sans résistance. Laisse reposer 5 min.'],
+ x:'Si tes courgettes sont très gorgées d\'eau, sale les rondelles, laisse-les 15 min dans une passoire puis éponge-les : le gratin sera moins liquide.'},
+{n:'Soupe de légumes',s:'4 pers. (1,5 l)',p:15,c:30,r:0,t:['Grande casserole avec couvercle','Mixeur plongeant','Économe'],
+ i:[['3 carottes (300 g)','carotte'],['1 poireau','poireau'],['2 pommes de terre (300 g)','pomme de terre'],['1 courgette','courgette'],['1 oignon','oignon']],
+ b:['1 l d\'eau','1 cube de bouillon de légumes','1 c. à soupe d\'huile','Sel, poivre'],
+ e:['Épluche les carottes, les pommes de terre et l\'oignon. Coupe-les en morceaux de 2 cm, ainsi que la courgette (inutile de l\'éplucher).',
+  'Coupe le poireau en deux dans la longueur et rince-le bien entre les feuilles pour enlever la terre, puis émince-le.',
+  'Dans la casserole, fais revenir l\'oignon et le poireau dans l\'huile 5 min à feu moyen, sans qu\'ils dorent.',
+  'Ajoute le reste des légumes, l\'eau et le cube. Porte à ébullition, couvre et laisse frémir 25 min, jusqu\'à ce que les carottes s\'écrasent facilement à la fourchette.',
+  'Hors du feu, mixe la soupe (attention aux éclaboussures). Goûte, puis ajuste le sel (le cube est déjà salé) et le poivre. Si elle est trop épaisse, ajoute un peu d\'eau.'],
+ x:'Se garde 3 jours au frigo dans une boîte fermée, ou 3 mois au congélateur. Mets-la au frais dès qu\'elle a tiédi, dans les 2 h.'},
+{n:'Salade composée',s:'2 pers.',p:15,c:10,r:0,t:['Casserole','Saladier','Essoreuse à salade'],
+ i:[['1 salade (laitue ou batavia)','salade'],['2 tomates','tomate'],['½ concombre','concombre'],['2 œufs','œufs'],['60 g de fromage (comté ou feta)','fromage']],
+ b:['Vinaigrette : 1 c. à café de moutarde','1 c. à soupe de vinaigre','3 c. à soupe d\'huile','Sel, poivre'],
+ e:['Porte une casserole d\'eau à ébullition. Plonges-y les œufs délicatement avec une cuillère et compte 9 à 10 min. Passe-les ensuite 5 min dans l\'eau froide, puis écale-les.',
+  'Lave la salade, essore-la bien. Coupe les tomates en quartiers, le concombre en rondelles et le fromage en dés.',
+  'Au fond du saladier, mélange la moutarde, le vinaigre, le sel et le poivre, puis ajoute l\'huile en fouettant.',
+  'Juste avant de servir, ajoute la salade et les légumes et mélange. Pose les œufs coupés en quartiers et le fromage par-dessus.'],
+ x:'Assaisonne au dernier moment : la vinaigrette fait flétrir la salade en quelques minutes.'},
+{n:'Pâtes carbonara',s:'2 pers.',p:10,c:12,r:0,t:['Grande casserole','Poêle','Bol','Fouet ou fourchette','Louche'],
+ i:[['200 g de spaghetti','pâtes'],['100 g de lardons (ou guanciale, la joue de porc italienne)','lardons'],['2 œufs + 1 jaune','œufs'],['50 g de parmesan ou de pecorino râpé','fromage']],
+ b:['Poivre noir du moulin (beaucoup)','Gros sel pour l\'eau des pâtes'],
+ e:['Porte 2 l d\'eau à ébullition, ajoute 1 c. à soupe rase de gros sel, puis plonge les pâtes. Compte le temps indiqué sur le paquet moins 1 min.',
+  'Pendant ce temps, fais dorer les lardons dans la poêle sans matière grasse, 5 à 6 min à feu moyen, jusqu\'à ce qu\'ils soient croustillants. Éteins le feu et garde leur graisse.',
+  'Dans le bol, fouette les œufs, le jaune, le fromage (garde-en une pincée) et beaucoup de poivre.',
+  'Avant d\'égoutter les pâtes, garde une louche (10 cl) d\'eau de cuisson. Égoutte, puis verse les pâtes dans la poêle des lardons, toujours feu éteint, et mélange 30 s.',
+  'Attends 1 min que la poêle ne soit plus brûlante. Verse le mélange œufs-fromage en remuant sans arrêt et ajoute l\'eau de cuisson cuillère par cuillère, jusqu\'à obtenir une sauce crémeuse. Si les œufs font des grumeaux, c\'est trop chaud. Sers aussitôt avec le reste du fromage et du poivre.'],
+ x:'La carbonara traditionnelle ne contient pas de crème : l\'onctuosité vient des œufs, du fromage et de l\'eau de cuisson. Ajouter 5 cl de crème est une variante. Les œufs restent peu cuits : déconseillé aux femmes enceintes, aux jeunes enfants et aux personnes fragiles.'},
+{n:'Smoothie',s:'2 verres de 25 cl',p:5,c:0,r:0,t:['Blender ou mixeur'],
+ i:[['1 banane bien mûre','banane'],['1 yaourt nature (125 g)','yaourt'],['15 cl de lait','lait'],['100 g de fraises (6 à 8)','fraises'],['1 pomme','pomme']],
+ b:['1 c. à café de miel (facultatif)'],
+ e:['Lave les fraises puis retire leur queue. Lave la pomme, enlève le trognon et les pépins, et coupe-la en dés (épluche-la si ton mixeur est peu puissant). Coupe la banane en rondelles.',
+  'Verse d\'abord le lait et le yaourt dans le blender, puis ajoute les fruits : les lames tournent mieux.',
+  'Mixe 1 min à pleine vitesse, jusqu\'à ce que ce soit bien lisse. Si c\'est trop épais, ajoute un peu de lait.',
+  'Sers tout de suite : la pomme et la banane noircissent vite.'],
+ x:'Pour un smoothie bien frais sans glaçons, congèle la banane en rondelles la veille.'},
+{n:'Pain perdu',s:'2 pers.',p:5,c:10,r:0,t:['Assiette creuse','Fouet ou fourchette','Poêle','Spatule'],
+ i:[['4 tranches de pain rassis (1,5 cm d\'épaisseur)','pain'],['2 œufs','œufs'],['20 cl de lait','lait'],['20 g de beurre','beurre']],
+ b:['2 c. à soupe de sucre (30 g), plus un peu pour servir','Cannelle ou sucre vanillé (facultatif)'],
+ e:['Dans l\'assiette creuse, fouette les œufs avec le lait, le sucre et la cannelle.',
+  'Trempe chaque tranche 10 à 20 s par face : le pain doit être bien imbibé sans se défaire.',
+  'Fais fondre la moitié du beurre dans la poêle à feu moyen. Quand il mousse, pose 2 tranches.',
+  'Fais-les dorer 2 à 3 min de chaque côté, puis recommence avec le reste du beurre et les 2 autres tranches.',
+  'Sers chaud, saupoudré d\'un peu de sucre.'],
+ x:'Utilise du pain d\'un ou deux jours : le pain frais se défait quand on le trempe.'},
+{n:'Croque-monsieur',s:'2 croques',p:10,c:10,r:0,t:['Four','Plaque et papier cuisson','Couteau à beurre'],
+ i:[['4 tranches de pain de mie','pain'],['2 tranches de jambon blanc','jambon'],['80 g d\'emmental ou de comté râpé','fromage'],['20 g de beurre mou','beurre']],
+ b:['Poivre','Muscade (facultatif)'],
+ e:['Préchauffe le four à 200 °C et couvre la plaque de papier cuisson.',
+  'Beurre les 4 tranches de pain sur une seule face.',
+  'Pose 2 tranches sur la plaque, côté beurré dessous. Mets sur chacune 20 g de fromage, puis une tranche de jambon pliée à la taille du pain. Poivre.',
+  'Referme avec les 2 autres tranches, côté beurré dessus, et répartis le reste du fromage (40 g).',
+  'Enfourne 8 à 10 min, jusqu\'à ce que le fromage soit fondu et doré et que le pain soit croustillant dessous.'],
+ x:'Sans four : fais-les cuire à la poêle à feu moyen, 3 min par face, avec un couvercle pour que le fromage fonde.'},
+{n:'Riz cantonais',s:'2 pers.',p:10,c:15,r:0,a:120,w:' + riz cuit à l\'avance',t:['Wok ou grande poêle','Casserole','Bol'],
+ i:[['150 g de riz cru (450 g une fois cuit), cuit la veille','riz'],['2 œufs','œufs'],['2 tranches de jambon (100 g)','jambon'],['100 g de petits pois','petits pois'],['1 oignon','oignon']],
+ b:['2 c. à soupe d\'huile neutre','1 à 2 c. à soupe de sauce soja','Sel, poivre'],
+ e:['Si tu cuis le riz pour la recette : cuis-le selon le paquet, étale-le dans un plat et mets-le au frigo dans l\'heure, pendant au moins 2 h. Le riz froid ne colle pas.',
+  'Cuis les petits pois 5 min dans l\'eau bouillante salée, puis égoutte-les.',
+  'Bats les œufs avec une pincée de sel. Dans le wok bien chaud avec ½ c. à soupe d\'huile, verse-les et remue 1 min, jusqu\'à ce qu\'ils soient juste pris. Réserve.',
+  'Mets le reste de l\'huile dans le wok et fais revenir l\'oignon émincé 2 min à feu vif. Ajoute le riz froid, égrène-le et fais-le sauter 4 à 5 min en remuant sans arrêt, jusqu\'à ce qu\'il soit bien chaud partout.',
+  'Ajoute le jambon en dés, les petits pois, les œufs et la sauce soja. Mélange 2 min et sers bien chaud.'],
+ x:'Le riz cuit doit aller au frigo dans l\'heure et se manger dans les 24 h : laissé à température ambiante, une bactérie (Bacillus cereus) peut s\'y développer. Réchauffe-le une seule fois, bien chaud.'},
+{n:'Poêlée de poulet',s:'2 pers.',p:15,c:20,r:0,t:['Grande poêle','Planche à découper','Spatule'],
+ i:[['2 blancs de poulet (300 g)','poulet'],['1 poivron rouge','poivron'],['1 oignon','oignon'],['1 courgette','courgette']],
+ b:['2 c. à soupe d\'huile d\'olive','1 c. à café de paprika','Sel, poivre'],
+ e:['Coupe le poulet en cubes de 2 cm. Lave ensuite la planche, le couteau et tes mains avant de toucher aux légumes.',
+  'Épépine le poivron et coupe-le en lanières. Émince l\'oignon. Coupe la courgette en demi-rondelles de 1 cm.',
+  'Chauffe 1 c. à soupe d\'huile à feu moyen-vif. Fais dorer le poulet avec le paprika 6 à 8 min en remuant. Coupe le plus gros morceau : la chair doit être blanche à cœur et le jus clair. Réserve dans une assiette propre.',
+  'Dans la même poêle, avec le reste de l\'huile, fais revenir l\'oignon et le poivron 5 min, puis ajoute la courgette 5 min. Les légumes doivent rester un peu croquants.',
+  'Remets le poulet, sale, poivre et mélange 2 min pour tout réchauffer. Sers avec du riz ou des pâtes.'],
+ x:'Le poulet doit toujours être cuit à cœur : 74 °C au thermomètre, plus aucune trace rose.'},
+{n:'Compote maison',s:'4 pers. (600 g)',p:15,c:20,r:0,t:['Casserole avec couvercle','Économe','Fourchette ou mixeur'],
+ i:[['4 pommes (600 g)','pomme'],['2 poires','poire'],['1 banane','banane'],['½ citron','citron']],
+ b:['5 cl d\'eau','1 c. à soupe de sucre (facultatif)','Cannelle (facultatif)'],
+ e:['Épluche les pommes et les poires, retire le cœur et les pépins, et coupe-les en morceaux de 2 cm. Arrose-les du jus du demi-citron pour qu\'ils ne noircissent pas.',
+  'Mets-les dans la casserole avec l\'eau (et le sucre si tu en mets). Couvre et laisse cuire 15 min à feu doux, en remuant toutes les 5 min.',
+  'Ajoute la banane en rondelles et laisse cuire encore 5 min. Les fruits doivent s\'écraser sans résistance.',
+  'Écrase à la fourchette ou mixe, selon la texture que tu aimes. Ajoute la cannelle et laisse refroidir.'],
+ x:'Se garde 4 à 5 jours au frigo dans un bocal fermé.'},
+{n:'Ratatouille',s:'4 pers.',p:25,c:55,r:0,t:['Cocotte ou faitout avec couvercle','Planche et couteau','Cuillère en bois'],
+ i:[['2 courgettes','courgette'],['1 aubergine','aubergine'],['2 poivrons (1 rouge, 1 vert)','poivron'],['4 tomates bien mûres (ou 400 g de tomates concassées)','tomate'],['2 oignons','oignon']],
+ b:['2 gousses d\'ail','5 c. à soupe d\'huile d\'olive','1 c. à café d\'herbes de Provence (ou thym et laurier)','Sel, poivre'],
+ e:['Coupe les courgettes, l\'aubergine, les poivrons épépinés et les tomates en dés de 2 cm. Émince les oignons et écrase l\'ail.',
+  'Dans la cocotte à feu moyen, fais revenir les oignons dans 2 c. à soupe d\'huile 5 min, jusqu\'à ce qu\'ils soient translucides. Ajoute l\'ail 1 min.',
+  'Ajoute 1 c. à soupe d\'huile et les poivrons, et laisse cuire 5 min. Ajoute l\'aubergine avec le reste de l\'huile et laisse encore 5 min en remuant.',
+  'Ajoute les courgettes, les tomates, les herbes, 1 c. à café rase de sel et du poivre. Mélange.',
+  'Couvre et laisse mijoter 40 min à feu doux, en remuant toutes les 10 min. Si c\'est trop liquide, retire le couvercle pour les 10 dernières minutes. Les légumes doivent être fondants.'],
+ x:'Encore meilleure réchauffée le lendemain. Se garde 3 jours au frigo.'},
+{n:'Gâteau au yaourt',s:'6 à 8 pers.',p:10,c:35,r:10,t:['Moule rond de 22 à 24 cm','Saladier','Fouet','Le pot de yaourt vide comme mesure'],
+ i:[['1 yaourt nature (125 g)','yaourt'],['3 œufs','œufs'],['3 pots de farine (210 g)','farine']],
+ b:['2 pots de sucre (200 g)','½ pot d\'huile neutre (6 cl)','1 sachet de levure chimique (11 g)','1 pincée de sel','1 noix de beurre pour le moule'],
+ e:['Préchauffe le four à 180 °C. Beurre le moule et saupoudre-le d\'un peu de farine.',
+  'Verse le yaourt dans le saladier. Essuie le pot : il sert de mesure pour la suite.',
+  'Ajoute 2 pots de sucre et les œufs, et fouette 1 min, jusqu\'à ce que ce soit mousseux.',
+  'Ajoute 3 pots de farine, la levure et le sel. Mélange juste jusqu\'à ce qu\'il n\'y ait plus de grumeaux, sans trop travailler la pâte.',
+  'Incorpore ½ pot d\'huile (en dernier, pour ne pas graisser le pot avant de mesurer la farine).',
+  'Verse dans le moule et enfourne 30 à 35 min, à mi-hauteur, sans ouvrir le four pendant les 20 premières minutes. Le gâteau est cuit quand une lame plantée au centre ressort sèche.',
+  'Laisse tiédir 10 min avant de démouler.'],
+ x:'La recette d\'origine se fait à l\'huile. Tu peux la remplacer par 50 g de beurre fondu.'},
+{n:'Fajitas',s:'2 pers. (4 fajitas)',p:15,c:15,r:0,t:['Grande poêle','Planche à découper','Bol'],
+ i:[['2 blancs de poulet (300 g)','poulet'],['1 poivron','poivron'],['1 oignon','oignon'],['4 tortillas de blé','tortillas'],['4 c. à soupe de crème fraîche','crème fraîche']],
+ b:['1 c. à soupe d\'huile','1 c. à café de cumin','1 c. à café de paprika','½ citron vert (facultatif)','Sel, poivre'],
+ e:['Coupe le poulet en lanières de 1 cm. Lave ensuite la planche, le couteau et tes mains. Dans le bol, mélange le poulet avec le cumin, le paprika, du sel et 1 c. à café d\'huile.',
+  'Épépine le poivron et coupe-le en lanières. Coupe l\'oignon en fines demi-lunes.',
+  'Chauffe le reste de l\'huile à feu vif. Fais dorer le poulet 5 à 6 min, jusqu\'à ce qu\'il soit bien blanc à cœur. Réserve.',
+  'Dans la même poêle, fais revenir le poivron et l\'oignon 5 min : ils doivent rester un peu croquants. Remets le poulet 1 min et arrose de jus de citron vert.',
+  'Réchauffe les tortillas 20 s par face dans une poêle sèche. Garnis-les de poulet et de légumes, ajoute une cuillère de crème, puis roule-les.'],
+ x:'Le poulet doit être cuit à cœur : plus aucune trace rose et un jus clair.'},
+{n:'Saumon et riz citronné',s:'2 pers.',p:10,c:20,r:0,t:['Casserole','Poêle antiadhésive','Petite casserole','Râpe fine (pour le zeste)'],
+ i:[['2 pavés de saumon avec la peau (2 × 130 g)','saumon'],['150 g de riz basmati','riz'],['1 citron','citron'],['10 cl de crème fraîche liquide','crème fraîche']],
+ b:['1 c. à soupe d\'huile','Aneth ou ciboulette (facultatif)','Sel, poivre'],
+ e:['Rince le riz et fais-le cuire dans une grande casserole d\'eau bouillante salée, selon le paquet (environ 11 min pour un basmati). Égoutte-le.',
+  'Pendant ce temps, râpe le zeste du citron (seulement la partie jaune), puis presse-le.',
+  'Sèche les pavés avec du papier absorbant et sale-les. Chauffe l\'huile dans la poêle à feu moyen-vif et pose le saumon côté peau. Laisse 5 min sans y toucher : la peau devient croustillante.',
+  'Retourne-les et cuis 2 à 3 min. La chair doit se détacher en lamelles, rose pâle au centre.',
+  'Dans la petite casserole, chauffe la crème 2 min avec 1 c. à soupe de jus de citron, du sel, du poivre et l\'aneth, sans faire bouillir fort.',
+  'Mélange le zeste au riz. Sers le saumon sur le riz, nappé de sauce, avec un filet de jus de citron.'],
+ x:'Pour les femmes enceintes et les personnes fragiles, cuis le saumon jusqu\'à ce que la chair soit opaque à cœur (63 °C).'}];
+const dur=m=>m<60?m+' min':Math.floor(m/60)+' h'+(m%60?' '+String(m%60).padStart(2,'0'):'');
+const RECIPES=REC.map(r=>[r.n,dur(r.p+r.c+r.r)+(r.w||''),r.i.map(x=>x[1])]);
+
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/œ/g,'oe').trim();
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
+const plus=n=>{const d=today();d.setDate(d.getDate()+n);return ymd(d)};
+const left=it=>Math.round((parse(it.exp)-today())/864e5);
+const month=()=>ymd(today()).slice(0,7);
+/* Reconnaissance d'un produit : on lit les mots dans l'ordre et on garde le premier qui
+   désigne un aliment connu (« Glace à la fraise » → glace, « Yaourt aux fraises » → yaourt).
+   Les accents comptent d'abord (pâté ≠ pâtes), puis on tolère leur absence (« creme »).
+   « surgelé » / « congelé » range au congélateur, « en conserve » au placard. */
+const words=s=>String(s).toLowerCase().replace(/œ/g,'oe').replace(/æ/g,'ae').split(/[^a-zà-ÿ]+/).filter(Boolean);
+const deacc=w=>w.normalize('NFD').replace(/[̀-ͯ]/g,'');
+const sing=w=>w.length>3?w.replace(/[sx]$/,''):w;
+const KW=KNOWN.map((k,i)=>{const raw=words(k[0]),w=raw.map(sing);return{k,i,w,r:raw.map(deacc),a:w.map(deacc)}});
+const memo=new Map();
+function info(name){
+  if(memo.has(name))return memo.get(name);
+  const raw=words(name),w=raw.map(sing),ra=raw.map(deacc),a=w.map(deacc);let hit=null;
+  for(let p=0;p<w.length&&!hit;p++){
+    for(const [arr,key] of [[w,"w"],[ra,"r"],[a,"a"]]){
+      const c=KW.filter(e=>e[key].every((x,j)=>arr[p+j]===x));
+      if(c.length){hit=c.sort((x,y)=>y.w.length-x.w.length||x.i-y.i)[0].k;break}
+    }
+  }
+  let r=hit?{key:hit[5]||hit[0],days:hit[1],cat:hit[2],loc:hit[3],emo:hit[4]}:null;
+  if(a.some(x=>x.startsWith('surgel')||x.startsWith('congel'))){r=r?{...r,loc:'congel',days:Math.max(r.days,180)}:{key:null,days:180,cat:'autre',loc:'congel',emo:'🧊'}}
+  else if(r&&a.some(x=>x==='conserve'||x==='boite'||x==='bocal')){r={...r,loc:'placard',days:Math.max(r.days,365),emo:r.cat==='autre'?r.emo:'🥫'}}
+  if(memo.size>500)memo.clear();memo.set(name,r);return r;
+}
+const icon=name=>{const k=info(name);return k?[k.emo,CAT[k.cat]]:[CATEMO.autre,CAT.autre]};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const byExp=(a,b)=>a.exp.localeCompare(b.exp)||a.name.localeCompare(b.name);
+
+let recAll=false,histSync=()=>{},justAdded=null,lastRecs=[],items=[],stats={m:month(),eat:0,was:0},openLoc=null,editing=null,undo=null,db=null,daySel=null,curItem=null;
+const $=id=>document.getElementById(id);
+
+/* ---------- stockage : base Claude si dispo, sinon localStorage ---------- */
+const LS='frigo-malin-v1';
+const lsSave=()=>{try{localStorage.setItem(LS,JSON.stringify({items,stats}))}catch(e){}};
+const okDate=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&!isNaN(parse(x));
+function clean(it){if(!it||typeof it!=='object')return null;
+  const name=String(it.name??'').trim().slice(0,80)||'Produit sans nom';
+  return{...it,id:String(it.id||uid()),name,qty:Math.max(1,Math.min(999,parseInt(it.qty)||1)),loc:LOCS[it.loc]?it.loc:'frigo',
+    exp:okDate(it.exp)?it.exp:ymd(today()),added:okDate(it.added)?it.added:ymd(today())}}
+const cleanStats=x=>x&&typeof x==='object'&&typeof x.m==='string'?{m:x.m,eat:Math.max(0,+x.eat||0),was:Math.max(0,+x.was||0)}:{m:month(),eat:0,was:0};
+try{const s=JSON.parse(localStorage.getItem(LS)||'null');if(s){items=(Array.isArray(s.items)?s.items:[]).map(clean).filter(Boolean);stats=cleanStats(s.stats)}}catch(e){}
+const putItem=it=>{if(db)db.collection('items').doc(it.id).set(it).catch(()=>toast('Enregistrement impossible'));lsSave()};
+const dropItem=id=>{if(db)db.collection('items').doc(id).delete().catch(()=>{});lsSave()};
+const putStats=()=>{if(db)db.doc('meta/stats').set(stats).catch(()=>{});lsSave()};
+
+/* ---------- textes ---------- */
+const shortLbl=(d,t)=>d<0?'Périmé':d>60?'+ de 2 mois':d>1?'Dans '+d+' j':t;
+function status(d){
+  if(d<0)return['bad',d===-1?'Périmé hier':'Périmé depuis '+(-d)+' j'];
+  if(d===0)return['bad',"Aujourd'hui"];
+  if(d===1)return['warn','Demain'];
+  if(d<=3)return['warn','Dans '+d+' jours'];
+  if(d>60)return['ok','Plus de 2 mois'];
+  return['ok','Dans '+d+' jours'];
+}
+const DAYS=['dim','lun','mar','mer','jeu','ven','sam'],DAYL=['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
+const dayLabel=n=>n===0?"Aujourd'hui":n===1?'Demain':DAYL[(today().getDay()+n)%7];
+
+/* ---------- étagères ---------- */
+function shelvesHTML(list,host,emptyMsg){
+  const w=host.clientWidth||320,min=w<420?92:108,gap=8;
+  const cols=Math.max(2,Math.min(6,Math.floor((w-12+gap)/(min+gap))));
+  const rows=[];for(let i=0;i<list.length;i+=cols)rows.push(list.slice(i,i+cols));
+  while(rows.length<3)rows.push([]);
+  const tile=i=>{const d=left(i),[c,tl]=status(d),t=shortLbl(d,tl),[e,bg]=icon(i.name);
+    return`<button type="button" class="tile ${c==='bad'?'bad':''}${i.id===justAdded?' new':''}" data-id="${esc(i.id)}" aria-label="${esc(i.name)}, ${tl}"><span class="ico" style="background:${bg}">${e}</span><span class="nm">${esc(i.name)}</span><span class="chip ${c}">${t}</span>${i.qty>1?`<span class="q">×${i.qty}</span>`:''}</button>`};
+  let html=rows.map((r,ri)=>`<div class="shelf" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${r.map(tile).join('')}${!list.length&&ri===0?`<div class="empty" style="grid-column:1/-1">${emptyMsg}</div>`:''}</div>`).join('');
+  return html;
+}
+function paintShelves(){setTimeout(()=>{justAdded=null},0);
+  const fr=items.filter(i=>i.loc==='frigo').sort(byExp);
+  $('shelves').innerHTML=shelvesHTML(fr,$('shelves'),items.length?'<b>Étagères vides</b>Les produits rangés ailleurs sont dans la porte, le congélo ou le placard.':'<b>Ton frigo est vide</b>Appuie sur « + » en haut pour ranger ton premier produit.');
+  document.querySelectorAll('[data-shelves]').forEach(h=>{
+    const loc=h.dataset.shelves,list=items.filter(i=>i.loc===loc).sort(byExp);
+    h.innerHTML=shelvesHTML(list,h,'<b>Rien ici pour l’instant</b>Appuie sur « + Ranger » en bas pour ajouter ton premier produit.');
+  });
+}
+
+/* ---------- rendu général ---------- */
+function render(){
+  if(stats.m!==month())stats={m:month(),eat:0,was:0};
+  paintShelves();
+  const c=k=>items.filter(i=>i.loc===k).length;
+  $('fcount').textContent=c('frigo')?c('frigo')+' produit'+(c('frigo')>1?'s':'')+' sur les étagères':'';
+  [['nPorte','porte'],['nCongel','congel'],['nPlacard','placard']].forEach(([id,k])=>{const n=c(k);$(id).textContent=n;$(id).classList.toggle('z',!n)});
+  // résumé + alerte
+  const soon=items.filter(i=>left(i)<=1&&left(i)>=0).length,bad=items.filter(i=>left(i)<0).length;
+  $('sum').textContent=!items.length?"Ton frigo est vide pour l'instant.":
+    bad?`${bad} produit${bad>1?'s':''} périmé${bad>1?'s':''} à vérifier${soon?`, et ${soon} à manger d'ici demain`:''}.`:
+    soon?`${soon} produit${soon>1?'s':''} à manger d'ici demain.`:`${items.length} produit${items.length>1?'s':''}, rien d'urgent. Bien joué.`;
+  $('alertBtn').hidden=!(soon+bad);$('alertN').textContent=soon+bad;
+  if($('alertDlg').open)paintAlert();
+  if($('q').value)paintSearch();
+  $('hint').hidden=!items.some(i=>i.loc==='frigo');
+  // semaine
+  const sorted=[...items].sort(byExp);
+  let wk='';for(let n=0;n<7;n++){const d=today();d.setDate(d.getDate()+n);const its=sorted.filter(i=>left(i)===n);
+    const col=n===0?'#ff4b3e':n<=3?'#e09a2a':'#23874c';
+    wk+=`<button type="button" class="day" data-day="${n}" aria-pressed="${daySel===n}" aria-label="${dayLabel(n)} : ${its.length} produit${its.length>1?'s':''}">${n===0?'auj.':DAYS[d.getDay()]}<b>${d.getDate()}</b><span class="dots">${its.slice(0,3).map(()=>`<i style="background:${col}"></i>`).join('')}</span></button>`}
+  $('week').innerHTML=wk;$('wkTitle').textContent=daySel===null?'Ta semaine':'Ta semaine · '+dayLabel(daySel);$('wkAll').hidden=daySel===null;
+  const rows=[];
+  const late=sorted.filter(i=>left(i)<0);
+  if(daySel===null&&late.length)rows.push(['Périmés','var(--redink)',late]);
+  for(let n=0;n<7;n++){if(daySel!==null&&daySel!==n)continue;const its=sorted.filter(i=>left(i)===n);if(its.length)rows.push([dayLabel(n),n<=0?'var(--redink)':n<=3?'var(--amber)':'var(--green)',its])}
+  $('wl').innerHTML=rows.length?rows.map(([l,c,its])=>`<li><em style="color:${c}">${l}</em><span>${its.map(i=>icon(i.name)[0]+' '+esc(i.name)).join(', ')}</span></li>`).join(''):
+    `<li style="display:block"><span class="note">${daySel===null?'Rien ne périme dans les 7 prochains jours.':'Rien ne périme ce jour-là.'}</span></li>`;
+  // recettes
+  const have=new Map();for(const i of items){const k=info(i.name)?.key;if(k)have.set(k,Math.max(have.get(k)||0,Math.max(1,8-Math.max(left(i),0))))}
+  const recs=RECIPES.map(([name,time,ing])=>{
+    const used=[],miss=[];let score=0;
+    for(const g of ing){if(have.has(g)){used.push(g);score+=have.get(g)}else miss.push(g)}
+    return{name,time,used,miss,score};
+  }).filter(r=>r.used.length>=2&&r.miss.length<=2).sort((a,b)=>b.score-a.score);
+  $('recMore').hidden=recs.length<=4;$('recMore').textContent=recAll?'Voir moins':`Voir les ${recs.length} idées`;if(!recAll)recs.length=Math.min(recs.length,4);
+  lastRecs=recs;$('rec').innerHTML=recs.length?recs.map((r,k)=>`<button type="button" class="rc" data-r="${k}" aria-label="Voir la recette : ${r.name}"><span class="go2">Voir la recette ›</span><b>${r.name}</b><span class="note">${r.time}</span><div class="u">Avec : ${r.used.join(', ')}</div>${r.miss.length?`<div class="m">Il manque : ${r.miss.join(', ')}</div>`:''}</button>`).join(''):'<p class="note">Ajoute quelques produits et je te propose des recettes pour les finir.</p>';
+  // stats
+  $('sEat').textContent=stats.eat;$('sWas').textContent=stats.was;
+  const tot=stats.eat+stats.was;$('ratio').style.width=(tot?stats.eat/tot*100:0)+'%';$('ratio').parentElement.classList.toggle('none',!tot);
+  $('sNote').textContent=tot?`${Math.round(stats.eat/tot*100)} % de tes produits ont été mangés plutôt que jetés.`:'Appuie sur un produit puis sur « Mangé » ou « Jeté » quand il sort du frigo.';
+  if($('itemDlg').open&&curItem){const it=items.find(i=>i.id===curItem);if(it)paintItem(it);else $('itemDlg').close()}
+}
+
+/* couleur au toucher : reste visible un court instant même après un appui très bref */
+const TAPS='.quick button,.day,.pill,.lnk,.rc,.sres button,.btn3,.del,.side';
+document.addEventListener('touchstart',()=>{},{passive:true});
+document.addEventListener('pointerdown',e=>{const b=e.target.closest?.(TAPS);if(!b)return;b.classList.add('tap');
+  const off=()=>{setTimeout(()=>b.classList.remove('tap'),180);removeEventListener('pointerup',off);removeEventListener('pointercancel',off)};
+  addEventListener('pointerup',off);addEventListener('pointercancel',off)});
+/* ---------- page bloquée derrière un rangement ou une fenêtre ---------- */
+// la page d'accueil ne défile plus tant qu'un rangement, une fiche, le formulaire ou une recette est ouvert,
+// et on retrouve exactement la même position en refermant.
+let lockedY=null;
+function syncLock(){const on=!!(openLoc||document.querySelector('dialog[open]')),b=document.body.style;
+  if(on&&lockedY===null){lockedY=scrollY;Object.assign(b,{position:'fixed',top:-lockedY+'px',left:'0',right:'0'})}
+  else if(!on&&lockedY!==null){const y=lockedY;lockedY=null;Object.assign(b,{position:'',top:'',left:'',right:''});scrollTo(0,y)}
+  updMini()}
+document.querySelectorAll('dialog').forEach(d=>{const sm=d.showModal.bind(d);d.showModal=()=>{sm();syncLock()};d.addEventListener('close',syncLock)});
+/* ---------- panneaux ---------- */
+function openPanel(loc){
+  closePanel(true);openLoc=loc;document.body.classList.add('pan');syncLock();histSync();
+  try{if(!localStorage.getItem('fs-astuce-glisse')&&matchMedia('(pointer:coarse)').matches){localStorage.setItem('fs-astuce-glisse','1');setTimeout(()=>toast('Astuce : glisse vers la droite pour refermer'),700)}}catch(e){}const p=$('p-'+loc);p.inert=false;p.classList.add('on');$('scrim').classList.add('on');
+  setTimeout(()=>p.querySelector('.close').focus({preventScroll:true}),60);paintShelves();updMini();
+}
+function closePanel(silent){
+  document.querySelectorAll('.panel.on').forEach(p=>{p.classList.remove('on');p.inert=true});$('scrim').classList.remove('on');openLoc=null;document.body.classList.remove('pan');syncLock();histSync();
+}
+document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openPanel(b.dataset.open));
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>closePanel());
+document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>openForm(null,b.dataset.add));
+$('scrim').onclick=()=>closePanel();
+document.querySelectorAll('.panel').forEach(p=>{let x0=null,y0=0;
+  p.addEventListener('touchstart',e=>{const t=e.touches[0];x0=t.clientX;y0=t.clientY;p.style.transition='none'},{passive:true});
+  p.addEventListener('touchmove',e=>{if(x0===null)return;const t=e.touches[0],dx=t.clientX-x0,dy=t.clientY-y0;
+    if(Math.abs(dy)>Math.abs(dx)&&dx<30){x0=null;p.style.transform='';p.style.transition='';return}
+    if(dx>0)p.style.transform=`translateX(${dx}px)`},{passive:true});
+  p.addEventListener('touchend',e=>{if(x0===null){p.style.transition='';return}const dx=e.changedTouches[0].clientX-x0;x0=null;
+    p.style.transition='';p.style.transform='';if(dx>90)closePanel()});
+});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&openLoc&&!document.querySelector('dialog[open]'))closePanel()});
+// stalactites du congélateur
+{let d='M0 0H600V6',x=600;while(x>0){const w=10+Math.random()*16,h=14+Math.random()*48;d+=`L${(x-w/2).toFixed(1)} ${h.toFixed(1)}L${(x-w).toFixed(1)} 6`;x-=w}d+='L0 6Z';
+ $('icicles').innerHTML=`<defs><linearGradient id="ic" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#e3f4ff"/><stop offset="1" stop-color="#7cc3ea"/></linearGradient></defs><path d="${d}" fill="url(#ic)" stroke="#a9d8f2" stroke-width="1"/><rect width="600" height="8" fill="#fff"/>`}
+
+/* ---------- accueil : le titre s'enfonce puis ramène au début ---------- */
+function pressFx(el){el.classList.add('press');setTimeout(()=>el.classList.remove('press'),160)}
+$('home').onclick=()=>{pressFx($('home'));
+  document.querySelectorAll('dialog[open]').forEach(d=>d.close());closePanel();if(lockedY!==null)lockedY=0;daySel=null;render();
+  scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})};
+
+/* ---------- un produit ---------- */
+function paintItem(it){
+  const d=left(it),[c,t]=status(d),[e,bg]=icon(it.name);
+  $('itemBody').innerHTML=`<div class="ihead"><span class="ico" style="background:${bg}">${e}</span><div><h2>${esc(it.name)}${it.qty>1?` <span class="note">× ${it.qty}</span>`:''}</h2><span class="chip ${c}">${t}</span> <span class="note">· ${LOCS[it.loc]||''} · ${parse(it.exp).toLocaleDateString('fr-FR',parse(it.exp).getFullYear()===today().getFullYear()?{day:'numeric',month:'long'}:{day:'numeric',month:'long',year:'numeric'})}</span></div></div>
+<div class="iacts">${it.qty>1?`<button type="button" class="btn3 eat" data-a="eat">J'en ai mangé 1</button><button type="button" class="btn3 was" data-a="was">J'en ai jeté 1</button><button type="button" class="btn3 eat" data-a="eat" data-all="1">Les ${it.qty} mangés</button><button type="button" class="btn3 was" data-a="was" data-all="1">Les ${it.qty} jetés</button>`:`<button type="button" class="btn3 eat" data-a="eat">Mangé</button><button type="button" class="btn3 was" data-a="was">Jeté</button>`}<button type="button" class="btn3" data-a="edit">Modifier</button><button type="button" class="btn3" data-a="x">Fermer</button></div>`;
+}
+function openItem(id){const it=items.find(i=>i.id===id);if(!it)return;curItem=id;paintItem(it);$('itemDlg').showModal()}
+$('itemBody').onclick=e=>{const b=e.target.closest('button[data-a]');if(!b)return;const a=b.dataset.a,id=curItem;
+  if(a==='x'){$('itemDlg').close();return}
+  if(a==='edit'){$('itemDlg').close();openForm(items.find(i=>i.id===id));return}
+  const it=items.find(i=>i.id===id);if(!it)return;
+  const n=b.dataset.all?it.qty:1;if(it.qty<=n)$('itemDlg').close();
+  consume(id,a,n);};
+$('itemDlg').addEventListener('close',()=>{curItem=null});
+let lpT=null,lpX=0,lpY=0,justArmed=false;
+function disarm(){document.querySelectorAll('.tile.arm').forEach(t=>{t.classList.remove('arm');t.querySelector('.kill')?.remove()})}
+function arm(t){disarm();t.classList.add('arm');t.insertAdjacentHTML('beforeend','<span class="kill"><b aria-hidden="true">✕</b></span>');
+  t.setAttribute('aria-label','Supprimer '+(items.find(i=>i.id===t.dataset.id)?.name||'ce produit'));try{navigator.vibrate?.(25)}catch(e){}}
+function removeItem(id){const it=items.find(i=>i.id===id);if(!it)return;
+  items=items.filter(i=>i!==it);dropItem(id);render();
+  toast(`${it.name}${it.qty>1?' (les '+it.qty+')':''} supprimé`,()=>{items.push(it);putItem(it);render()})}
+const lpStop=()=>{clearTimeout(lpT);lpT=null};
+document.body.addEventListener('pointerdown',e=>{justArmed=false;const t=e.target.closest('.tile');if(!t||t.classList.contains('arm'))return;
+  lpX=e.clientX;lpY=e.clientY;lpStop();lpT=setTimeout(()=>{lpT=null;justArmed=true;arm(t)},500)});
+document.body.addEventListener('pointermove',e=>{if(lpT&&Math.hypot(e.clientX-lpX,e.clientY-lpY)>10)lpStop()});
+['pointerup','pointercancel'].forEach(n=>document.body.addEventListener(n,lpStop));
+addEventListener('scroll',lpStop,{passive:true,capture:true});
+document.body.addEventListener('contextmenu',e=>{if(e.target.closest('.tile'))e.preventDefault()});
+document.body.addEventListener('click',e=>{
+  if(justArmed){justArmed=false;return}
+  const armed=document.querySelector('.tile.arm');
+  if(armed){const id=armed.dataset.id;if(e.target.closest('.kill'))removeItem(id);else disarm();return}
+  const t=e.target.closest('.tile');if(t)openItem(t.dataset.id)});
+addEventListener('keydown',e=>{if(e.key==='Escape')disarm()});
+
+/* ---------- alerte ---------- */
+function paintAlert(){
+  const list=items.filter(i=>left(i)<=1).sort(byExp);
+  if(!list.length){$('alertDlg').close();return}
+  $('alList').innerHTML=list.map(i=>{const[c,t]=status(left(i)),[e,bg]=icon(i.name);
+    return`<li data-id="${esc(i.id)}"><span class="ico" style="background:${bg}">${e}</span><div><div class="nm">${esc(i.name)}${i.qty>1?` <span class="note">× ${i.qty}</span>`:''}</div><span class="chip ${c}">${t}</span> <span class="note">${LOCS[i.loc]||''}</span></div><div class="a"><button type="button" class="btn3 eat" data-a="eat" aria-label="Mangé : ${esc(i.name)}">Mangé</button><button type="button" class="btn3 was" data-a="was" aria-label="Jeté : ${esc(i.name)}">Jeté</button></div></li>`}).join('');
+}
+$('alertBtn').onclick=()=>{paintAlert();$('alertDlg').showModal()};
+$('alClose').onclick=()=>$('alertDlg').close();
+$('alList').onclick=e=>{const b=e.target.closest('button[data-a]');if(b)consume(b.closest('li').dataset.id,b.dataset.a)};
+document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d)d.close()}));
+
+
+function openRecipe(r){
+  const d=REC.find(x=>x.n===r.name);if(!d)return;
+  const tm=[['À l\'avance',d.a],['Préparation',d.p],['Cuisson',d.c],['Repos',d.r]].filter(x=>x[1]).map(([l,m])=>`<span><b>${dur(m)}</b>${l}</span>`).join('');
+  $('recBody').innerHTML=`<h2>${esc(d.n)}</h2><div class="rmeta"><span class="chip ok">${dur(d.p+d.c+d.r)} en tout${d.a?' + '+dur(d.a)+' à l\'avance':''}</span><span class="chip warn">${d.s}</span></div>
+<div class="rtimes">${tm}</div>
+<div><h3>Ingrédients</h3><p class="note" style="margin:0 0 4px">En vert : ce que tu as déjà.</p><ul class="ing">${d.i.map(([t,k])=>`<li class="${r.used.includes(k)?'have':''}">${esc(t)}</li>`).join('')}</ul></div>
+<div><h3>À avoir aussi</h3><ul class="base">${d.b.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>
+<div><h3>Matériel</h3><ul class="base">${d.t.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>
+<div><h3>Préparation</h3><ol class="steps">${d.e.map(t=>`<li>${esc(t)}</li>`).join('')}</ol></div>
+<div class="rtip"><b>Bon à savoir</b>${esc(d.x)}</div>
+<div class="foot"><button type="button" class="pill" id="recClose">Fermer</button></div>`;
+  $('recDlg').showModal();$('recBody').scrollTop=0;$('recClose').onclick=()=>$('recDlg').close();
+}
+$('recMore').onclick=()=>{recAll=!recAll;render()};
+$('rec').onclick=e=>{const b=e.target.closest('.rc');if(b)openRecipe(lastRecs[+b.dataset.r])};
+
+/* ---------- semaine ---------- */
+function paintSearch(){const q=norm($('q').value);const ul=$('sres');if(!q){ul.hidden=true;ul.innerHTML='';return}
+  const res=items.filter(i=>norm(i.name).includes(q)).sort(byExp).slice(0,30);ul.hidden=false;
+  ul.innerHTML=res.length?res.map(i=>{const[c,t]=status(left(i)),[e,bg]=icon(i.name);return`<li><button type="button" data-id="${esc(i.id)}"><span class="ico" style="background:${bg}">${e}</span><span><span class="nm">${esc(i.name)}${i.qty>1?' ×'+i.qty:''}</span><span class="note">${LOCS[i.loc]}</span></span><span class="chip ${c}">${t}</span></button></li>`}).join(''):'<li class="none">Aucun produit ne correspond.</li>'}
+$('q').oninput=paintSearch;
+$('sres').onclick=e=>{const b=e.target.closest('button[data-id]');if(b)openItem(b.dataset.id)};
+$('wkAll').onclick=()=>{daySel=null;render()};
+$('week').onclick=e=>{const b=e.target.closest('.day');if(!b)return;const n=+b.dataset.day;daySel=daySel===n?null:n;render()};
+
+/* ---------- actions ---------- */
+let snackT;
+function toast(msg,undoFn,label='Annuler'){
+  $('snackT').textContent=msg;$('snackU').hidden=!undoFn;$('snackU').textContent=label;undo=undoFn||null;
+  $('snack').classList.add('on');clearTimeout(snackT);snackT=setTimeout(()=>$('snack').classList.remove('on'),5000);
+}
+function consume(id,kind,n=1){
+  const it=items.find(i=>i.id===id);if(!it)return;
+  const prev={...it};n=Math.max(1,Math.min(n,it.qty));
+  if(it.qty>n){it.qty-=n;putItem(it)}else{items=items.filter(i=>i!==it);dropItem(id)}
+  stats[kind]+=n;putStats();render();
+  const verbe=kind==='eat'?'mangé':'jeté';
+  toast(n>1?`${prev.name} : ${n} ${verbe}s`:`${prev.name} : 1 ${verbe}${prev.qty>1?`, il en reste ${prev.qty-1}`:''}`,()=>{
+    const cur=items.find(i=>i.id===id);if(cur)Object.assign(cur,prev);else items.push(prev);
+    putItem(cur||prev);stats[kind]=Math.max(0,stats[kind]-n);putStats();render();
+  });
+}
+function openForm(it,loc){
+  editing=it||null;
+  $('fTitle').textContent=it?'Modifier le produit':'Ajouter un produit';
+  $('fName').value=it?it.name:'';$('fQty').value=it?it.qty:1;$('fLoc').value=it?it.loc:(loc||openLoc||'frigo');
+  $('fLoc').dataset.touched=it||loc||openLoc?'1':'';
+  $('fDate').value=it?it.exp:plus(daysFor(null,$('fLoc').value));$('fWarn').hidden=true;$('fDate').dataset.ok='';$('fDate').dataset.touched=it?'1':'';$('fDel').hidden=!it;$('fName').setCustomValidity('');
+  syncChips();$('dlg').showModal();if(!it)$('fName').focus();
+}
+$('known').innerHTML=KNOWN.map(k=>`<option value="${k[0].charAt(0).toUpperCase()+k[0].slice(1)}">`).join('');
+$('quick').innerHTML=[[1,'Demain'],[3,'3 jours'],[7,'1 semaine'],[14,'2 semaines'],[30,'1 mois'],[90,'3 mois']].map(([n,l])=>`<button type="button" data-d="${n}">${l}</button>`).join('');
+// le bouton de durée choisi reste en couleur tant que la date correspond
+function syncChips(){const v=$('fDate').value;$('quick').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',v===plus(+b.dataset.d)))}
+$('quick').onclick=e=>{const b=e.target.closest('button');if(b){$('fDate').value=plus(+b.dataset.d);$('fDate').dataset.touched='1';syncChips()}};
+$('fDate').oninput=()=>{$('fDate').dataset.touched='1';$('fWarn').hidden=true;syncChips()};
+// au congélateur, un produit frais se garde bien plus longtemps qu'au frigo
+const FROID={viande:120,poisson:90,legume:240,fruit:240,feculent:90,laitier:90,boisson:90,autre:90};
+const daysFor=(k,loc)=>!k?(loc==='congel'?90:7):loc==='congel'&&k.loc!=='congel'?Math.max(k.days,FROID[k.cat]||90):k.days;
+function autoDate(){if(editing||$('fDate').dataset.touched)return;$('fDate').value=plus(daysFor(info($('fName').value),$('fLoc').value));syncChips()}
+$('fLoc').onchange=()=>{$('fLoc').dataset.touched='1';autoDate()};
+$('fName').oninput=()=>{$('fName').setCustomValidity('');if(editing)return;const k=info($('fName').value);if(k&&!$('fLoc').dataset.touched)$('fLoc').value=k.loc||'frigo';autoDate()};
+$('fCancel').onclick=()=>$('dlg').close();
+$('fDel').onclick=()=>{const it=editing;$('dlg').close();items=items.filter(i=>i!==it);dropItem(it.id);render();toast(`${it.name} supprimé`,()=>{items.push(it);putItem(it);render()})};
+$('frm').onsubmit=e=>{
+  e.preventDefault();
+  let name=$('fName').value.replace(/\s+/g,' ').trim();
+  if(!name){$('fName').setCustomValidity('Écris le nom du produit.');$('fName').reportValidity();return}
+  name=name.charAt(0).toUpperCase()+name.slice(1);if(!okDate($('fDate').value))return;
+  // date très ancienne ou très lointaine : sûrement une faute de frappe, on demande de vérifier une fois
+  {const v=$('fDate').value,n=Math.round((parse(v)-today())/864e5);
+   if((n<-14||n>365*5)&&v!==editing?.exp&&$('fDate').dataset.ok!==v){$('fDate').dataset.ok=v;const w=$('fWarn');
+     w.textContent=(n<-365?'Cette date est passée depuis plus d\'un an.':n<0?`Cette date est passée depuis ${-n} jours.`:`Cette date est dans plus de 5 ans.`)+' Vérifie l\'année, puis appuie encore sur Enregistrer si c\'est bien ça.';
+     w.hidden=false;$('fDate').focus();return}}
+  const data={name,qty:Math.max(1,Math.min(999,parseInt($('fQty').value)||1)),loc:LOCS[$('fLoc').value]?$('fLoc').value:'frigo',exp:$('fDate').value};
+  const was=editing;let it;
+  // même produit, même rangement, même date : on augmente la quantité au lieu de créer une 2e case
+  const twin=!was&&items.find(i=>norm(i.name)===norm(name)&&i.loc===data.loc&&i.exp===data.exp);
+  if(twin){const before=twin.qty;twin.qty=Math.min(999,twin.qty+data.qty);putItem(twin);$('dlg').close();justAdded=twin.id;render();
+    toast(`${twin.name} : tu en as maintenant ${twin.qty}`,()=>{twin.qty=before;putItem(twin);render()});return}
+  if(was){it=was;Object.assign(it,data)}else{it={id:uid(),added:ymd(today()),...data};items.push(it)}
+  putItem(it);$('dlg').close();justAdded=it.id;render();
+  if(was){toast('Modifications enregistrées');return}
+  const ici=openLoc?openLoc===data.loc:data.loc==='frigo';
+  if(ici)toast(`${name} ajouté ${DANS[data.loc]}`);
+  else{toast(`${name} ajouté ${DANS[data.loc]}`,()=>openPanel(data.loc),'Voir');
+    if(!openLoc&&data.loc!=='frigo'){const sb=document.querySelector(`.side[data-open="${data.loc}"]`);sb?.classList.remove('ping');void sb?.offsetWidth;sb?.classList.add('ping')}}
+};
+$('dlg').addEventListener('close',()=>{editing=null});
+$('addBtn').onclick=()=>openForm();
+$('fab').onclick=()=>openForm();
+$('snackU').onclick=()=>{if(undo){undo();undo=null}$('snack').classList.remove('on')};
+
+/* ---------- hauteur de l'en-tête, flocons, minuit ---------- */
+// la barre rétrécit dès qu'on descend et ne reprend sa taille qu'en haut de la page.
+// Les positions de destination sont calculées une fois (au chargement / redimensionnement),
+// jamais pendant le défilement : seul un changement de classe a lieu en défilant.
+function placeMini(){const h=$('hdr'),b=$('home'),a=$('addBtn'),W=h.clientWidth,bs=.64,as=.66,gap=6;
+  const T=b.offsetWidth*bs+gap+a.offsetWidth*as,x0=(W-T)/2;
+  const bx=x0+b.offsetWidth*bs/2-(b.offsetLeft+b.offsetWidth/2),ax=x0+b.offsetWidth*bs+gap+a.offsetWidth*as/2-(a.offsetLeft+a.offsetWidth/2);
+  h.style.setProperty('--bx',bx.toFixed(1)+'px');h.style.setProperty('--ax',ax.toFixed(1)+'px')}
+let miniOn=false,miniQ=false;const short=matchMedia('(max-height:520px)');short.addEventListener?.('change',()=>{updMini()});
+function updMini(){if(miniQ)return;miniQ=true;requestAnimationFrame(()=>{miniQ=false;
+  const pb=openLoc?$('p-'+openLoc)?.querySelector('.pbody'):null,y=pb?pb.scrollTop:lockedY!==null?lockedY:scrollY;
+  const on=short.matches||(miniOn?y>2:y>12);if(on!==miniOn){miniOn=on;$('hdr').classList.toggle('mini',on)}})}
+addEventListener('scroll',updMini,{passive:true});
+document.querySelectorAll('.pbody').forEach(pb=>pb.addEventListener('scroll',updMini,{passive:true}));
+const setHH=()=>{const h=$('hdr').offsetHeight;document.documentElement.style.setProperty('--hh',h+'px');document.body.style.paddingTop=h+'px';placeMini()};
+document.fonts?.ready.then(setHH);updMini();
+new ResizeObserver(setHH).observe($('hdr'));setHH();
+let lastW=0;new ResizeObserver(()=>{const w=$('shelves').clientWidth;if(Math.abs(w-lastW)>20){lastW=w;paintShelves()}}).observe($('shelves'));
+
+/* ---------- anciens produits d'exemple : retirés une fois, les produits de l'utilisateur restent ---------- */
+const DEMO=[['Lait',1,'porte'],['Oeufs',6,'porte'],["Jus d'orange",1,'porte'],['Ketchup',1,'porte'],
+['Crème fraîche',1,'frigo'],['Poulet',2,'frigo'],['Yaourt nature',4,'frigo'],['Courgette',3,'frigo'],['Salade',1,'frigo'],['Poivron',2,'frigo'],['Fromage râpé',1,'frigo'],['Fraises',1,'frigo'],
+['Petits pois surgelés',1,'congel'],['Glace vanille',1,'congel'],['Pizza surgelée',2,'congel'],
+['Riz',1,'placard'],['Pâtes',2,'placard'],['Oignon',3,'placard']];
+const isDemo=(it,at)=>DEMO.some(([n,q,l])=>n===it.name&&q===it.qty&&l===it.loc)&&(!at||it.added===at);
+try{if(!localStorage.getItem('fridgestock-sans-exemple-v1')){
+  if(localStorage.getItem('fridgestock-exemple-v1')){items=items.filter(i=>!isDemo(i));lsSave()}
+  localStorage.setItem('fridgestock-sans-exemple-v1','1')}}catch(e){}
+
+/* bouton retour du téléphone : ferme d'abord la fenêtre ou le rangement ouvert.
+   Une seule entrée d'historique « tampon » tant que quelque chose est ouvert. (Pas dans l'aperçu Claude.) */
+if(!window.claude?.use&&history.pushState){
+  let tampon=false,ignore=0;try{history.scrollRestoration='manual'}catch(e){}
+  const ouvert=()=>!!(document.querySelector('dialog[open]')||openLoc);
+  const sync=()=>setTimeout(()=>{if(ouvert()&&!tampon){history.pushState({fs:1},'');tampon=true}
+    else if(!ouvert()&&tampon){tampon=false;ignore++;history.back()}},0);
+  addEventListener('popstate',()=>{if(ignore){ignore--;return}tampon=false;
+    const d=[...document.querySelectorAll('dialog[open]')].pop();if(d)d.close();else if(openLoc)closePanel();sync()});
+  document.querySelectorAll('dialog').forEach(d=>{const sm=d.showModal.bind(d);d.showModal=()=>{sm();sync()};d.addEventListener('close',sync)});
+  histSync=sync;
+}
+
+render();
+// installation sur téléphone : marche hors ligne (ignoré dans l'aperçu Claude)
+if('serviceWorker' in navigator&&location.protocol==='https:'&&!window.claude?.use){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+let day=ymd(today());setInterval(()=>{if(ymd(today())!==day){day=ymd(today());render()}},60000);
+
+/* ---------- synchro avec la base Claude (quand la page est un artefact) ---------- */
+if(window.claude?.use){
+  window.claude.use('db').then(d=>{
+    if(!d)return;db=d;
+    let cleaned=false;
+    const cleanDemo=()=>{if(cleaned)return;cleaned=true;
+      d.doc('meta/seed').get().then(m=>{if(!m.exists||m.data().cleaned)return;const md=m.data();
+        items.filter(i=>isDemo(i,md.at)).forEach(i=>d.collection('items').doc(i.id).delete().catch(()=>{}));
+        d.doc('meta/seed').set({...md,cleaned:true}).catch(()=>{})}).catch(()=>{cleaned=false})};
+    d.collection('items').onSnapshot(s=>{
+      if(s.metadata?.fromCache)return;
+      items=s.docs.map(x=>clean({...x.data(),id:x.data()?.id||x.id})).filter(Boolean);lsSave();render();cleanDemo();
+    },()=>{});
+    d.doc('meta/stats').onSnapshot(s=>{if(s.exists){stats=cleanStats(s.data());render()}},()=>{});
+  }).catch(()=>{});
+}
+}
+</script>
+</body>
+</html>
+

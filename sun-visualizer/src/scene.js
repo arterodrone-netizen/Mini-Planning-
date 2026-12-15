@@ -835,26 +835,52 @@ export class SkyScene {
 
   updateCamera() {
     const cam = this.camera;
-    // décale le centre de l'image au-dessus du panneau du bas
-    const W = this.canvas.clientWidth, H = this.canvas.clientHeight, ins = this.bottomInset || 0;
-    if (ins > 0 && H > 0) cam.setViewOffset(W, H + ins, 0, ins, W, H);
-    else cam.clearViewOffset();
+    const W = this.canvas.clientWidth, H = this.canvas.clientHeight;
+    // espace libre entre les menus du haut et le panneau du bas
+    const top = this.topInset || 0, bot = this.bottomInset || 0;
+    const freeTop = top, freeBot = Math.max(top + 50, H - bot);
+    const freeCenter = (freeTop + freeBot) / 2;
+    cam.clearViewOffset();
+    let shift = 0; // décalage vertical (px) du centre de l'image
     if (this.view === 'field') {
       cam.fov = this.look.fov;
       cam.position.set(0, this.eyeHeight, 0);
       const d = dirFromAltAz(this.look.pitch, this.look.yaw);
       cam.up.set(0, 1, 0);
       cam.lookAt(cam.position.clone().add(d));
+      cam.updateProjectionMatrix();
+      shift = freeCenter - H / 2;
     } else {
       cam.fov = 40;
-      // distance pour que le dôme tienne entièrement à l'écran (portrait ou paysage)
-      const tv = Math.tan((cam.fov * D2R) / 2);
-      const th = tv * cam.aspect;
-      const fit = Math.max((1.12 * R) / th, (0.95 * R) / tv);
-      const d = dirFromAltAz(this.orbit.el, this.orbit.az).multiplyScalar(fit * this.orbit.zoom);
-      cam.position.copy(d);
       cam.up.set(0, 1, 0);
-      cam.lookAt(0, R * 0.12 - (cam.aspect < 1 ? R * 0.2 : 0), 0);
+      const target = new THREE.Vector3(0, R * 0.3, 0);
+      const dir = dirFromAltAz(this.orbit.el, this.orbit.az);
+      let dist = this._domeDist || 3 * R;
+      const pad = 12;
+      let box = null;
+      // ajuste la distance pour que tout le dôme tienne dans l'espace libre
+      for (let i = 0; i < 4; i++) {
+        cam.position.copy(dir).multiplyScalar(dist).add(target);
+        cam.lookAt(target);
+        cam.updateProjectionMatrix();
+        cam.updateMatrixWorld();
+        box = this._domeBox(W, H);
+        const k = Math.max((box.maxX - box.minX) / (W - 2 * 26), (box.maxY - box.minY) / (freeBot - freeTop - 2 * pad));
+        dist *= 1 + (k - 1) * 0.95;
+      }
+      this._domeDist = dist;
+      cam.position.copy(dir).multiplyScalar(dist * this.orbit.zoom).add(target);
+      cam.lookAt(target);
+      cam.updateProjectionMatrix();
+      shift = freeCenter - (box.minY + box.maxY) / 2;
+    }
+    // déplace le centre de l'image sans changer l'échelle
+    const a = Math.abs(shift);
+    if (a > 0.5 && H > 0) {
+      const F = H + 2 * a;
+      const fovH = cam.fov;
+      cam.fov = (2 * Math.atan(Math.tan((fovH * D2R) / 2) * (F / H))) / D2R;
+      cam.setViewOffset(W, F, 0, a - shift, W, H);
     }
     cam.updateProjectionMatrix();
     // le dôme et les étoiles suivent l'observateur en vue champ
@@ -864,6 +890,26 @@ export class SkyScene {
     this.constLines.position.copy(this.sky.position);
     this.path.position.copy(this.sky.position);
     this.hourDots.position.copy(this.sky.position);
+  }
+
+  // boîte (px) occupée à l'écran par le dôme et sa maquette
+  _domeBox(W, H) {
+    if (!this._domePts) {
+      this._domePts = [];
+      for (let az = 0; az < 360; az += 20) {
+        for (const alt of [0, 20, 45, 70]) this._domePts.push(dirFromAltAz(alt, az).multiplyScalar(R));
+        this._domePts.push(dirFromAltAz(0, az).multiplyScalar(R).setY(-R * 0.09));
+      }
+      this._domePts.push(new THREE.Vector3(0, R, 0));
+    }
+    const v = new THREE.Vector3();
+    let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+    for (const p of this._domePts) {
+      v.copy(p).project(this.camera);
+      const x = (v.x * 0.5 + 0.5) * W, y = (-v.y * 0.5 + 0.5) * H;
+      minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+    }
+    return { minX, maxX, minY, maxY };
   }
 
   project(worldPos, out) {

@@ -301,6 +301,12 @@ $('#btnLines').onclick = () => { state.lines = !state.lines; syncToggles(); save
 $('#btnPath').onclick = () => { state.path = !state.path; syncToggles(); save(); update(); };
 
 const slider = $('#slider');
+const thumbWrap = $('#thumbWrap');
+slider.addEventListener('pointerdown', () => thumbWrap.classList.add('holding'));
+['pointerup', 'pointercancel', 'blur', 'change'].forEach((ev) => slider.addEventListener(ev, () => thumbWrap.classList.remove('holding')));
+slider.addEventListener('touchend', () => thumbWrap.classList.remove('holding'), { passive: true });
+// active l'état :active des boutons sur iPhone
+document.addEventListener('touchstart', () => {}, { passive: true });
 slider.addEventListener('input', () => {
   state.minutes = +slider.value;
   if (state.playing) togglePlay(false);
@@ -500,8 +506,11 @@ function toast(t) {
 function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
   const panel = $('.panel').getBoundingClientRect();
-  // en portrait, le panneau couvre le bas : on centre la vue dans l'espace libre
-  sky.bottomInset = w < h ? Math.max(0, h - panel.top - 40) : 0;
+  const phase = $('.phasebar').getBoundingClientRect();
+  // en portrait, les menus couvrent le haut et le bas : on centre la vue dans l'espace libre
+  const portrait = w < h;
+  sky.bottomInset = portrait ? Math.max(0, h - panel.top + 6) : 0;
+  sky.topInset = portrait ? phase.bottom + 6 : 0;
   sky.resize(w, h);
   dirty = true;
 }

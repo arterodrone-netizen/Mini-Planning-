@@ -31,6 +31,13 @@ supposé parfaitement dégagé : pas de nuages ni de pollution.
 - Toucher l'heure (ou le badge « Maintenant ») ramène à la date et l'heure actuelles.
 - En vue Lune, la courbe de hauteur du tiroir suit le jour affiché pendant le défilement et la lecture.
 
+## Version 13
+
+- Qualité des nuages (Réglages) : Économie, Normale, Haute. En Normale et Haute, quand l'image est immobile, les nuages sont affinés en quelques passes à la définition de l'écran (1,5× en Haute) : bords nets, sans grain. La qualité Haute ajoute des volutes et un second niveau de détail, plus d'échantillons de lumière, l'ombre des couches de nuages les unes sur les autres (bandes d'ombre au coucher), les rayons crépusculaires, l'ombre des nuages sur le paysage et des nuages visibles plus loin.
+- Paysage selon le lieu (Réglages, désactivé par défaut) : tempéré, désert, steppe, tropical, boréal, toundra ou polaire, d'après une carte des climats de Köppen intégrée (maille 0,5°, paquet npm koppen-climate-lookup, licence ISC). La couleur du sol change aussi la lumière renvoyée vers le paysage, les nuages et le bas du ciel.
+- Le curseur du temps s'allume en jaune au midi solaire et en argenté au minuit solaire, avec une petite vibration quand on le fait glisser au doigt (iOS 18 et plus).
+- Vue Lune : sans les boutons Soleil et Lune ; le badge « Maintenant » au-dessus de la date. Vues Champ et Dôme : le tiroir ne montre que les données du Soleil.
+
 ## Développement
 
 Les sources sont dans `src/`, le fichier `app.js` est généré :

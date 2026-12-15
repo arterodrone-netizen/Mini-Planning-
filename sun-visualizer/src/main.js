@@ -5,6 +5,7 @@ import {
   phaseName, directionName, fmtMin, fmtDuration,
 } from './astro.js';
 import { initDrawer, renderDetails, updateChartDot, renderMoonChart, updateMoonChartDot } from './details.js';
+import { biomeAt, BIOMES } from './biome.js';
 import { ICONS, moonPhaseSVG, fillIcons } from './icons.js';
 import { CLOUD_ALL } from './clouds.js';
 import { exposureFor, lighting, skyRadiance, skyLum, sunTransmittance, NIGHT_GLOW } from './atmosphere.js';
@@ -30,7 +31,7 @@ const state = {
   view: 'field', stars: true, lines: true, path: true,
   playing: false, speed: 0,
   clouds: {}, cloudAmt: 0.5,
-  ghost: true, nightPath: true,
+  ghost: true, nightPath: true, biomeOn: false, cloudQ: 'normal',
 };
 
 function nowInPlace() {
@@ -44,7 +45,7 @@ function load() {
   try {
     const s = JSON.parse(localStorage.getItem(STORE) || 'null');
     if (s && s.place && typeof s.place.lat === 'number') {
-      Object.assign(state, { place: s.place, view: s.view || 'field', stars: s.stars !== false, lines: s.lines !== false, path: s.path !== false, speed: s.speed || 0, moonTint: s.moonTint === true, clouds: s.clouds && typeof s.clouds === 'object' ? s.clouds : {}, cloudAmt: typeof s.cloudAmt === 'number' ? s.cloudAmt : 0.5, ghost: s.ghost !== false, nightPath: s.nightPath !== false });
+      Object.assign(state, { place: s.place, view: s.view || 'field', stars: s.stars !== false, lines: s.lines !== false, path: s.path !== false, speed: s.speed || 0, moonTint: s.moonTint === true, clouds: s.clouds && typeof s.clouds === 'object' ? s.clouds : {}, cloudAmt: typeof s.cloudAmt === 'number' ? s.cloudAmt : 0.5, ghost: s.ghost !== false, nightPath: s.nightPath !== false, biomeOn: s.biomeOn === true, cloudQ: ['eco', 'normal', 'high'].includes(s.cloudQ) ? s.cloudQ : 'normal' });
     }
   } catch (e) { /* rien */ }
   const n = nowInPlace();
@@ -52,7 +53,7 @@ function load() {
 }
 function save() {
   try {
-    localStorage.setItem(STORE, JSON.stringify({ place: state.place, view: state.view, stars: state.stars, lines: state.lines, path: state.path, speed: state.speed, moonTint: !!state.moonTint, clouds: state.clouds, cloudAmt: state.cloudAmt, ghost: state.ghost, nightPath: state.nightPath }));
+    localStorage.setItem(STORE, JSON.stringify({ place: state.place, view: state.view, stars: state.stars, lines: state.lines, path: state.path, speed: state.speed, moonTint: !!state.moonTint, clouds: state.clouds, cloudAmt: state.cloudAmt, ghost: state.ghost, nightPath: state.nightPath, biomeOn: state.biomeOn, cloudQ: state.cloudQ }));
   } catch (e) { /* rien */ }
 }
 
@@ -180,7 +181,56 @@ function update() {
   sky.nightPathOn = state.nightPath;
   cur = { ...s, lim, moon: mp, pole };
   updateLive();
+  noonPass();
   dirty = true;
+}
+
+// --- passage au midi et au minuit solaires : le curseur s'allume (et vibre sous le doigt) ---
+let passPrev = null, passTimer = 0;
+function noonPass() {
+  const key = state.month * 40 + state.day;
+  const m = state.minutes, p = passPrev;
+  passPrev = { key, m };
+  if (!p || state.view === 'moon' || !dayInfo || dayInfo.noon == null) return;
+  let pm = p.m;
+  if (p.key !== key) {
+    // changement de jour pendant la lecture ou le glissement : on raccorde les minutes
+    if (!state.playing && !scrub) return;
+    pm = m < 720 ? p.m - 1440 : p.m + 1440;
+  }
+  if (Math.abs(m - pm) > 240 && !state.playing) return; // un saut, pas un passage
+  if (m === pm) return;
+  const N = dayInfo.noon, M = N >= 720 ? N - 720 : N + 720;
+  const lo = Math.min(m, pm), hi = Math.max(m, pm);
+  const hit = x => [x - 1440, x, x + 1440].some(v => v > lo && v <= hi);
+  const kind = hit(N) ? 'noon' : hit(M) ? 'mid' : null;
+  if (!kind) return;
+  for (const id of ['#thumb', '#thumbMini']) {
+    const t = $(id);
+    t.classList.remove('pass-noon', 'pass-mid');
+    void t.offsetWidth;
+    t.classList.add('pass-' + kind);
+  }
+  clearTimeout(passTimer);
+  passTimer = setTimeout(() => { $('#thumb').classList.remove('pass-noon', 'pass-mid'); $('#thumbMini').classList.remove('pass-noon', 'pass-mid'); }, 900);
+  if (scrub && !state.playing) haptic();
+}
+// Safari iPhone n'a pas navigator.vibrate : depuis iOS 18, basculer un interrupteur « switch » donne un petit retour haptique
+let hapticEl = null;
+function haptic() {
+  try {
+    if (navigator.vibrate) { navigator.vibrate(12); return; }
+    if (!hapticEl) {
+      hapticEl = document.createElement('label');
+      hapticEl.setAttribute('aria-hidden', 'true');
+      hapticEl.style.cssText = 'position:fixed;left:-99px;top:0;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden';
+      const i = document.createElement('input');
+      i.type = 'checkbox'; i.setAttribute('switch', ''); i.tabIndex = -1;
+      hapticEl.appendChild(i);
+      document.body.appendChild(hapticEl);
+    }
+    hapticEl.click();
+  } catch (e) { /* pas de vibration possible */ }
 }
 
 // ---------- Affichage ----------
@@ -372,8 +422,8 @@ function placeLabels() {
     const e = sunEventText();
     const freeBot = Math.min(0.97, (h - (sky.bottomInset || 0)) / h - 0.03);
     if (gs.y > freeBot) {
-      if (gs.x > 0.02 && gs.x < 0.98) put(gs.x, freeBot - 0.02, `Soleil · ${deg}° sous l’horizon<small>${e}</small>${ICONS.down}`, 'ghost', true);
-    } else if (gs.x > -0.05 && gs.x < 1.05 && gs.y > 0) put(gs.x, gs.y + 0.045, `Soleil · ${deg}° sous l’horizon<small>${e}</small>`, 'ghost', true);
+      if (gs.x > 0.02 && gs.x < 0.98) put(Math.min(0.78, Math.max(0.22, gs.x)), freeBot - 0.02, `Soleil · ${deg}° sous l’horizon<small>${e}</small>${ICONS.down}`, 'ghost', true);
+    } else if (gs.x > -0.05 && gs.x < 1.05 && gs.y > 0) put(Math.min(0.78, Math.max(0.22, gs.x)), gs.y + 0.045, `Soleil · ${deg}° sous l’horizon<small>${e}</small>`, 'ghost', true);
   }
   for (let i = n; i < labelPool.length; i++) labelPool[i].style.display = 'none';
   labelLayer.style.setProperty('--constA', cur ? Math.max(0, Math.min(1, (cur.lim - 2.2) / 2)) : 0);
@@ -622,6 +672,8 @@ function openSettings() {
   clearTimeout(setCloseTimer);
   $('#setGhost').checked = state.ghost;
   $('#setNightPath').checked = state.nightPath;
+  $('#setBiome').checked = state.biomeOn;
+  syncSettings();
   setWrap.hidden = false;
   requestAnimationFrame(() => setWrap.classList.add('open'));
 }
@@ -637,6 +689,23 @@ $('#setSheet .close').onclick = closeSettings;
 setWrap.addEventListener('click', (e) => { if (e.target === setWrap) closeSettings(); });
 $('#setGhost').onchange = (e) => { state.ghost = e.target.checked; save(); syncMoreDot(); update(); };
 $('#setNightPath').onchange = (e) => { state.nightPath = e.target.checked; save(); syncMoreDot(); update(); };
+$('#setBiome').onchange = (e) => { state.biomeOn = e.target.checked; save(); applyBiome(); syncSettings(); };
+$('#cloudQ').onclick = (e) => {
+  const q = e.target.closest('button')?.dataset.q;
+  if (!q || q === state.cloudQ) return;
+  state.cloudQ = q; save(); sky.setCloudQuality(q); syncSettings(); update();
+};
+const CQ_SUB = { eco: 'Nuages plus simples, pour économiser la batterie', normal: 'Équilibre entre beauté et batterie', high: 'Rendu le plus spectaculaire : le téléphone peut chauffer en lecture prolongée' };
+function syncSettings() {
+  $('#cloudQ').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.q === state.cloudQ)));
+  $('#cqSub').textContent = CQ_SUB[state.cloudQ];
+  const b = biomeAt(state.place.lat, state.place.lon);
+  $('#biomeSub').textContent = state.biomeOn ? 'Ici : ' + BIOMES[b].name.toLowerCase() + ' (' + state.place.name + ')' : 'Désert, glace, savane, forêt du Nord… d’après le climat du lieu choisi';
+}
+function applyBiome() {
+  sky.setBiome(state.biomeOn ? biomeAt(state.place.lat, state.place.lon) : 'M');
+  dirty = true;
+}
 
 $('#btnTint').onclick = () => { state.moonTint = !state.moonTint; syncToggles(); save(); update(); };
 
@@ -1173,6 +1242,7 @@ function setDate(m, d, keepClose) {
   state.month = m;
   state.day = Math.min(d, daysIn(m));
   recomputeDay();
+  if (state.view === 'moon') ensureLunation(); // la barre de la Lune suit la nouvelle date
   update();
   if (!keepClose) renderDateSheet();
 }
@@ -1321,6 +1391,9 @@ function choosePlace(c) {
   results.hidden = true;
   input.blur();
   recomputeDay();
+  if (state.view === 'moon') ensureLunation();
+  applyBiome();
+  syncSettings();
   update();
   if (sky.view === 'dome') defaultOrbit();
   if (dayInfo.polarDay) toast(`${c.name} : soleil de minuit, il ne se couche pas ce jour-là`);
@@ -1411,7 +1484,7 @@ function frame(now) {
   }
   if (needUpdate) { needUpdate = false; update(); }
   const starsShowing = state.stars && cur && cur.lim > -1;
-  if ((dirty || starsShowing || sky.resky || sky.probePending) && now >= renderPauseUntil) {
+  if ((dirty || starsShowing || sky.resky || sky.probePending || sky.refining) && now >= renderPauseUntil) {
     sky.render(now / 1000);
     placeLabels();
     dirty = false;
@@ -1425,6 +1498,8 @@ load();
 syncCloudBtn();
 syncToggles();
 syncSpeed();
+sky.setCloudQuality(state.cloudQ);
+applyBiome();
 recomputeDay();
 setView(state.view);
 resize();

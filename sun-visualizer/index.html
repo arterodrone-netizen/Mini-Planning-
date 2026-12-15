@@ -179,6 +179,9 @@ body.edge .panel{--gap:4px}
 .mark.noon{background:rgba(255,255,255,.35);height:6px;top:28px}
 #thumbWrap{position:absolute;left:11px;right:11px;top:0;height:34px;pointer-events:none}
 #thumb{position:absolute;left:0;top:2px;width:30px;height:30px;margin-left:-15px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,.45);background:#89b;transition:transform .15s cubic-bezier(.3,1.6,.5,1),box-shadow .15s}
+#thumb::after,#thumbMini::after{content:'';position:absolute;inset:-3px;border-radius:50%;opacity:0;pointer-events:none;transition:opacity .7s ease-out}
+#thumb.pass-noon::after,#thumbMini.pass-noon::after{opacity:1;transition:opacity .08s;background:radial-gradient(circle,#fff6c8 0,#ffd23f 55%,#ffb21a 100%);box-shadow:0 0 0 3px rgba(255,214,90,.55),0 0 22px 6px rgba(255,200,60,.75)}
+#thumb.pass-mid::after,#thumbMini.pass-mid::after{opacity:1;transition:opacity .08s;background:radial-gradient(circle,#fff 0,#dfe6f2 55%,#aeb8c9 100%);box-shadow:0 0 0 3px rgba(220,228,245,.5),0 0 22px 6px rgba(200,214,240,.65)}
 #thumbWrap.holding #thumb{transform:scale(1.25);box-shadow:0 4px 16px rgba(0,0,0,.5),0 0 0 6px rgba(255,255,255,.18)}
 #slider{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;pointer-events:none}
 .trackwrap{touch-action:none;cursor:pointer}
@@ -282,6 +285,15 @@ body[data-view=moon] #time{font-size:26px;white-space:nowrap}
 #nowBadge{margin-left:0;padding:2px 8px;border-radius:9px;font-size:11px;font-weight:700;color:#2a1800;background:linear-gradient(135deg,#ffd27a,#ffb547);box-shadow:0 0 10px rgba(255,190,80,.35)}
 #nowBadge:active{transform:scale(.92)}
 body:not([data-view=moon]) .clock.away #clockSub{display:none}
+/* vue Lune : pas de place sur la ligne de l'heure, le badge se place dans la bande de la poignée */
+body[data-view=moon] #nowBadge{position:absolute;left:70px;top:4px;z-index:2;font-size:10.5px;padding:2px 8px}
+body[data-view=moon] .tools #btnSun,body[data-view=moon] .tools #btnMoon{display:none}
+/* réglages : choix à trois positions */
+.setrow.col{flex-direction:column;align-items:stretch;gap:10px}
+.qseg{display:flex;padding:3px;border-radius:12px;background:rgba(255,255,255,.08);border:1px solid var(--line)}
+.qseg button{flex:1;height:32px;border-radius:9px;font-size:13.5px;font-weight:600;color:var(--soft);transition:background .2s,color .2s}
+.qseg button[aria-pressed=true]{background:#fff;color:#14182a;box-shadow:0 2px 8px rgba(0,0,0,.22)}
+.qseg button[data-q=high][aria-pressed=true]{background:linear-gradient(135deg,#ffd27a,#ffb547);color:#2a1800}
 /* Soleil fantôme */
 .lbl.ghost{font-size:11.5px;font-weight:600;color:#ffe2a6;text-align:center;line-height:1.25;white-space:nowrap;text-shadow:0 1px 3px rgba(0,0,0,.8)}
 .lbl.ghost small{display:block;font-weight:500;color:rgba(255,236,200,.8);font-size:10.5px}
@@ -465,14 +477,14 @@ body:not(.ready) .panel,body:not(.ready) .top{opacity:0}
       <section><h4><i data-ic="sun"></i>La journée</h4><div class="tl" id="tlDay"></div></section>
       <section><h4><i data-ic="sunset"></i>Le soir</h4><div class="tl" id="tlEvening"></div></section>
     </div>
-    <section><h4><i data-ic="moon"></i>La Lune</h4>
+    <section class="moononly"><h4><i data-ic="moon"></i>La Lune</h4>
       <button class="moonhero" id="moonHero" aria-label="Voir la Lune en grand"><canvas id="moonBig" width="180" height="180"></canvas><span><b id="mhName">—</b><span id="mhSub"></span><small>Touche pour la voir en grand<i data-ic="more"></i></small></span></button>
       <div class="tl" id="tlMoon"></div>
     </section>
     <section class="moononly"><h4>Phases à venir</h4><div class="tl" id="tlPhases"></div></section>
     <section class="moononly"><h4>Distance et taille</h4><div class="tl" id="tlDist"></div></section>
     <section class="moononly"><h4>Lunaison</h4><div class="tl" id="tlLun"></div></section>
-    <p class="note"><span class="sunonly">Heures calculées pour un horizon dégagé, en heure locale du lieu.<br></span><span class="moononly">Heures en heure locale du lieu, pour un horizon dégagé.<br></span>Sun Visualizer · version 12<br>Carte de la Lune : NASA / LRO</p>
+    <p class="note"><span class="sunonly">Heures calculées pour un horizon dégagé, en heure locale du lieu.<br></span><span class="moononly">Heures en heure locale du lieu, pour un horizon dégagé.<br></span>Sun Visualizer · version 13<br>Carte de la Lune : NASA / LRO</p>
   </div>
 </div>
 
@@ -517,12 +529,15 @@ body:not(.ready) .panel,body:not(.ready) .top{opacity:0}
     <div class="setlist">
       <label class="setrow"><span><b>Soleil fantôme</b><small>Montre la position du Soleil sous l’horizon pendant la nuit</small></span><input type="checkbox" class="sw" id="setGhost"></label>
       <label class="setrow"><span><b>Trajectoire sous l’horizon</b><small>Le chemin du Soleil pendant la nuit, en pointillés, jusqu’à son lever</small></span><input type="checkbox" class="sw" id="setNightPath"></label>
+      <label class="setrow"><span><b>Paysage selon le lieu</b><small id="biomeSub">Désert, glace, savane, forêt du Nord… d’après le climat du lieu choisi</small></span><input type="checkbox" class="sw" id="setBiome"></label>
+      <div class="setrow col"><span><b>Qualité des nuages</b><small id="cqSub">Équilibre entre beauté et batterie</small></span>
+        <div class="qseg" id="cloudQ" role="group" aria-label="Qualité des nuages"><button data-q="eco">Économie</button><button data-q="normal">Normale</button><button data-q="high">Haute</button></div></div>
     </div>
   </div>
 </div>
 
 <div id="fatal" hidden><div><h2><i data-ic="sun"></i> Sun Visualizer</h2><p>Ton navigateur ne prend pas en charge l'affichage 3D (WebGL 2). Essaie avec Safari ou Chrome à jour.</p></div></div>
 
-<script type="module" src="app.js?v=12"></script>
+<script type="module" src="app.js?v=13"></script>
 </body>
 </html>

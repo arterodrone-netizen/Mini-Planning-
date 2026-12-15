@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Sun Visualizer</title>
+<meta name="description" content="Sun Visualizer : la course du Soleil et les vraies couleurs du ciel, partout sur Terre, n'importe quel jour de l'année.">
+<meta name="theme-color" content="#0b1020">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sun Visualizer">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+<style>
+:root{
+  --glass:rgba(14,18,32,.46);--glass2:rgba(14,18,32,.62);--line:rgba(255,255,255,.14);
+  --ink:#fff;--soft:rgba(255,255,255,.72);--dim:rgba(255,255,255,.5);
+  --sun:#ffc24a;--sun2:#ff8a3d;--rose:#ff7aa8;--blue:#7fb2ff;
+  --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);
+}
+[hidden]{display:none!important}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b1020;color:var(--ink);
+  font:15px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;
+  overscroll-behavior:none;-webkit-user-select:none;user-select:none}
+body[data-view=dome]{background:radial-gradient(120% 90% at 50% 30%,#26305a 0%,#121733 55%,#070912 100%)}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+#scene{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.lbl{position:absolute;left:0;top:0;white-space:nowrap;will-change:transform;text-shadow:0 1px 3px rgba(0,0,0,.55)}
+.lbl.card{font-size:11px;font-weight:600;letter-spacing:.06em;color:rgba(255,255,255,.66)}
+.lbl.card.main{font-size:14px;font-weight:700;color:#fff}
+.lbl.hour{font-size:10.5px;font-weight:600;color:#ffe7a8}
+.lbl.const{font-size:11px;font-style:italic;color:rgba(170,200,255,.9);opacity:var(--constA,0)}
+
+/* ---- barre du haut ---- */
+.top{position:fixed;left:calc(10px + var(--sl));right:calc(10px + var(--sr));top:calc(8px + var(--st));display:flex;gap:8px;align-items:stretch;z-index:5}
+.glass{background:var(--glass);border:1px solid var(--line);-webkit-backdrop-filter:blur(16px) saturate(150%);backdrop-filter:blur(16px) saturate(150%);box-shadow:0 6px 24px rgba(0,0,0,.18)}
+.search{flex:1;min-width:0;border-radius:18px;display:flex;align-items:center;gap:8px;padding:6px 12px 6px 11px;position:relative}
+.search svg{flex:none;opacity:.8}
+.search .txt{min-width:0;flex:1;display:flex;flex-direction:column}
+#placeName{width:100%;background:none;border:0;outline:0;color:#fff;font:600 16px/1.2 inherit;padding:0;-webkit-user-select:text;user-select:text}
+#placeName::placeholder{color:var(--dim)}
+#placeDetail{font-size:11.5px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.searching #placeDetail{display:none}
+.datebox{display:flex;align-items:center;border-radius:18px;overflow:hidden;flex:none}
+.datebox button{padding:0 9px;height:100%;display:flex;align-items:center;justify-content:center}
+.datebox .arrow{opacity:.75;font-size:18px;padding:0 7px}
+#btnDate{font-weight:700;font-size:15px;padding:0 4px;min-width:64px;flex-direction:column;line-height:1.1}
+#btnDate small{font-weight:500;font-size:10.5px;color:var(--soft)}
+#results{position:absolute;left:0;right:0;top:calc(100% + 6px);border-radius:16px;overflow:hidden;max-height:min(60vh,420px);overflow-y:auto;background:var(--glass2)}
+#results button{display:grid;grid-template-columns:1fr auto;width:100%;text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);gap:0 8px}
+#results button:active{background:rgba(255,255,255,.08)}
+#results b{font-weight:650}
+#results span{grid-column:1;font-size:12.5px;color:var(--soft)}
+#results small{grid-row:1/3;grid-column:2;align-self:center;font-size:11px;color:var(--dim)}
+#results .empty{padding:12px 14px;color:var(--soft);font-size:13.5px}
+
+/* ---- infos phase ---- */
+.phasebar{position:fixed;left:50%;transform:translateX(-50%);top:calc(68px + var(--st));z-index:4;border-radius:999px;padding:6px 13px;display:flex;align-items:center;gap:8px;font-size:13px;white-space:nowrap;transition:opacity .3s}
+body.searching .phasebar{opacity:0}
+#phaseDot{width:9px;height:9px;border-radius:50%;background:var(--sun);box-shadow:0 0 10px var(--sun)}
+#phaseDot[data-phase="Heure dorée"]{background:#ff9d3b;box-shadow:0 0 10px #ff9d3b}
+#phaseDot[data-phase="Crépuscule civil"]{background:#ff7aa8;box-shadow:0 0 10px #ff7aa8}
+#phaseDot[data-phase="Heure bleue"]{background:#5d8cff;box-shadow:0 0 10px #5d8cff}
+#phaseDot[data-phase="Crépuscule nautique"]{background:#4062c9;box-shadow:0 0 8px #4062c9}
+#phaseDot[data-phase="Crépuscule astronomique"]{background:#2c3b7a;box-shadow:0 0 6px #5566aa}
+#phaseDot[data-phase="Nuit"]{background:#1b2040;box-shadow:0 0 0 1px #8890c0 inset}
+#phase{font-weight:650}
+.phasebar .sep{opacity:.35}
+.phasebar .v{color:var(--soft)}
+
+/* ---- outils à droite ---- */
+.tools{position:fixed;right:calc(10px + var(--sr));top:calc(112px + var(--st));display:flex;flex-direction:column;gap:8px;z-index:4;transition:opacity .3s}
+body.searching .tools{opacity:0;pointer-events:none}
+.tool{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;position:relative}
+.tool[aria-pressed=false]{opacity:.55}
+.tool[aria-pressed=true]{background:rgba(255,194,74,.22);border-color:rgba(255,194,74,.5)}
+.tool:disabled{opacity:.25}
+.tool svg{width:22px;height:22px}
+
+/* ---- panneau du bas ---- */
+.panel{position:fixed;left:calc(8px + var(--sl));right:calc(8px + var(--sr));bottom:calc(8px + var(--sb));border-radius:24px;padding:12px 14px 10px;z-index:5;max-width:720px;margin:0 auto}
+.row1{display:flex;align-items:center;gap:10px}
+#btnPlay{width:46px;height:46px;border-radius:50%;flex:none;display:grid;place-items:center;background:linear-gradient(135deg,var(--sun),var(--sun2));color:#2a1500;box-shadow:0 4px 14px rgba(255,140,50,.4)}
+#btnPlay .pause{display:none}
+#btnPlay.playing .pause{display:block}
+#btnPlay.playing .play{display:none}
+.clock{flex:1;min-width:0}
+#time{font:700 32px/1 -apple-system,"SF Pro Display",system-ui,sans-serif;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.clock small{display:flex;align-items:center;white-space:nowrap;font-size:11.5px;color:var(--soft);margin-top:3px}
+#btnSpeed{margin-left:4px;height:22px;padding:0 8px;border-radius:8px;font-weight:700;font-size:12px;color:#fff;background:rgba(255,255,255,.14);border:1px solid var(--line);vertical-align:middle}
+.seg{flex:none;display:flex;padding:3px;border-radius:13px;background:rgba(255,255,255,.08);border:1px solid var(--line)}
+.seg button{height:30px;padding:0 11px;border-radius:10px;font-size:13.5px;font-weight:600;color:var(--soft);display:flex;align-items:center;gap:5px}
+.seg button[aria-pressed=true]{background:#fff;color:#141a2e;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+
+.trackwrap{position:relative;margin:14px 0 4px;height:34px}
+#track{position:absolute;left:0;right:0;top:6px;height:22px;border-radius:11px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+#marks{position:absolute;left:11px;right:11px;top:0;height:34px;pointer-events:none}
+.mark{position:absolute;top:1px;width:2px;height:32px;margin-left:-1px;border-radius:1px;background:rgba(255,255,255,.55)}
+.mark.rise,.mark.set{background:#ffd27a;box-shadow:0 0 6px rgba(255,200,100,.7)}
+.mark.noon{background:rgba(255,255,255,.35);height:6px;top:28px}
+#thumbWrap{position:absolute;left:11px;right:11px;top:0;height:34px;pointer-events:none}
+#thumb{position:absolute;left:var(--p,50%);top:2px;width:30px;height:30px;margin-left:-15px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,.45);background:#89b}
+#slider{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;touch-action:none}
+.ticks{display:flex;justify-content:space-between;font-size:10.5px;color:var(--dim);padding:0 4px;font-variant-numeric:tabular-nums}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px 10px;margin-top:9px;padding-top:9px;border-top:1px solid var(--line)}
+.stat{min-width:0}
+.stat small{display:flex;align-items:center;gap:4px;font-size:10.5px;color:var(--dim);text-transform:uppercase;letter-spacing:.05em}
+.stat b{display:block;font-size:14px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+
+/* ---- feuille de date ---- */
+#dateSheet{position:fixed;inset:0;z-index:20;background:rgba(5,8,16,0);transition:background .25s;display:flex;align-items:flex-end;justify-content:center}
+#dateSheet.open{background:rgba(5,8,16,.45)}
+.sheet{width:100%;max-width:560px;border-radius:26px 26px 0 0;padding:14px 16px calc(16px + var(--sb));background:rgba(20,25,44,.9);border:1px solid var(--line);border-bottom:0;
+  -webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);transform:translateY(100%);transition:transform .25s cubic-bezier(.2,.8,.2,1);max-height:88vh;overflow-y:auto}
+#dateSheet.open .sheet{transform:none}
+.sheet .grab{width:40px;height:5px;border-radius:3px;background:rgba(255,255,255,.25);margin:0 auto 10px}
+.sheet header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.sheet h2{margin:0;font-size:21px}
+#sheetClose{width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.1);font-size:18px}
+.sheet h3{margin:14px 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--dim);font-weight:600}
+.quick{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.quick::-webkit-scrollbar{display:none}
+.quick button{flex:none;padding:8px 12px;border-radius:12px;background:rgba(255,255,255,.08);border:1px solid var(--line);font-size:13px;text-align:left;line-height:1.2}
+.quick button small{display:block;color:var(--soft);font-size:11px}
+.quick .now{background:linear-gradient(135deg,var(--sun),var(--sun2));color:#2a1500;border:0;font-weight:700}
+#months{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.chip{padding:9px 4px;border-radius:11px;background:rgba(255,255,255,.07);font-size:13.5px}
+.chip.on,.day.on{background:#fff;color:#141a2e;font-weight:700}
+#days{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.day{aspect-ratio:1/1;max-height:44px;border-radius:50%;font-size:14px;font-variant-numeric:tabular-nums}
+.day:active,.chip:active{background:rgba(255,255,255,.2)}
+
+#hint{position:fixed;left:50%;top:46%;transform:translate(-50%,-50%);padding:10px 16px;border-radius:16px;font-size:13.5px;z-index:3;pointer-events:none;transition:opacity .4s;display:flex;gap:8px;align-items:center}
+#hint.gone{opacity:0}
+#toast{position:fixed;left:50%;top:calc(110px + var(--st));transform:translate(-50%,-10px);padding:9px 14px;border-radius:14px;font-size:13px;z-index:30;opacity:0;transition:.3s;pointer-events:none;max-width:88vw;width:max-content;text-align:center}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#fatal{position:fixed;inset:0;display:grid;place-items:center;padding:30px;text-align:center;z-index:50;background:#0b1020}
+body:not(.ready) .panel,body:not(.ready) .top{opacity:0}
+.panel,.top{transition:opacity .5s}
+
+@media (max-width:380px){
+  #time{font-size:28px}
+  .seg button{padding:0 8px}
+  .seg button span{display:none}
+}
+@media (orientation:landscape) and (max-height:500px){
+  .panel{left:auto;right:calc(8px + var(--sr));width:min(430px,56vw);padding:10px 12px 8px}
+  .stats{grid-template-columns:repeat(3,1fr)}
+  .top{right:auto;width:min(420px,44vw)}
+  .phasebar{left:calc(8px + var(--sl));transform:none;top:auto;bottom:calc(12px + var(--sb))}
+  .tools{top:calc(8px + var(--st));flex-direction:row;right:calc(10px + var(--sr))}
+  .top{width:min(400px,calc(100vw - 250px))}
+}
+</style>
+</head>
+<body data-view="field">
+<canvas id="scene" aria-label="Vue du ciel"></canvas>
+<div id="labels"></div>
+
+<div class="top">
+  <label class="search glass">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
+    <span class="txt">
+      <input id="placeName" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Rechercher une ville…" aria-label="Ville">
+      <span id="placeDetail"></span>
+    </span>
+    <div id="results" class="glass" hidden></div>
+  </label>
+  <div class="datebox glass">
+    <button id="prevDay" class="arrow" aria-label="Jour précédent">‹</button>
+    <button id="btnDate" aria-label="Choisir la date"><span id="dateLabel">—</span><small>changer</small></button>
+    <button id="nextDay" class="arrow" aria-label="Jour suivant">›</button>
+  </div>
+</div>
+
+<div class="phasebar glass"><span id="phaseDot"></span><span id="phase">—</span><span class="sep">|</span><span class="v">hauteur <b id="alt">—</b></span></div>
+
+<div class="tools">
+  <button id="btnSun" class="tool glass" aria-label="Regarder le Soleil" title="Regarder le Soleil">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
+  </button>
+  <button id="btnPath" class="tool glass" aria-pressed="true" aria-label="Trajectoire du Soleil" title="Trajectoire">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="0.1 3.6"><path d="M3 19C5 9 9 5 12 5s7 4 9 14"/></svg>
+  </button>
+  <button id="btnStars" class="tool glass" aria-pressed="true" aria-label="Étoiles" title="Étoiles">
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.2 6.6L21 9.3l-5.4 4.1 1.9 6.8L12 16.3l-5.5 3.9 1.9-6.8L3 9.3l6.8-.7z"/></svg>
+  </button>
+  <button id="btnLines" class="tool glass" aria-pressed="true" aria-label="Constellations" title="Constellations">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 18l5-6 6 2 5-9"/><circle cx="4" cy="18" r="2" fill="currentColor"/><circle cx="9" cy="12" r="1.6" fill="currentColor"/><circle cx="15" cy="14" r="1.6" fill="currentColor"/><circle cx="20" cy="5" r="2" fill="currentColor"/></svg>
+  </button>
+</div>
+
+<div class="panel glass">
+  <div class="row1">
+    <button id="btnPlay" aria-label="Lecture">
+      <svg class="play" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>
+      <svg class="pause" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4.5" height="16" rx="1.2"/><rect x="13.5" y="4" width="4.5" height="16" rx="1.2"/></svg>
+    </button>
+    <div class="clock"><div id="time">--h--</div><small>heure locale <button id="btnSpeed" aria-label="Vitesse de lecture">×1</button></small></div>
+    <div class="seg" role="group" aria-label="Vue">
+      <button id="viewField" aria-pressed="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 18c4-3 7-3 10-1s7 2 10-1"/><circle cx="16" cy="7" r="3"/></svg><span>Champ</span></button>
+      <button id="viewDome" aria-pressed="false"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 18a9 9 0 0 1 18 0z"/><path d="M12 9v9M7 13.5h10" opacity=".6"/></svg><span>Dôme</span></button>
+    </div>
+  </div>
+  <div class="trackwrap">
+    <div id="track"></div>
+    <div id="marks"></div>
+    <div id="thumbWrap"><div id="thumb"></div></div>
+    <input id="slider" type="range" min="0" max="1439" step="1" value="720" aria-label="Heure de la journée">
+  </div>
+  <div class="ticks"><span>0h</span><span>3h</span><span>6h</span><span>9h</span><span>12h</span><span>15h</span><span>18h</span><span>21h</span><span>24h</span></div>
+  <div class="stats">
+    <div class="stat"><small>☀︎↑ Lever</small><b id="rise">—</b></div>
+    <div class="stat"><small>☀︎↓ Coucher</small><b id="set">—</b></div>
+    <div class="stat"><small>Durée du jour</small><b id="len">—</b></div>
+    <div class="stat" style="grid-column:span 2"><small>Direction du Soleil</small><b id="dir">—</b></div>
+    <div class="stat"><small>Midi solaire</small><b id="noon">—</b></div>
+  </div>
+</div>
+
+<div id="hint" class="glass">👆 Glisse pour regarder autour de toi</div>
+<div id="toast" class="glass"></div>
+
+<div id="dateSheet" hidden>
+  <div class="sheet">
+    <div class="grab"></div>
+    <header><h2 id="sheetTitle">Date</h2><button id="sheetClose" aria-label="Fermer">✕</button></header>
+    <div class="quick">
+      <button class="now" id="btnNow">Maintenant<small style="color:#5a3500">date et heure réelles</small></button>
+      <button data-date="3-20">Équinoxe<small>20 mars</small></button>
+      <button data-date="6-21">Solstice<small>21 juin</small></button>
+      <button data-date="9-22">Équinoxe<small>22 septembre</small></button>
+      <button data-date="12-21">Solstice<small>21 décembre</small></button>
+    </div>
+    <h3>Mois</h3>
+    <div id="months"></div>
+    <h3>Jour</h3>
+    <div id="days"></div>
+  </div>
+</div>
+
+<div id="fatal" hidden><div><h2>☀︎ Sun Visualizer</h2><p>Ton navigateur ne prend pas en charge l'affichage 3D (WebGL 2). Essaie avec Safari ou Chrome à jour.</p></div></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

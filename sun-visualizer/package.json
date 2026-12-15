@@ -1,0 +1,12 @@
+{
+  "name": "sun-visualizer",
+  "private": true,
+  "description": "Sun Visualizer : course du Soleil et couleurs réelles du ciel",
+  "scripts": {
+    "build": "esbuild src/main.js --bundle --minify --format=esm --target=es2020,safari15 --outfile=app.js --legal-comments=none --banner:js=\"/* Sun Visualizer — three.js (MIT), données d3-celestial (BSD-3) */\""
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "three": "0.187.0"
+  }
+}

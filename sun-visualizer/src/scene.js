@@ -1,0 +1,916 @@
+// Scène 3D : champ minimaliste, ciel physique, étoiles, trajectoire du Soleil, vue « dôme ».
+import * as THREE from 'three';
+import { GLSL_ATMOSPHERE, MS_NH, MS_NS, MS_DATA, phaseR, phaseM, NIGHT_GLOW, CD_PER_UNIT } from './atmosphere.js';
+import { STARS, CONST_LINES } from './skydata.js';
+
+export const R = 200; // rayon du dôme céleste / du terrain
+const D2R = Math.PI / 180;
+
+// ---------- Utilitaires ----------
+export function dirFromAltAz(altDeg, azDeg, out = new THREE.Vector3()) {
+  const h = altDeg * D2R, a = azDeg * D2R;
+  return out.set(Math.sin(a) * Math.cos(h), Math.sin(h), -Math.cos(a) * Math.cos(h));
+}
+
+function hash(n) {
+  const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return s - Math.floor(s);
+}
+function noise1(x) {
+  const i = Math.floor(x), f = x - i;
+  const u = f * f * (3 - 2 * f);
+  return hash(i) * (1 - u) + hash(i + 1) * u;
+}
+function noise2(x, y) {
+  const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
+  const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+  const h = (a, b) => hash(a * 57.0 + b * 113.0);
+  const a = h(ix, iy), b = h(ix + 1, iy), c = h(ix, iy + 1), d = h(ix + 1, iy + 1);
+  return (a * (1 - ux) + b * ux) * (1 - uy) + (c * (1 - ux) + d * ux) * uy;
+}
+function rng(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+const smooth = (a, b, x) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+// Rendu final « œil humain » : vision crépusculaire (effet Purkinje) puis ACES et sRGB.
+// Identique au shader de la passe finale (utilisé pour colorer le curseur).
+export function displayColor(rgb, exposure, La) {
+  let c = rgb.map((v) => v * exposure);
+  const Y = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  const Lpix = (Y / exposure) * CD_PER_UNIT;
+  const s = mesopic(Lpix, La);
+  if (s > 0) {
+    const X = 0.4124 * c[0] + 0.3576 * c[1] + 0.1805 * c[2];
+    const Z = 0.0193 * c[0] + 0.1192 * c[1] + 0.9505 * c[2];
+    const V = Math.max(0, (Y * (1.33 * (1 + (Y + Z) / Math.max(X, 1e-12)) - 1.68)) / 2.58);
+    c = c.map((v, k) => v * (1 - s) + V * ROD[k] * s);
+  }
+  return acesSRGB(c, 1);
+}
+const ROD = [0.74, 0.92, 1.38];
+function mesopic(Lpix, La) {
+  const L = Math.sqrt(Math.max(Lpix, 1e-7) * Math.max(La, 1e-7));
+  const t = (Math.log10(L) - 0.7) / (-2.3 - 0.7);
+  return Math.min(0.85, Math.max(0, t));
+}
+
+// Tone mapping ACES identique à celui de three.js, puis encodage sRGB
+export function acesSRGB(rgb, exposure) {
+  let r = (rgb[0] * exposure) / 0.6, g = (rgb[1] * exposure) / 0.6, b = (rgb[2] * exposure) / 0.6;
+  let x = 0.59719 * r + 0.35458 * g + 0.04823 * b;
+  let y = 0.076 * r + 0.90834 * g + 0.01566 * b;
+  let z = 0.0284 * r + 0.13383 * g + 0.83777 * b;
+  const fit = (v) => (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.432951) + 0.238081);
+  x = fit(x); y = fit(y); z = fit(z);
+  const o = [
+    1.60475 * x - 0.53108 * y - 0.07367 * z,
+    -0.10208 * x + 1.10813 * y - 0.00605 * z,
+    -0.00327 * x - 0.07276 * y + 1.07602 * z,
+  ];
+  return o.map((v) => {
+    v = Math.min(1, Math.max(0, v));
+    return v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055;
+  });
+}
+
+const postFrag = /* glsl */ `
+varying vec2 vUv;
+uniform sampler2D tex;
+uniform float La;
+uniform float invExposure;
+uniform vec3 bgTop;
+uniform vec3 bgBottom;
+const float CD = ${CD_PER_UNIT.toFixed(1)};
+const vec3 ROD = vec3(${ROD.join(',')});
+vec3 RRTAndODTFit(vec3 v) {
+  vec3 a = v * (v + 0.0245786) - 0.000090537;
+  vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081;
+  return a / b;
+}
+vec3 aces(vec3 color) {
+  const mat3 IN = mat3(vec3(0.59719, 0.07600, 0.02840), vec3(0.35458, 0.90834, 0.13383), vec3(0.04823, 0.01566, 0.83777));
+  const mat3 OUT = mat3(vec3(1.60475, -0.10208, -0.00327), vec3(-0.53108, 1.10813, -0.07276), vec3(-0.07367, -0.00605, 1.07602));
+  color = IN * (color / 0.6);
+  color = RRTAndODTFit(color);
+  return clamp(OUT * color, 0.0, 1.0);
+}
+vec3 toSRGB(vec3 c) {
+  return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
+}
+float hash12(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+void main() {
+  vec4 t = texture2D(tex, vUv);
+  vec3 c = max(t.rgb, 0.0);
+  float Y = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  float L = sqrt(max(Y * invExposure * CD, 1e-7) * max(La, 1e-7));
+  float s = clamp((log(L) / log(10.0) - 0.7) / (-2.3 - 0.7), 0.0, 0.85);
+  if (s > 0.0) {
+    float X = dot(c, vec3(0.4124, 0.3576, 0.1805));
+    float Z = dot(c, vec3(0.0193, 0.1192, 0.9505));
+    float V = max(0.0, Y * (1.33 * (1.0 + (Y + Z) / max(X, 1e-12)) - 1.68)) / 2.58;
+    c = mix(c, V * ROD, s);
+  }
+  vec3 m = toSRGB(aces(c));
+  vec3 bg = mix(bgBottom, bgTop, vUv.y);
+  m = m + bg * (1.0 - clamp(t.a, 0.0, 1.0));
+  m += (hash12(gl_FragCoord.xy) - 0.5) / 255.0;
+  gl_FragColor = vec4(m, 1.0);
+}
+`;
+
+// ---------- Shaders ----------
+const LUT_W = 128, LUT_H = 72;
+
+const lutFrag = /* glsl */ `
+${GLSL_ATMOSPHERE}
+varying vec2 vUv;
+uniform float sunElev;
+uniform float lutScale;
+uniform int mode;
+void main() {
+  float phi = vUv.x * PI;
+  float v = vUv.y;
+  float e = -0.12 + (PI * 0.5 + 0.12) * v * v;
+  vec3 d = vec3(cos(e) * cos(phi), sin(e), cos(e) * sin(phi));
+  vec3 s = vec3(cos(sunElev), sin(sunElev), 0.0);
+  vec3 r, m, ms;
+  inscatter(d, s, r, m, ms);
+  vec3 o = mode == 0 ? r : (mode == 1 ? m : ms);
+  gl_FragColor = vec4(o * lutScale, 1.0);
+}
+`;
+
+const skyVert = /* glsl */ `
+varying vec3 vDir;
+varying vec3 vView;
+void main() {
+  vDir = position;
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vView = cameraPosition - wp.xyz;
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+`;
+
+const skyFrag = /* glsl */ `
+#define PI 3.14159265359
+varying vec3 vDir;
+varying vec3 vView;
+uniform float domeMode;
+uniform sampler2D lutR;
+uniform sampler2D lutM;
+uniform sampler2D lutMS;
+uniform float lutScale;
+uniform vec3 sunDir;
+uniform float sunAz;
+uniform vec3 sunDisk;
+uniform float sunRad;
+uniform vec3 nightGlow;
+uniform float opacity;
+uniform float g;
+float phaseR(float mu) { return 3.0 / (16.0 * PI) * (1.0 + mu * mu); }
+float phaseM(float mu) {
+  float g2 = g * g;
+  return 3.0 / (8.0 * PI) * (1.0 - g2) * (1.0 + mu * mu) / ((2.0 + g2) * pow(1.0 + g2 - 2.0 * g * mu, 1.5));
+}
+float hash12(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+void main() {
+  vec3 d = normalize(vDir);
+  if (domeMode > 0.5 && d.y < -0.004) discard;
+  float e = asin(clamp(d.y, -1.0, 1.0));
+  float az = atan(d.x, -d.z);
+  float phi = abs(mod(az - sunAz + PI, 2.0 * PI) - PI);
+  float ec = max(e, -0.12);
+  vec2 uv = vec2(phi / PI, sqrt((ec + 0.12) / (PI * 0.5 + 0.12)));
+  float mu = dot(d, sunDir);
+  vec3 L = (texture2D(lutR, uv).rgb * phaseR(mu) + texture2D(lutM, uv).rgb * phaseM(mu) + texture2D(lutMS, uv).rgb) / lutScale;
+  L += nightGlow;
+  // sous l'horizon : brume sombre
+  L *= mix(1.0, 0.35, smoothstep(0.0, -0.1, e));
+  // disque solaire et halo
+  float ang = acos(clamp(mu, -1.0, 1.0));
+  float r = ang / sunRad;
+  float limb = 1.0 - 0.45 * (1.0 - sqrt(max(0.0, 1.0 - r * r)));
+  float disk = (1.0 - smoothstep(0.9, 1.0, r)) * limb;
+  float halo = exp(-ang * 60.0) * 0.05 + exp(-ang * 14.0) * 0.012;
+  L += sunDisk * (disk + halo) * step(-0.02, e);
+  float a = opacity;
+  if (domeMode > 0.5) {
+    float f = 1.0 - abs(dot(d, normalize(vView)));
+    a = opacity * (0.25 + 0.75 * f * f);
+  }
+  gl_FragColor = vec4(L * a, a);
+}
+`;
+
+const starVert = /* glsl */ `
+attribute vec4 star;
+uniform float lst;
+uniform float lat;
+uniform float limMag;
+uniform float pxScale;
+uniform float time;
+uniform float radius;
+varying vec3 vCol;
+varying float vA;
+vec3 bvColor(float bv) {
+  bv = clamp(bv, -0.4, 2.0);
+  vec3 blue = vec3(0.62, 0.72, 1.0);
+  vec3 white = vec3(1.0, 0.97, 0.92);
+  vec3 orange = vec3(1.0, 0.72, 0.45);
+  return bv < 0.4 ? mix(blue, white, smoothstep(-0.4, 0.4, bv)) : mix(white, orange, smoothstep(0.4, 1.6, bv));
+}
+void main() {
+  float H = radians(lst - star.x);
+  float dec = radians(star.y);
+  float p = radians(lat);
+  float east = -cos(dec) * sin(H);
+  float north = cos(p) * sin(dec) - sin(p) * cos(dec) * cos(H);
+  float up = sin(p) * sin(dec) + cos(p) * cos(dec) * cos(H);
+  vec3 pos = vec3(east, up, -north) * radius;
+  float m = star.z;
+  float vis = clamp((limMag - m) / 1.4, 0.0, 1.0);
+  float flux = pow(10.0, -0.4 * (m - 1.0));
+  float h = fract(sin(star.x * 12.9898 + star.y * 78.233) * 43758.5453);
+  float tw = 1.0 + 0.28 * sin(time * (2.0 + 5.0 * h) + h * 40.0) * (1.0 - 0.7 * clamp(up, 0.0, 1.0));
+  vA = vis * clamp(0.28 + 0.72 * sqrt(flux), 0.0, 1.0) * tw * smoothstep(-0.005, 0.1, up);
+  vCol = bvColor(star.w);
+  gl_PointSize = clamp(2.2 + 2.8 * pow(flux, 0.35), 2.0, 9.0) * pxScale;
+  gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(pos, 1.0);
+}
+`;
+const starFrag = /* glsl */ `
+varying vec3 vCol;
+varying float vA;
+void main() {
+  vec2 c = gl_PointCoord - 0.5;
+  float d = length(c) * 2.0;
+  float a = (exp(-d * d * 5.0) + 0.25 * exp(-d * d * 1.2)) * vA;
+  if (a < 0.004) discard;
+  gl_FragColor = vec4(vCol * a * 1.7, a);
+}
+`;
+
+const lineVert = /* glsl */ `
+attribute vec2 radec;
+uniform float lst;
+uniform float lat;
+uniform float radius;
+varying float vUp;
+void main() {
+  float H = radians(lst - radec.x);
+  float dec = radians(radec.y);
+  float p = radians(lat);
+  float east = -cos(dec) * sin(H);
+  float north = cos(p) * sin(dec) - sin(p) * cos(dec) * cos(H);
+  float up = sin(p) * sin(dec) + cos(p) * cos(dec) * cos(H);
+  vUp = up;
+  gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(vec3(east, up, -north) * radius, 1.0);
+}
+`;
+const lineFrag = /* glsl */ `
+uniform float alpha;
+uniform vec3 color;
+varying float vUp;
+void main() {
+  float a = alpha * smoothstep(-0.01, 0.08, vUp);
+  gl_FragColor = vec4(color * a, a);
+}
+`;
+
+// ---------- Classe principale ----------
+export class SkyScene {
+  constructor(canvas) {
+    this.canvas = canvas;
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.toneMapping = THREE.NoToneMapping;
+    renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.setClearColor(0x000000, 0);
+    this.renderer = renderer;
+
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(70, 1, 0.1, 4000);
+    this.view = 'field';
+    this.time = 0;
+    this.lat = 48.85;
+    this.lst = 0;
+    this.sun = { alt: 30, az: 180 };
+    this.exposure = 10;
+    this.lutScale = 10;
+    this.lastLutElev = null;
+
+    this.look = { yaw: 180, pitch: 8, fov: 70 };
+    this.orbit = { az: 200, el: 24, zoom: 1 };
+
+    this._buildLut();
+    this._buildSky();
+    this._buildStars();
+    this._buildTerrain();
+    this._buildVegetation();
+    this._buildDomeExtras();
+    this._buildLights();
+    this._buildPost();
+    this.labels = [];
+  }
+
+  // ---- Tables du ciel (rendues sur le GPU) ----
+  _buildLut() {
+    const opts = { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping };
+    this.lutTargets = [0, 1, 2].map(() => new THREE.WebGLRenderTarget(LUT_W, LUT_H, opts));
+    const data = new Float32Array(MS_NH * MS_NS * 4);
+    for (let i = 0; i < MS_NH * MS_NS; i++) {
+      data[i * 4] = MS_DATA[i * 3];
+      data[i * 4 + 1] = MS_DATA[i * 3 + 1];
+      data[i * 4 + 2] = MS_DATA[i * 3 + 2];
+      data[i * 4 + 3] = 1;
+    }
+    const msTex = new THREE.DataTexture(data, MS_NH, MS_NS, THREE.RGBAFormat, THREE.FloatType);
+    msTex.minFilter = msTex.magFilter = THREE.NearestFilter;
+    msTex.needsUpdate = true;
+    this.msTex = msTex;
+    this.lutMat = new THREE.ShaderMaterial({
+      uniforms: { sunElev: { value: 0 }, mode: { value: 0 }, msTex: { value: msTex }, lutScale: { value: 1 } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: lutFrag,
+      depthTest: false,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    this.lutScene = new THREE.Scene();
+    const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.lutMat);
+    quad.frustumCulled = false;
+    this.lutScene.add(quad);
+    this.lutCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  }
+
+  _renderLut() {
+    const r = this.renderer;
+    const prev = r.getRenderTarget();
+    const prevTM = r.toneMapping;
+    r.toneMapping = THREE.NoToneMapping;
+    this.lutMat.uniforms.sunElev.value = this.sun.alt * D2R;
+    this.lutMat.uniforms.lutScale.value = this.lutScale;
+    for (let i = 0; i < 3; i++) {
+      this.lutMat.uniforms.mode.value = i;
+      r.setRenderTarget(this.lutTargets[i]);
+      r.render(this.lutScene, this.lutCam);
+    }
+    r.setRenderTarget(prev);
+    r.toneMapping = prevTM;
+  }
+
+  _buildSky() {
+    const geo = new THREE.SphereGeometry(R, 96, 64);
+    this.skyMat = new THREE.ShaderMaterial({
+      uniforms: {
+        lutR: { value: this.lutTargets[0].texture },
+        lutM: { value: this.lutTargets[1].texture },
+        lutMS: { value: this.lutTargets[2].texture },
+        lutScale: { value: 1 },
+        sunDir: { value: new THREE.Vector3(0, 1, 0) },
+        sunAz: { value: 0 },
+        sunDisk: { value: new THREE.Vector3() },
+        sunRad: { value: 0.75 * D2R },
+        nightGlow: { value: new THREE.Vector3(...NIGHT_GLOW) },
+        opacity: { value: 1 },
+        domeMode: { value: 0 },
+        g: { value: 0.8 },
+      },
+      vertexShader: skyVert,
+      fragmentShader: skyFrag,
+      side: THREE.BackSide,
+      depthWrite: false,
+      transparent: false,
+    });
+    this.sky = new THREE.Mesh(geo, this.skyMat);
+    this.sky.renderOrder = -10;
+    this.sky.frustumCulled = false;
+    this.scene.add(this.sky);
+  }
+
+  _buildStars() {
+    const n = STARS.length / 4;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('star', new THREE.Float32BufferAttribute(STARS, 4));
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(n * 3), 3));
+    this.starUniforms = {
+      lst: { value: 0 }, lat: { value: 0 }, limMag: { value: -5 }, pxScale: { value: 1 }, time: { value: 0 }, radius: { value: R * 0.985 },
+    };
+    this.stars = new THREE.Points(geo, new THREE.ShaderMaterial({
+      uniforms: this.starUniforms,
+      vertexShader: starVert,
+      fragmentShader: starFrag,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.CustomBlending,
+      blendSrc: THREE.OneFactor,
+      blendDst: THREE.OneMinusSrcAlphaFactor,
+      toneMapped: false,
+    }));
+    this.stars.frustumCulled = false;
+    this.stars.renderOrder = -5;
+    this.scene.add(this.stars);
+
+    const lg = new THREE.BufferGeometry();
+    lg.setAttribute('radec', new THREE.Float32BufferAttribute(CONST_LINES, 2));
+    lg.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array((CONST_LINES.length / 2) * 3), 3));
+    this.lineUniforms = { lst: this.starUniforms.lst, lat: this.starUniforms.lat, radius: { value: R * 0.98 }, alpha: { value: 0 }, color: { value: new THREE.Color(0.55, 0.7, 1.0) } };
+    this.constLines = new THREE.LineSegments(lg, new THREE.ShaderMaterial({
+      uniforms: this.lineUniforms,
+      vertexShader: lineVert,
+      fragmentShader: lineFrag,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.CustomBlending,
+      blendSrc: THREE.OneFactor,
+      blendDst: THREE.OneMinusSrcAlphaFactor,
+      toneMapped: false,
+    }));
+    this.constLines.frustumCulled = false;
+    this.constLines.renderOrder = -6;
+    this.scene.add(this.constLines);
+  }
+
+  // Hauteur du terrain
+  heightAt(x, z) {
+    const r = Math.hypot(x, z);
+    const th = Math.atan2(z, x);
+    // collines en anneau à l'horizon
+    const ring = smooth(95, 165, r);
+    const a = 0.5 + 2.4 * (noise1(th * 3.2 + 1.3) * 0.65 + noise1(th * 9.1 + 7.7) * 0.35);
+    const shape = ring * a * (0.75 + 0.25 * noise2(x * 0.05, z * 0.05));
+    // légères ondulations du champ, nulles près de l'observateur
+    const und = smooth(6, 40, r) * (1 - 0.6 * ring) * (noise2(x * 0.035 + 3, z * 0.035 - 2) - 0.5) * 1.0;
+    return shape + und;
+  }
+
+  _buildTerrain() {
+    const NR = 56, NT = 180;
+    const radii = [];
+    for (let i = 0; i <= NR; i++) radii.push(R * Math.pow(i / NR, 1.6));
+    const pos = [], col = [], idx = [];
+    const c1 = new THREE.Color('#5f7f36'), c2 = new THREE.Color('#46692b'), c3 = new THREE.Color('#878a42'), cHill = new THREE.Color('#3b5e2d');
+    const tmp = new THREE.Color();
+    for (let i = 0; i <= NR; i++) {
+      for (let j = 0; j < NT; j++) {
+        const th = (j / NT) * Math.PI * 2 + (i % 2) * (Math.PI / NT);
+        const r = radii[i];
+        const x = Math.cos(th) * r, z = Math.sin(th) * r;
+        const y = this.heightAt(x, z);
+        pos.push(x, y, z);
+        const n = noise2(x * 0.06, z * 0.06);
+        const n2 = noise2(x * 0.21 + 9, z * 0.21 - 4);
+        tmp.copy(c1).lerp(c2, n).lerp(c3, Math.max(0, n2 - 0.55) * 1.4);
+        tmp.lerp(cHill, smooth(100, 170, r) * 0.6);
+        col.push(tmp.r, tmp.g, tmp.b);
+        if (i === 0) break;
+      }
+    }
+    // indices : centre + anneaux
+    const ringStart = (i) => (i === 0 ? 0 : 1 + (i - 1) * NT);
+    for (let j = 0; j < NT; j++) idx.push(0, ringStart(1) + ((j + 1) % NT), ringStart(1) + j);
+    for (let i = 1; i < NR; i++) {
+      const a = ringStart(i), b = ringStart(i + 1);
+      for (let j = 0; j < NT; j++) {
+        const j1 = (j + 1) % NT;
+        idx.push(a + j, a + j1, b + j);
+        idx.push(a + j1, b + j1, b + j);
+      }
+    }
+    // bord (vue dôme) : jupe de terre
+    const outer = ringStart(NR);
+    const base = pos.length / 3;
+    const earth = new THREE.Color('#6b4a32');
+    for (let j = 0; j < NT; j++) {
+      const x = pos[(outer + j) * 3], z = pos[(outer + j) * 3 + 2];
+      pos.push(x, -R * 0.09, z);
+      col.push(earth.r * 0.75, earth.g * 0.75, earth.b * 0.75);
+    }
+    const skirtTop = pos.length / 3;
+    for (let j = 0; j < NT; j++) {
+      pos.push(pos[(outer + j) * 3], pos[(outer + j) * 3 + 1], pos[(outer + j) * 3 + 2]);
+      col.push(earth.r, earth.g, earth.b);
+    }
+    for (let j = 0; j < NT; j++) {
+      const j1 = (j + 1) % NT;
+      idx.push(skirtTop + j, skirtTop + j1, base + j);
+      idx.push(skirtTop + j1, base + j1, base + j);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    const ground = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }));
+    ground.receiveShadow = true;
+    this.ground = ground;
+    this.scene.add(ground);
+    this.eyeHeight = this.heightAt(0, 0) + 1.7;
+  }
+
+  _buildVegetation() {
+    const rand = rng(20261215);
+    this.trees = new THREE.Group();
+    const trunkGeo = new THREE.CylinderGeometry(0.16, 0.24, 2.2, 6);
+    trunkGeo.translate(0, 1.1, 0);
+    const crownGeo = new THREE.IcosahedronGeometry(1.5, 0);
+    const poplarGeo = new THREE.ConeGeometry(0.9, 4.6, 7);
+    const trunkMat = new THREE.MeshLambertMaterial({ color: '#6e5136', flatShading: true });
+    const crownMats = ['#2f5427', '#3b602c', '#466528', '#2a4c24'].map((c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true }));
+    const place = (dist, angDeg, scale, kind) => {
+      const th = angDeg * D2R;
+      const x = Math.sin(th) * dist, z = -Math.cos(th) * dist;
+      const g = new THREE.Group();
+      const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+      g.add(trunk);
+      let crown;
+      if (kind === 'poplar') {
+        crown = new THREE.Mesh(poplarGeo, crownMats[Math.floor(rand() * 4)]);
+        crown.position.y = 3.6;
+      } else {
+        crown = new THREE.Mesh(crownGeo, crownMats[Math.floor(rand() * 4)]);
+        crown.position.y = 2.9;
+        crown.scale.set(1, 0.85 + rand() * 0.3, 1);
+        crown.rotation.y = rand() * 6;
+      }
+      g.add(crown);
+      g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      g.position.set(x, this.heightAt(x, z) - 0.1, z);
+      g.scale.setScalar(scale);
+      g.userData.base = scale;
+      this.trees.add(g);
+    };
+    // un grand arbre isolé, quelques bosquets et une rangée de peupliers
+    place(24, 352, 1.7, 'round');
+    place(58, 196, 1.2, 'round');
+    place(63, 203, 1.0, 'round');
+    place(55, 189, 0.85, 'round');
+    for (let k = 0; k < 6; k++) place(96 + k * 1.5, 14 + k * 5, 1.2 + rand() * 0.2, 'poplar');
+    for (let k = 0; k < 7; k++) place(125 + rand() * 40, 150 + rand() * 60, 1.3 + rand() * 0.6, rand() > 0.5 ? 'round' : 'poplar');
+    for (let k = 0; k < 6; k++) place(130 + rand() * 40, 325 + rand() * 45, 1.4 + rand() * 0.6, 'round');
+    this.scene.add(this.trees);
+
+    // herbes hautes autour de l'observateur
+    const blade = new THREE.BufferGeometry();
+    blade.setAttribute('position', new THREE.Float32BufferAttribute([-0.025, 0, 0, 0.025, 0, 0, 0.0, 1, 0.01], 3));
+    blade.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0.4, 1, 0, 0.4, 1, 0, 0.6, 1], 3));
+    const N = 2600;
+    const grass = new THREE.InstancedMesh(blade, new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), N);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), e = new THREE.Euler();
+    const gc = [new THREE.Color('#4f7a2c'), new THREE.Color('#62853a'), new THREE.Color('#3f6527'), new THREE.Color('#857f3e')];
+    const c = new THREE.Color();
+    for (let i = 0; i < N; i++) {
+      const r = 2.6 + Math.pow(rand(), 1.6) * 26;
+      const th = rand() * Math.PI * 2;
+      p.set(Math.cos(th) * r, 0, Math.sin(th) * r);
+      p.y = this.heightAt(p.x, p.z);
+      e.set((rand() - 0.5) * 0.5, rand() * Math.PI, (rand() - 0.5) * 0.5);
+      q.setFromEuler(e);
+      const h = 0.2 + rand() * 0.45;
+      s.set(1 + rand(), h, 1);
+      m.compose(p, q, s);
+      grass.setMatrixAt(i, m);
+      c.copy(gc[Math.floor(rand() * 4)]).multiplyScalar(0.85 + rand() * 0.3);
+      grass.setColorAt(i, c);
+    }
+    grass.frustumCulled = false;
+    this.grass = grass;
+    this.scene.add(grass);
+  }
+
+  _buildDomeExtras() {
+    this.domeGroup = new THREE.Group();
+    this.domeGroup.visible = false;
+    this.scene.add(this.domeGroup);
+    // grille du dôme
+    const gridMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.16, depthWrite: false, toneMapped: false });
+    const pts = [];
+    const v = new THREE.Vector3(), w = new THREE.Vector3();
+    for (const alt of [30, 60]) {
+      for (let a = 0; a < 360; a += 3) {
+        pts.push(dirFromAltAz(alt, a, v).clone().multiplyScalar(R), dirFromAltAz(alt, a + 3, w).clone().multiplyScalar(R));
+      }
+    }
+    for (let az = 0; az < 360; az += 45) {
+      for (let h = 0; h < 90; h += 3) {
+        pts.push(dirFromAltAz(h, az, v).clone().multiplyScalar(R), dirFromAltAz(h + 3, az, w).clone().multiplyScalar(R));
+      }
+    }
+    this.domeGrid = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), gridMat);
+    this.domeGrid.renderOrder = 5;
+    this.domeGroup.add(this.domeGrid);
+    // horizon
+    const hp = [];
+    for (let a = 0; a <= 360; a += 2) hp.push(dirFromAltAz(0, a, v).clone().multiplyScalar(R * 1.002).setY(this.heightAt(0, 0) + 0.5));
+    const horizon = new THREE.Line(new THREE.BufferGeometry().setFromPoints(hp), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, toneMapped: false }));
+    this.domeGroup.add(horizon);
+
+    // Soleil « objet » pour la vue dôme
+    const sunGeo = new THREE.SphereGeometry(R * 0.04, 32, 16);
+    this.sunMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+    this.sunBall = new THREE.Mesh(sunGeo, this.sunMat);
+    this.sunBall.renderOrder = 8;
+    this.domeGroup.add(this.sunBall);
+    const glowTex = makeGlowTexture();
+    this.sunGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffcc66, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+    this.sunGlow.scale.setScalar(R * 0.26);
+    this.sunGlow.renderOrder = 9;
+    this.domeGroup.add(this.sunGlow);
+    // rayon observateur -> Soleil
+    this.sunRay = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 1, 0)]),
+      new THREE.LineDashedMaterial({ color: 0xffe08a, dashSize: 6, gapSize: 4, transparent: true, opacity: 0.85, toneMapped: false }));
+    this.sunRay.renderOrder = 7;
+    this.domeGroup.add(this.sunRay);
+
+    // observateur
+    const person = new THREE.Group();
+    const bodyMat = new THREE.MeshLambertMaterial({ color: '#e8664a', flatShading: true });
+    const skin = new THREE.MeshLambertMaterial({ color: '#f2c9a0', flatShading: true });
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 1.1, 8), bodyMat);
+    body.position.y = 0.85;
+    const legs = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.18, 0.5, 8), new THREE.MeshLambertMaterial({ color: '#3b4a6b' }));
+    legs.position.y = 0.25;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), skin);
+    head.position.y = 1.58;
+    person.add(body, legs, head);
+    person.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    person.scale.setScalar(7);
+    person.position.y = this.heightAt(0, 0);
+    this.person = person;
+    this.domeGroup.add(person);
+
+    // trajectoire du Soleil (commune aux deux vues)
+    this.pathGeo = new THREE.BufferGeometry();
+    this.path = new THREE.LineSegments(this.pathGeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false }));
+    this.path.renderOrder = 6;
+    this.path.frustumCulled = false;
+    this.scene.add(this.path);
+    this.hourDots = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ color: 0xffe9b0, size: 7, sizeAttenuation: false, transparent: true, depthWrite: false, toneMapped: false }));
+    this.hourDots.renderOrder = 6;
+    this.hourDots.frustumCulled = false;
+    this.scene.add(this.hourDots);
+  }
+
+  _buildLights() {
+    this.sunLight = new THREE.DirectionalLight(0xffffff, 1);
+    this.sunLight.castShadow = true;
+    const sc = this.sunLight.shadow.camera;
+    sc.left = -110; sc.right = 110; sc.top = 110; sc.bottom = -110; sc.near = 1; sc.far = 700;
+    this.sunLight.shadow.mapSize.set(2048, 2048);
+    this.sunLight.shadow.bias = -0.0008;
+    this.sunLight.shadow.normalBias = 0.4;
+    this.scene.add(this.sunLight);
+    this.scene.add(this.sunLight.target);
+    this.hemi = new THREE.HemisphereLight(0x88aaff, 0x334422, 1);
+    this.scene.add(this.hemi);
+    // vue dôme : un peu de lumière pour garder la maquette lisible la nuit
+    this.domeAmbient = new THREE.AmbientLight(0x8fa6ff, 0);
+    this.scene.add(this.domeAmbient);
+    this.fog = new THREE.FogExp2(0xaabbcc, 0.0032);
+    this.scene.fog = this.fog;
+  }
+
+  // ---- Passe finale (exposition déjà appliquée dans la scène) ----
+  _buildPost() {
+    this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
+    this.postMat = new THREE.ShaderMaterial({
+      uniforms: {
+        tex: { value: this.rt.texture },
+        La: { value: 1000 },
+        invExposure: { value: 0.1 },
+        bgTop: { value: new THREE.Vector3(0.16, 0.19, 0.36) },
+        bgBottom: { value: new THREE.Vector3(0.03, 0.04, 0.08) },
+      },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: postFrag,
+      depthTest: false,
+      depthWrite: false,
+    });
+    this.postScene = new THREE.Scene();
+    const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.postMat);
+    q.frustumCulled = false;
+    this.postScene.add(q);
+  }
+
+  // ---- Mise à jour à partir de l'état astronomique ----
+  setSky({ sunAlt, sunAz, lst, lat, exposure, La, light, limMag, starsOn, linesOn }) {
+    this.sun.alt = sunAlt;
+    this.sun.az = sunAz;
+    this.exposure = exposure;
+    this.lutScale = exposure * 0.2;
+    if (this.lastLutElev === null || Math.abs(this.lastLutElev - sunAlt) > 0.004 || this.lastLutScale !== this.lutScale) {
+      this._renderLut();
+      this.lastLutElev = sunAlt;
+      this.lastLutScale = this.lutScale;
+    }
+    const sd = dirFromAltAz(sunAlt, sunAz);
+    const u = this.skyMat.uniforms;
+    u.sunDir.value.copy(sd);
+    u.sunAz.value = sunAz * D2R;
+    u.lutScale.value = 0.2;
+    u.nightGlow.value.set(NIGHT_GLOW[0] * exposure, NIGHT_GLOW[1] * exposure, NIGHT_GLOW[2] * exposure);
+    this.postMat.uniforms.La.value = La;
+    this.postMat.uniforms.invExposure.value = 1 / exposure;
+    // couleur du disque solaire : teinte de la transmittance, intensité perçue
+    const T = light.sun;
+    const mx = Math.max(T[0], T[1], T[2], 1e-9);
+    const vis = sunAlt > -1.2 ? 1 : 0;
+    const bright = (2.5 + 14 * Math.sqrt(Math.max(0, T[1]))) * vis;
+    u.sunDisk.value.set((T[0] / mx) * bright, (T[1] / mx) * bright, (T[2] / mx) * bright);
+
+    // lumières
+    this.sunLight.color.setRGB(T[0] * exposure, T[1] * exposure, T[2] * exposure);
+    this.sunLight.intensity = sunAlt > -1 ? 1 : 0;
+    this.sunLight.position.copy(sd).multiplyScalar(300);
+    this.sunLight.castShadow = sunAlt > 0.2;
+    const sky = light.sky;
+    const E = exposure * Math.PI;
+    this.hemi.color.setRGB(sky[0] * E, sky[1] * E, sky[2] * E);
+    const groundIrr = [0, 1, 2].map((k) => 0.22 * exposure * (T[k] * light.sinE + sky[k] * Math.PI));
+    this.hemi.groundColor.setRGB(groundIrr[0], groundIrr[1], groundIrr[2]);
+
+    // brume (perspective aérienne)
+    const hz = [0, 1, 2].map((k) => (light.horizonSun[k] + light.horizonAnti[k] * 2) / 3);
+    this.fog.color.setRGB(hz[0] * exposure, hz[1] * exposure, hz[2] * exposure);
+
+    // étoiles
+    this.lst = lst;
+    this.lat = lat;
+    this.starUniforms.lst.value = lst;
+    this.starUniforms.lat.value = lat;
+    this.starUniforms.limMag.value = starsOn ? limMag : -5;
+    this.lineUniforms.alpha.value = linesOn ? Math.max(0, Math.min(1, (limMag - 1.5) / 3)) * 0.35 : 0;
+
+    // soleil-objet (vue dôme)
+    const sunCol = new THREE.Color().setRGB(2.2 * (T[0] / mx), 2.2 * (T[1] / mx) * 0.97, 2.2 * (T[2] / mx) * 0.85);
+    this.sunMat.color.copy(sunCol);
+    this.sunGlow.material.color.copy(sunCol);
+    this.sunBall.position.copy(sd).multiplyScalar(R);
+    this.sunGlow.position.copy(this.sunBall.position);
+    this.sunBall.visible = this.sunGlow.visible = sunAlt > -2;
+    const rp = this.sunRay.geometry.attributes.position;
+    rp.setXYZ(0, 0, this.heightAt(0, 0) + 8, 0);
+    rp.setXYZ(1, this.sunBall.position.x, this.sunBall.position.y, this.sunBall.position.z);
+    rp.needsUpdate = true;
+    this.sunRay.computeLineDistances();
+    this.sunRay.visible = sunAlt > 0;
+  }
+
+  setPath(alts, azs, step) {
+    // segments au-dessus de l'horizon uniquement
+    const pts = [], cols = [];
+    const v = new THREE.Vector3(), w = new THREE.Vector3();
+    for (let i = 1; i < alts.length; i++) {
+      const a0 = alts[i - 1], a1 = alts[i];
+      if (a0 < 0 && a1 < 0) continue;
+      dirFromAltAz(Math.max(a0, 0), azs[i - 1], v).multiplyScalar(R * 0.995);
+      dirFromAltAz(Math.max(a1, 0), azs[i], w).multiplyScalar(R * 0.995);
+      pts.push(v.x, v.y, v.z, w.x, w.y, w.z);
+      cols.push(1.6, 1.25, 0.5, 1.6, 1.25, 0.5);
+    }
+    this.pathGeo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    this.pathGeo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+    this.pathGeo.computeBoundingSphere();
+    // points aux heures pleines
+    const hp = [];
+    this.hourPoints = [];
+    const per = Math.round(60 / step);
+    for (let i = 0; i < alts.length; i += per) {
+      if (alts[i] > 0.3) {
+        dirFromAltAz(alts[i], azs[i], v).multiplyScalar(R * 0.995);
+        hp.push(v.x, v.y, v.z);
+        this.hourPoints.push({ pos: v.clone(), hour: Math.round((i * step) / 60) });
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(hp, 3));
+    this.hourDots.geometry.dispose();
+    this.hourDots.geometry = g;
+  }
+
+  setView(view) {
+    this.view = view;
+    const dome = view === 'dome';
+    this.domeGroup.visible = dome;
+    this.domeAmbient.intensity = dome ? 0.35 : 0;
+    this.grass.visible = !dome;
+    this.scene.fog = dome ? null : this.fog;
+    this.skyMat.side = dome ? THREE.FrontSide : THREE.BackSide;
+    this.skyMat.transparent = dome;
+    this.skyMat.premultipliedAlpha = true;
+    this.skyMat.uniforms.opacity.value = dome ? 0.62 : 1;
+    this.skyMat.uniforms.domeMode.value = dome ? 1 : 0;
+    this.skyMat.needsUpdate = true;
+    this.trees.children.forEach((t) => t.scale.setScalar(t.userData.base * (dome ? 2.2 : 1)));
+    this.starUniforms.pxScale.value = this.renderer.getPixelRatio() * (dome ? 0.8 : 1);
+  }
+
+  resize(w, h) {
+    this.renderer.setSize(w, h, false);
+    const pr = this.renderer.getPixelRatio();
+    this.rt.setSize(Math.max(1, Math.round(w * pr)), Math.max(1, Math.round(h * pr)));
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.starUniforms.pxScale.value = this.renderer.getPixelRatio() * (this.view === 'dome' ? 0.8 : 1);
+    this.hourDots.material.size = 7 * this.renderer.getPixelRatio() / 2 + 3;
+  }
+
+  updateCamera() {
+    const cam = this.camera;
+    // décale le centre de l'image au-dessus du panneau du bas
+    const W = this.canvas.clientWidth, H = this.canvas.clientHeight, ins = this.bottomInset || 0;
+    if (ins > 0 && H > 0) cam.setViewOffset(W, H + ins, 0, ins, W, H);
+    else cam.clearViewOffset();
+    if (this.view === 'field') {
+      cam.fov = this.look.fov;
+      cam.position.set(0, this.eyeHeight, 0);
+      const d = dirFromAltAz(this.look.pitch, this.look.yaw);
+      cam.up.set(0, 1, 0);
+      cam.lookAt(cam.position.clone().add(d));
+    } else {
+      cam.fov = 40;
+      // distance pour que le dôme tienne entièrement à l'écran (portrait ou paysage)
+      const tv = Math.tan((cam.fov * D2R) / 2);
+      const th = tv * cam.aspect;
+      const fit = Math.max((1.12 * R) / th, (0.95 * R) / tv);
+      const d = dirFromAltAz(this.orbit.el, this.orbit.az).multiplyScalar(fit * this.orbit.zoom);
+      cam.position.copy(d);
+      cam.up.set(0, 1, 0);
+      cam.lookAt(0, R * 0.12 - (cam.aspect < 1 ? R * 0.2 : 0), 0);
+    }
+    cam.updateProjectionMatrix();
+    // le dôme et les étoiles suivent l'observateur en vue champ
+    const center = this.view === 'field' ? cam.position : new THREE.Vector3();
+    this.sky.position.set(center.x, this.view === 'field' ? center.y : 0, center.z);
+    this.stars.position.copy(this.sky.position);
+    this.constLines.position.copy(this.sky.position);
+    this.path.position.copy(this.sky.position);
+    this.hourDots.position.copy(this.sky.position);
+  }
+
+  project(worldPos, out) {
+    const v = worldPos.clone().project(this.camera);
+    out.x = (v.x * 0.5 + 0.5);
+    out.y = (-v.y * 0.5 + 0.5);
+    out.visible = v.z > -1 && v.z < 1;
+    return out;
+  }
+
+  // Position écran (0..1) d'un point céleste
+  skyPointScreen(altDeg, azDeg, radiusFactor = 0.97) {
+    const p = dirFromAltAz(altDeg, azDeg).multiplyScalar(R * radiusFactor).add(this.sky.position);
+    const v = p.clone().project(this.camera);
+    // derrière la caméra ?
+    const toP = p.clone().sub(this.camera.position);
+    const fwd = new THREE.Vector3();
+    this.camera.getWorldDirection(fwd);
+    const front = toP.dot(fwd) > 0;
+    return { x: v.x * 0.5 + 0.5, y: -v.y * 0.5 + 0.5, visible: front && Math.abs(v.x) < 1.2 && Math.abs(v.y) < 1.2 };
+  }
+
+  render(t) {
+    this.starUniforms.time.value = t;
+    this.updateCamera();
+    const r = this.renderer;
+    r.setRenderTarget(this.rt);
+    r.render(this.scene, this.camera);
+    r.setRenderTarget(null);
+    r.render(this.postScene, this.lutCam);
+  }
+}
+
+function makeGlowTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grd.addColorStop(0, 'rgba(255,255,255,1)');
+  grd.addColorStop(0.18, 'rgba(255,240,200,0.55)');
+  grd.addColorStop(0.45, 'rgba(255,200,120,0.15)');
+  grd.addColorStop(1, 'rgba(255,180,80,0)');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+export { phaseR, phaseM };

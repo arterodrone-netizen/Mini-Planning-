@@ -5,7 +5,7 @@ import {
   phaseName, directionName, fmtMin, fmtDuration,
 } from './astro.js';
 import { initDrawer, renderDetails, updateChartDot, renderMoonDetails } from './details.js';
-import { exposureFor, lighting, lightingNoGlow, skyRadiance, skyLum, sunTransmittance } from './atmosphere.js';
+import { exposureFor, lighting, skyRadiance, skyLum, sunTransmittance, NIGHT_GLOW } from './atmosphere.js';
 import {
   moonHorizontal, eclipticPoleHorizontal, moonIrradianceRatio, surgeFactor, MOON_TINT, analyseMoon,
   lunation, findPhase, moonPhaseName, moonEmoji, moonFrame,
@@ -40,7 +40,7 @@ function load() {
   try {
     const s = JSON.parse(localStorage.getItem(STORE) || 'null');
     if (s && s.place && typeof s.place.lat === 'number') {
-      Object.assign(state, { place: s.place, view: s.view || 'field', stars: s.stars !== false, lines: s.lines !== false, path: s.path !== false, speed: s.speed || 0 });
+      Object.assign(state, { place: s.place, view: s.view || 'field', stars: s.stars !== false, lines: s.lines !== false, path: s.path !== false, speed: s.speed || 0, moonTint: s.moonTint === true });
     }
   } catch (e) { /* rien */ }
   const n = nowInPlace();
@@ -48,7 +48,7 @@ function load() {
 }
 function save() {
   try {
-    localStorage.setItem(STORE, JSON.stringify({ place: state.place, view: state.view, stars: state.stars, lines: state.lines, path: state.path, speed: state.speed }));
+    localStorage.setItem(STORE, JSON.stringify({ place: state.place, view: state.view, stars: state.stars, lines: state.lines, path: state.path, speed: state.speed, moonTint: !!state.moonTint }));
   } catch (e) { /* rien */ }
 }
 
@@ -68,30 +68,55 @@ let dayInfo = null;
 let dirty = true;
 let cur = null; // dernier calcul
 
-// Mémoïsation des calculs de ciel (ne dépendent que de la hauteur de l'astre)
-const lightCache = new Map();
-function skyState(alt) {
-  const key = Math.round(alt * 20) / 20;
-  let v = lightCache.get(key);
-  if (!v) {
-    const sunL = skyLum(key);
-    const ex = exposureFor(key, 0, sunL);
-    v = { sunL, exposure: ex.exposure, La: ex.La, light: lighting(key) };
-    if (lightCache.size > 4000) lightCache.clear();
-    lightCache.set(key, v);
+// Lumière du ciel selon la hauteur de l'astre : table précalculée (tous les 0,25°), interpolée.
+// Glisser le curseur ne demande ainsi presque aucun calcul.
+const TAB_LO = -24, TAB_HI = 90, TAB_STEP = 0.25;
+const TAB_N = Math.round((TAB_HI - TAB_LO) / TAB_STEP) + 1;
+const tab = new Array(TAB_N);
+function tabEntry(i) {
+  let e = tab[i];
+  if (!e) {
+    const a = TAB_LO + i * TAB_STEP;
+    const light = lighting(a);
+    const ng = (v) => v.map((x, k) => Math.max(0, x - NIGHT_GLOW[k]));
+    e = { sunL: skyLum(a), light, ng: { sun: light.sun, sinE: light.sinE, sky: ng(light.sky), horizonSun: ng(light.horizonSun), horizonAnti: ng(light.horizonAnti) } };
+    tab[i] = e;
   }
-  return v;
+  return e;
 }
-const moonCache = new Map();
+const lerpA = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+const lerpLight = (a, b, f) => ({
+  sun: lerpA(a.sun, b.sun, f), sinE: a.sinE + (b.sinE - a.sinE) * f, sky: lerpA(a.sky, b.sky, f),
+  horizonSun: lerpA(a.horizonSun, b.horizonSun, f), horizonAnti: lerpA(a.horizonAnti, b.horizonAnti, f),
+});
+function tabAt(alt) {
+  const x = (Math.max(TAB_LO, Math.min(TAB_HI, alt)) - TAB_LO) / TAB_STEP;
+  const i = Math.min(TAB_N - 2, Math.floor(x)), f = x - i;
+  return [tabEntry(i), tabEntry(i + 1), f];
+}
+function skyState(alt) {
+  const [a, b, f] = tabAt(alt);
+  const sunL = a.sunL + (b.sunL - a.sunL) * f;
+  const ex = exposureFor(alt, 0, sunL);
+  return { sunL, exposure: ex.exposure, La: ex.La, light: lerpLight(a.light, b.light, f) };
+}
 function moonState(alt) {
-  const key = Math.round(alt * 20) / 20;
-  let v = moonCache.get(key);
-  if (!v) {
-    v = { skyL: skyLum(key), light: lightingNoGlow(key) };
-    if (moonCache.size > 4000) moonCache.clear();
-    moonCache.set(key, v);
-  }
-  return v;
+  const [a, b, f] = tabAt(alt);
+  return { skyL: a.sunL + (b.sunL - a.sunL) * f, light: lerpLight(a.ng, b.ng, f) };
+}
+// remplissage de la table en tâche de fond, sans gêner les gestes
+{
+  let i = 0;
+  const order = [];
+  for (let k = 0; k < TAB_N; k++) order.push(k);
+  // d'abord autour de l'horizon (couleurs du lever / coucher)
+  order.sort((p, q) => Math.abs(TAB_LO + p * TAB_STEP + 2) - Math.abs(TAB_LO + q * TAB_STEP + 2));
+  const step = () => {
+    if (i >= order.length) return;
+    if (!scrub && !state.playing) for (let n = 0; n < 6 && i < order.length; n++) tabEntry(order[i++]);
+    setTimeout(step, 40);
+  };
+  setTimeout(step, 1500);
 }
 
 // Magnitude limite à l'œil nu d'après la luminosité du ciel (formule de Schaefer)
@@ -138,8 +163,11 @@ function update() {
     alt: mp.alt, geoAlt: mp.geoAlt, az: mp.az, dist: mp.dist, semi: mp.semi, phaseAngle: mp.phaseAngle,
     irr, tint: MOON_TINT, surge: surgeFactor(mp.phaseAngle), light: ml,
     trans: ml ? ml.sun : sunTransmittance(Math.max(mp.alt, 3)),
+    // couleur seule (vue Lune, « Couleurs du ciel ») : sous l'horizon on garde la teinte du lever
+    tintT: state.view === 'moon' && state.moonTint ? sunTransmittance(Math.max(mp.alt, 0.5)) : null,
     poleAlt: pole.alt, poleAz: pole.az,
   };
+  sky.moonTint = !!state.moonTint;
   sky.setSky({ sunAlt: s.alt, sunAz: s.az, lst: s.lst, lat: state.place.lat, exposure, La, light: ss.light, limMag: lim, starsOn: state.stars, linesOn: state.lines && state.stars, moon });
   sky.pathOn = state.path;
   cur = { ...s, lim, moon: mp, pole };
@@ -508,11 +536,13 @@ function syncToggles() {
   $('#btnStars').setAttribute('aria-pressed', state.stars);
   $('#btnLines').setAttribute('aria-pressed', state.lines);
   $('#btnPath').setAttribute('aria-pressed', state.path);
+  $('#btnTint').setAttribute('aria-pressed', !!state.moonTint);
   $('#btnLines').disabled = !state.stars;
 }
 $('#btnStars').onclick = () => { state.stars = !state.stars; syncToggles(); save(); update(); };
 $('#btnLines').onclick = () => { state.lines = !state.lines; syncToggles(); save(); update(); };
 $('#btnPath').onclick = () => { state.path = !state.path; syncToggles(); save(); update(); };
+$('#btnTint').onclick = () => { state.moonTint = !state.moonTint; syncToggles(); save(); update(); };
 
 // ---------- Barre du temps (cœur de l'appli) ----------
 // Glisser le curseur : précision à la minute quand on va lentement, déplacement rapide quand on va vite,
@@ -588,7 +618,8 @@ for (const t of tracks) {
     const D = dom();
     const thumbX = t.left + (D.get() / D.len) * t.w;
     const onThumb = Math.abs(e.clientX - thumbX) <= 24;
-    scrub = { t, D, id: e.pointerId, x: e.clientX, fy: e.clientY, y0: e.clientY, lt: e.timeStamp, v: 0, fine: 1, moved: false };
+    // off : écart (px) entre le curseur et le doigt ; il se résorbe en douceur
+    scrub = { t, D, id: e.pointerId, x: e.clientX, fy: e.clientY, y0: e.clientY, fine: 1, moved: false, off: onThumb ? thumbX - e.clientX : 0 };
     t.tw.classList.add('holding');
     if (!onThumb) {
       // on touche ailleurs : le curseur glisse en douceur jusqu'au doigt
@@ -602,35 +633,32 @@ for (const t of tracks) {
     if (!scrub || scrub.id !== e.pointerId) return;
     const D = scrub.D;
     const dx = e.clientX - scrub.x;
-    const dt = Math.max(1, e.timeStamp - scrub.lt);
-    scrub.x = e.clientX; scrub.lt = e.timeStamp;
+    scrub.x = e.clientX;
     if (e.clientY !== scrub.fy) { scrub.fy = e.clientY; needUpdate = true; }
     if (!dx && !scrub.moved) return;
     scrub.moved = true;
-    if (tween) { D.set(tween.target); tween = null; }
-    // vitesse lissée (px/ms)
-    scrub.v = scrub.v * 0.6 + (Math.abs(dx) / dt) * 0.4;
+    if (tween) { D.set(tween.target); tween = null; scrub.off = t.left + (D.get() / D.len) * t.w - scrub.x; }
     // réglage fin : doigt monté au-dessus de la barre
     const up = scrub.y0 - e.clientY;
-    const fine = up > 120 ? 0.25 : up > 55 ? 0.5 : 1;
+    const fine = up > 190 ? 0.125 : up > 120 ? 0.25 : up > 55 ? 0.5 : 1;
     if (fine !== scrub.fine) {
       scrub.fine = fine;
-      scrubFine.textContent = fine === 1 ? '' : fine === 0.5 ? 'Réglage fin ×½' : 'Réglage très fin ×¼';
+      scrubFine.textContent = fine === 1 ? '' : fine === 0.5 ? 'Réglage fin ×½' : fine === 0.25 ? 'Réglage très fin ×¼' : 'Réglage extra-fin ×⅛';
     }
-    const full = D.len / t.w; // unités par pixel en suivi direct
-    const slow = Math.min(D.slow, full);
-    // lent → précis ; rapide → suit le doigt
-    const f = Math.max(0, Math.min(1, (scrub.v - 0.08) / 0.5));
-    const gain = (slow + (full - slow) * f) * fine;
-    let v = D.get() + dx * gain;
-    if (fine === 1 && f > 0) {
-      // en mouvement rapide, le curseur se recale sous le doigt
-      const abs = clampD(D, ((e.clientX - t.left) / t.w) * D.len);
-      v += (abs - v) * 0.25 * f;
+    let v;
+    if (fine < 1) {
+      // réglage fin : déplacement relatif, démultiplié
+      v = D.get() + (dx / t.w) * D.len * fine;
+      scrub.off = t.left + (v / D.len) * t.w - e.clientX;
+    } else {
+      // le curseur suit le doigt ; un éventuel écart se résorbe progressivement en bougeant
+      scrub.off -= scrub.off * Math.min(1, Math.abs(dx) / 70);
+      // près d'une extrémité l'écart se referme : le curseur atteint toujours le bout en même temps que le doigt
+      if (scrub.off < 0) scrub.off = Math.max(scrub.off, -Math.max(0, t.left + t.w - e.clientX));
+      else if (scrub.off > 0) scrub.off = Math.min(scrub.off, Math.max(0, e.clientX - t.left));
+      if (Math.abs(scrub.off) < 0.3) scrub.off = 0;
+      v =((e.clientX + scrub.off - t.left) / t.w) * D.len;
     }
-    // bords : le doigt au-delà de la barre amène au bout
-    if (e.clientX <= t.left) v = Math.min(v, D.lo);
-    if (e.clientX >= t.left + t.w) v = Math.max(v, D.hi);
     D.set(clampD(D, v));
     needUpdate = true;
   });
@@ -748,9 +776,9 @@ function updateMoonLive() {
     $('#mAge').textContent = (Math.round(age * 10) / 10).toFixed(1).replace('.', ',') + ' j';
     $('#mDist').textContent = Math.round(mo.dist).toLocaleString('fr-FR') + ' km' + (mo.dist < 362000 && Math.abs(mo.elong - 180) < 25 ? ' · Super Lune' : '');
     const note = $('#moonNote');
-    if (mo.alt < -0.3) {
+    if (state.moonTint && mo.alt < -0.3) {
       note.hidden = false;
-      note.textContent = 'La Lune est sous l’horizon' + (moonDay && moonDay.rise != null ? ' · lever à ' + fmtMin(moonDay.rise) : '');
+      note.textContent = 'sous l’horizon' + (moonDay && moonDay.rise != null ? ' · lever à ' + fmtMin(moonDay.rise) : '');
     } else note.hidden = true;
   } else $('#moonNote').hidden = true;
   // dessin du panneau déplié

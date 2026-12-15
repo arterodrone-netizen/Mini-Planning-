@@ -210,7 +210,9 @@ body.edge .panel{--gap:4px}
 .moonstats{display:none}
 body[data-view=moon] .moonstats{display:grid}
 body[data-view=moon] .sunstats{display:none}
-body[data-view=moon] #labels,body[data-view=moon] #btnPath,body[data-view=moon] #btnLines{visibility:hidden}
+body[data-view=moon] #labels,body[data-view=moon] #btnPath,body[data-view=moon] #btnLines,body[data-view=moon] #btnStars{visibility:hidden}
+#btnTint{display:none}
+body[data-view=moon] #btnTint{display:grid}
 body[data-view=moon] #time{font-size:26px;white-space:nowrap}
 #moonNote{position:fixed;left:50%;top:44%;transform:translate(-50%,-50%);padding:9px 15px;border-radius:14px;font-size:13.5px;z-index:3;pointer-events:none;white-space:nowrap}
 .moonhero{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:12px;margin-bottom:8px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid var(--line)}
@@ -300,6 +302,9 @@ body:not(.ready) .panel,body:not(.ready) .top{opacity:0}
   <button id="btnMoon" class="tool glass" aria-label="Regarder la Lune" title="Regarder la Lune">
     <canvas id="moonIcon" width="64" height="64"></canvas>
   </button>
+  <button id="btnTint" class="tool glass" aria-pressed="false" aria-label="Couleurs du ciel" title="Couleurs du ciel">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6.5 15a5.5 5.5 0 0 1 11 0" fill="currentColor" fill-opacity=".35"/><path d="M2.5 15h19M5 18.5h14M8.5 21.5h7M12 5v2.2M5.3 8.3l1.5 1.5M18.7 8.3l-1.5 1.5"/></svg>
+  </button>
   <button id="btnPath" class="tool glass" aria-pressed="true" aria-label="Trajectoire du Soleil" title="Trajectoire">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="0.1 3.6"><path d="M3 19C5 9 9 5 12 5s7 4 9 14"/></svg>
   </button>
@@ -372,7 +377,7 @@ body:not(.ready) .panel,body:not(.ready) .top{opacity:0}
       <button class="moonhero" id="moonHero" aria-label="Voir la Lune en grand"><canvas id="moonBig" width="180" height="180"></canvas><span><b id="mhName">—</b><span id="mhSub"></span><small>Touche pour la voir en grand ›</small></span></button>
       <div class="tl" id="tlMoon"></div>
     </section>
-    <p class="note">Heures calculées pour un horizon dégagé, en heure locale du lieu.<br>Sun Visualizer · version 9<br>Carte de la Lune : NASA / LRO</p>
+    <p class="note">Heures calculées pour un horizon dégagé, en heure locale du lieu.<br>Sun Visualizer · version 10<br>Carte de la Lune : NASA / LRO</p>
   </div>
 </div>
 
@@ -401,6 +406,6 @@ body:not(.ready) .panel,body:not(.ready) .top{opacity:0}
 
 <div id="fatal" hidden><div><h2>☀︎ Sun Visualizer</h2><p>Ton navigateur ne prend pas en charge l'affichage 3D (WebGL 2). Essaie avec Safari ou Chrome à jour.</p></div></div>
 
-<script type="module" src="app.js?v=9"></script>
+<script type="module" src="app.js?v=10"></script>
 </body>
 </html>

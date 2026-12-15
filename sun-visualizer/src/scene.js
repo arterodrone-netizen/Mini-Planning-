@@ -88,6 +88,7 @@ uniform float La;
 uniform float invExposure;
 uniform vec3 bgTop;
 uniform vec3 bgBottom;
+uniform float noShift;
 const float CD = ${CD_PER_UNIT.toFixed(1)};
 const vec3 ROD = vec3(${ROD.join(',')});
 vec3 RRTAndODTFit(vec3 v) {
@@ -117,6 +118,7 @@ void main() {
   float L = sqrt(max(Y * invExposure * CD, 1e-7) * max(La, 1e-7));
   float s = clamp((log(L) / log(10.0) - 0.7) / (-2.3 - 0.7), 0.0, 0.85);
   s *= 1.0 - clamp((t.a - 1.5) / 2.0, 0.0, 1.0);
+  s *= 1.0 - noShift;
   if (s > 0.0) {
     float X = dot(c, vec3(0.4124, 0.3576, 0.1805));
     float Z = dot(c, vec3(0.0193, 0.1192, 0.9505));
@@ -329,6 +331,7 @@ uniform float surge;
 uniform float esScale;
 uniform float vmax;
 uniform float glare;
+uniform float fade;
 varying vec2 vUv;
 const float VT = 1.15;
 void main() {
@@ -364,7 +367,8 @@ void main() {
     L *= VT * pow(y, p) / y;
   } else L *= vmax;
   // alpha > 1 : signale à la passe finale une source vue en vision diurne
-  gl_FragColor = vec4(L * edge + halo, 4.0 * edge);
+  // fade < 1 : Lune estompée (sous l'horizon), le fond reste visible au travers
+  gl_FragColor = fade < 1.0 ? vec4(L * edge * pow(fade, 2.2), edge * fade) : vec4(L * edge + halo, 4.0 * edge);
 }
 `;
 
@@ -378,6 +382,7 @@ export class SkyScene {
     renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.shadowMap.autoUpdate = false;
     renderer.setClearColor(0x000000, 0);
     this.renderer = renderer;
 
@@ -764,7 +769,7 @@ export class SkyScene {
     this.moonUniforms = {
       map: { value: tex }, center: { value: new THREE.Vector3() }, axR: { value: new THREE.Vector3(1, 0, 0) }, axU: { value: new THREE.Vector3(0, 1, 0) },
       size: { value: 1 }, lightV: { value: new THREE.Vector3(0, 0, 1) }, rotN: { value: 0 }, radScale: { value: new THREE.Vector3() },
-      surge: { value: 1 }, esScale: { value: 0 }, vmax: { value: 1 }, glare: { value: 0 },
+      surge: { value: 1 }, esScale: { value: 0 }, vmax: { value: 1 }, glare: { value: 0 }, fade: { value: 1 },
     };
     this.moonMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
       uniforms: this.moonUniforms,
@@ -835,7 +840,15 @@ export class SkyScene {
     const L = sd.clone().sub(md.clone().multiplyScalar(k)).normalize();
     u.lightV.value.set(L.dot(right), L.dot(upv), -L.dot(v));
     const pole = dirFromAltAz(m.poleAlt, m.poleAz);
-    u.rotN.value = Math.atan2(-pole.dot(right), pole.dot(upv));
+    const rotN = Math.atan2(-pole.dot(right), pole.dot(upv));
+    if (view === 'moon') {
+      // portrait : nord lunaire toujours en haut, seule la phase change
+      const c = Math.cos(rotN), s = Math.sin(rotN);
+      const lx = u.lightV.value.x, ly = u.lightV.value.y;
+      u.lightV.value.x = c * lx + s * ly;
+      u.lightV.value.y = -s * lx + c * ly;
+      u.rotN.value = 0;
+    } else u.rotN.value = rotN;
     let vis = true;
     if (view === 'dome') vis = m.geoAlt > -1;
     else if (view === 'field') vis = m.alt > -1.5;
@@ -871,6 +884,7 @@ export class SkyScene {
         invExposure: { value: 0.1 },
         bgTop: { value: new THREE.Vector3(0.16, 0.19, 0.36) },
         bgBottom: { value: new THREE.Vector3(0.03, 0.04, 0.08) },
+        noShift: { value: 0 },
       },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: postFrag,
@@ -889,33 +903,39 @@ export class SkyScene {
     this.sun.alt = sunAlt;
     this.sun.az = sunAz;
     this.exposure = exposure;
-    this.lutScale = exposure * 0.2;
-    if (this.lastLutElev === null || Math.abs(this.lastLutElev - sunAlt) > 0.004 || this.lastLutScale !== this.lutScale) {
-      this._renderLut();
+    // tables de diffusion : recalculées seulement si la hauteur change nettement
+    // ou si l'exposition sort d'une large plage (sinon simple remise à l'échelle)
+    const want = exposure * 0.2;
+    const rS = this.lastLutScale ? this.lastLutScale / want : 0;
+    if (this.lastLutElev === null || Math.abs(this.lastLutElev - sunAlt) > 0.05 || rS < 0.25 || rS > 4) {
+      this.lutScale = want;
+      this._renderLut(this.lutTargets, sunAlt, want);
       this.lastLutElev = sunAlt;
-      this.lastLutScale = this.lutScale;
+      this.lastLutScale = want;
     }
+    const s0 = this.lastLutScale;
     const sd = dirFromAltAz(sunAlt, sunAz);
     const u = this.skyMat.uniforms;
-    // clair de Lune : tables de diffusion pour la hauteur de la Lune
+    // clair de Lune : tables de diffusion pour la hauteur de la Lune (inutiles en plein jour)
     const mo = this.moon;
-    const moonUp = mo && mo.geoAlt > -14 && mo.irr > 0 && sunAlt < 8;
+    const moonUp = mo && mo.geoAlt > -14 && mo.irr > 0 && sunAlt < 2 && !this.moonView;
     if (moonUp) {
       // table à l'échelle du clair de Lune (évite de dépasser la plage des flottants 16 bits)
-      const ms = this.lutScale * mo.irr;
-      if (this.lastLutMoon === null || Math.abs(this.lastLutMoon - mo.alt) > 0.02 || Math.abs(this.lastLutMoonScale / ms - 1) > 0.002) {
+      const ms = s0 * mo.irr;
+      const rM = this.lastLutMoonScale ? this.lastLutMoonScale / ms : 0;
+      if (this.lastLutMoon === null || Math.abs(this.lastLutMoon - mo.alt) > 0.1 || rM < 0.25 || rM > 4) {
         this._renderLut(this.lutTargetsMoon, mo.alt, ms);
         this.lastLutMoon = mo.alt;
         this.lastLutMoonScale = ms;
       }
-      const k = ms / this.lastLutMoonScale;
+      const k = mo.irr * s0 / this.lastLutMoonScale;
       u.moonDir.value.copy(dirFromAltAz(mo.alt, mo.az));
       u.moonAz.value = mo.az * D2R;
       u.moonSky.value.set(mo.tint[0] * k, mo.tint[1] * k, mo.tint[2] * k);
     } else u.moonSky.value.set(0, 0, 0);
     u.sunDir.value.copy(sd);
     u.sunAz.value = sunAz * D2R;
-    u.lutScale.value = 0.2;
+    u.lutScale.value = s0 / exposure;
     u.nightGlow.value.set(NIGHT_GLOW[0] * exposure, NIGHT_GLOW[1] * exposure, NIGHT_GLOW[2] * exposure);
     this.postMat.uniforms.La.value = La;
     this.postMat.uniforms.invExposure.value = 1 / exposure;
@@ -953,19 +973,36 @@ export class SkyScene {
 
     // éclat du disque lunaire
     if (mo) {
-      const Tr = mo.trans;
-      const base = (0.12 / Math.PI) * exposure;
+      const portrait = this.moonView;
+      let Tr = mo.trans;
+      if (portrait) {
+        // portrait : éclat constant ; seule la couleur suit l'atmosphère (bouton « Couleurs du ciel »)
+        if (this.moonTint && mo.tintT) {
+          const t = mo.tintT;
+          const y = Math.max(1e-12, 0.2126 * t[0] + 0.7152 * t[1] + 0.0722 * t[2]);
+          // même éclat ; plafonné pour garder le relief lisible à l'horizon
+          const n = Math.max(y, Math.max(t[0], t[1], t[2]) / 1.7);
+          Tr = [t[0] / n, t[1] / n, t[2] / n];
+          // en plein jour, le bleu du ciel se mêle à la lumière de la Lune
+          const w = 0.55 * Math.min(1, Math.max(0, (sunAlt + 2) / 12)) * Math.min(1, Math.max(0, mo.alt / 8));
+          const B = [0.86, 0.98, 1.22];
+          Tr = Tr.map((v, i) => v * (1 - w) + B[i] * w);
+        } else Tr = [1, 1, 1];
+      }
+      const base = portrait ? 1 : (0.12 / Math.PI) * exposure;
       const mu = this.moonUniforms;
       mu.radScale.value.set(base * Tr[0] * mo.tint[0], base * Tr[1] * mo.tint[1], base * Tr[2] * mo.tint[2]);
       mu.surge.value = mo.surge;
       const a = mo.phaseAngle * D2R;
       mu.esScale.value = 1.0e-4 * Math.pow((1 - Math.cos(a)) / 2, 1.5);
+      mu.fade.value = portrait && this.moonTint && mo.alt < -0.3 ? 0.3 : 1;
       const lumS = 0.2126 * mu.radScale.value.x + 0.7152 * mu.radScale.value.y + 0.0722 * mu.radScale.value.z;
       mu.vmax.value = Math.max(1e-9, lumS * 1.3 * mo.surge * (1 + 0.5 * Math.sin(a)) + lumS * mu.esScale.value);
       mu.radScale.value.multiplyScalar(1 / mu.vmax.value);
       // halo visible quand la Lune est bien plus lumineuse que le ciel (la nuit)
       const disp = Math.min(mu.vmax.value, 1.15) * Math.sqrt(Math.max(0, 1 - Math.cos(Math.PI - a)) / 2);
       mu.glare.value = mu.vmax.value > 2 ? disp * Math.min(1, Math.log10(mu.vmax.value / 2) / 2) : 0;
+      if (portrait) { mu.vmax.value = 100; mu.glare.value = 0; }
     }
 
     // étoiles
@@ -1027,6 +1064,12 @@ export class SkyScene {
     this.view = view;
     const dome = view === 'dome';
     this.moonView = view === 'moon';
+    const pu = this.postMat.uniforms;
+    if (!this._bgDef) this._bgDef = [pu.bgTop.value.clone(), pu.bgBottom.value.clone()];
+    if (this.moonView) { pu.bgTop.value.set(0.035, 0.04, 0.055); pu.bgBottom.value.set(0.01, 0.012, 0.018); }
+    else { pu.bgTop.value.copy(this._bgDef[0]); pu.bgBottom.value.copy(this._bgDef[1]); }
+    pu.noShift.value = this.moonView ? 1 : 0;
+    this.shadowDirty = true;
     this.domeGroup.visible = dome;
     this.domeAmbient.intensity = dome ? 0.35 : 0;
     this.grass.visible = !dome;
@@ -1125,11 +1168,14 @@ export class SkyScene {
     cam.updateMatrixWorld();
     this._updateMoonMesh();
     // vue Lune : le paysage disparaît quand la Lune est sous l'horizon
+    // vue Lune : portrait sur fond neutre (ni ciel, ni étoiles, ni paysage)
     const mv = this.view === 'moon';
-    const hideGround = mv && (!this.moon || this.moon.alt < 0.3);
-    this.terrain && (this.terrain.visible = !hideGround);
-    this.grass.visible = this.view === 'field' || (mv && !hideGround);
-    this.trees.visible = !hideGround;
+    this.terrain && (this.terrain.visible = !mv);
+    this.grass.visible = this.view === 'field';
+    this.trees.visible = !mv;
+    this.sky.visible = !mv;
+    this.stars.visible = !mv;
+    this.constLines.visible = !mv;
     this.path.visible = this.pathOn !== false && !mv;
     this.hourDots.visible = this.pathOn !== false && !mv;
     this.moonPath.visible = this.pathOn !== false && !mv;
@@ -1179,6 +1225,18 @@ export class SkyScene {
     this.starUniforms.time.value = t;
     this.updateCamera();
     const r = this.renderer;
+    // ombres : recalculées seulement quand la lumière bouge nettement (économise le GPU)
+    const L = this.sunLight;
+    const dir = L.position.clone().normalize();
+    const now = performance.now();
+    const cs = L.castShadow && L.intensity > 0;
+    if (this.shadowDirty || !this._shDir || cs !== this._shCast || (cs && (dir.dot(this._shDir) < Math.cos(0.25 * D2R) || (now - this._shT > 150 && dir.dot(this._shDir) < 0.9999999)))) {
+      r.shadowMap.needsUpdate = true;
+      this._shDir = dir;
+      this._shCast = cs;
+      this._shT = now;
+      this.shadowDirty = false;
+    }
     r.setRenderTarget(this.rt);
     r.render(this.scene, this.camera);
     r.setRenderTarget(null);

@@ -79,7 +79,18 @@ function dtf(tz) {
 }
 
 // Décalage (minutes) entre l'heure locale du fuseau et UTC à l'instant donné
+// Le décalage ne change qu'aux changements d'heure : mémorisé par quart d'heure (Intl est lent, surtout sur Safari)
+const tzCache = new Map();
 export function tzOffsetMinutes(tz, utcMs) {
+  const key = tz + '|' + Math.floor(utcMs / 900000);
+  const c = tzCache.get(key);
+  if (c !== undefined) return c;
+  const v = tzOffsetRaw(tz, utcMs);
+  if (tzCache.size > 20000) tzCache.clear();
+  tzCache.set(key, v);
+  return v;
+}
+function tzOffsetRaw(tz, utcMs) {
   try {
     const parts = {};
     for (const p of dtf(tz).formatToParts(new Date(utcMs))) parts[p.type] = p.value;

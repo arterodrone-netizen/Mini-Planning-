@@ -44,6 +44,12 @@ supposé parfaitement dégagé : pas de nuages ni de pollution.
 - Corrigé : plantage au démarrage avec des réglages enregistrés abîmés (toutes les valeurs sont maintenant vérifiées) ; heure brièvement hors de la journée (négative ou au-delà de 24 h) lors des animations du curseur ; l'heure ne suivait pas l'horloge quand l'app restait ouverte ou revenait au premier plan.
 - Optimisé : la nuit, le scintillement des étoiles est redessiné à 30 images/s au lieu de 60, et plus du tout en vue Lune ; la lecture se met en pause quand l'app passe en arrière-plan.
 
+## Version 15 (fluidité)
+
+- Plus de zoom par double appui : les appuis rapides sur les boutons et les flèches sont tous pris en compte (Safari ignore « user-scalable=no »).
+- Flèches de date : la date et le ciel suivent immédiatement ; le calcul complet de la journée attend la fin des appuis. Décalages horaires mémorisés (Intl est lent sur Safari).
+- Nuages : recalculés seulement si le ciel change vraiment ; l'affinage à l'arrêt attend qu'on ne touche plus l'écran et se fait par petites images (1/9 ou 1/16 des points) recopiées dans l'image finale, au lieu d'un motif en damier qui coûtait une image entière à chaque passe ; calcul léger pendant le mouvement.
+
 ## Développement
 
 Les sources sont dans `src/`, le fichier `app.js` est généré :

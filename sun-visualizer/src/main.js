@@ -1000,7 +1000,7 @@ function updateMoonLive() {
   const mo = cur.moon;
   const fr = moonDrawFrame();
   const sig = Math.round(mo.elong * 2) + ':' + Math.round(fr.rotN * 30);
-  if (sig !== lastIcon) {
+  if (sig !== lastIcon && state.view !== 'moon') {
     lastIcon = sig;
     drawMoon($('#moonIcon'), fr, mo.phaseAngle, moonImg);
   }
@@ -1308,11 +1308,19 @@ $('#btnNow').onclick = () => {
 };
 $('#prevDay').onclick = () => stepDay(-1);
 $('#nextDay').onclick = () => stepDay(1);
+let stepTimer = 0;
 function stepDay(k) {
   const t = new Date(Date.UTC(YEAR, state.month - 1, state.day + k));
   if (t.getUTCFullYear() !== YEAR) t.setUTCFullYear(YEAR);
-  setDate(t.getUTCMonth() + 1, t.getUTCDate(), true);
-  if (!sheet.hidden) renderDateSheet();
+  // appuis rapides : la date et le ciel suivent tout de suite, le calcul complet de la journée (courbes, trajectoire, tiroir) attend la fin des appuis
+  state.month = t.getUTCMonth() + 1;
+  state.day = Math.min(t.getUTCDate(), daysIn(state.month));
+  $('#dateLabel').textContent = state.day + ' ' + MONTHS_SHORT[state.month - 1];
+  if (state.view === 'moon') ensureLunation();
+  dayStale = true;
+  needUpdate = true;
+  clearTimeout(stepTimer);
+  stepTimer = setTimeout(() => { flushDay(); save(); if (!sheet.hidden) renderDateSheet(); }, 160);
 }
 
 // ---------- Recherche de ville ----------
@@ -1497,6 +1505,7 @@ const drawer = initDrawer($('.panel'), $('#grab'), $('#panelMain'), $('#more'), 
 let lastT = performance.now();
 let renderPauseUntil = 0;
 let lastRender = 0;
+for (const ev of ['pointerdown', 'pointermove', 'keydown', 'wheel']) document.addEventListener(ev, (e) => { if (ev !== 'pointermove' || e.buttons || e.pointerType === 'touch') sky.lastInput = performance.now(); }, { capture: true, passive: true });
 function frame(now) {
   const dt = Math.max(0, Math.min(0.1, (now - lastT) / 1000));
   lastT = now;
@@ -1512,7 +1521,7 @@ function frame(now) {
   if (needUpdate) { needUpdate = false; update(); }
   // étoiles visibles : le scintillement demande de redessiner, mais 30 images/s suffisent (économie de batterie)
   const starsShowing = state.stars && cur && cur.lim > -1 && state.view !== 'moon' && now - lastRender > 32;
-  if ((dirty || starsShowing || sky.resky || sky.probePending || sky.refining) && now >= renderPauseUntil) {
+  if ((dirty || starsShowing || sky.resky || sky.probePending || sky.refineReady()) && now >= renderPauseUntil) {
     lastRender = now;
     sky.render(now / 1000);
     placeLabels();

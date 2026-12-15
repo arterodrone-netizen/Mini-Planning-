@@ -106,6 +106,8 @@ uniform float passJit;  // affinage progressif : décalage du pas pour cette pas
 uniform vec2 uvJit;     // affinage progressif : décalage sous le pixel
 uniform float phaseN;   // affinage progressif : motif n×n (0 = tous les pixels)
 uniform float phase;    // affinage progressif : case du motif calculée à cette passe
+uniform vec2 phaseOff;  // affinage : position de la case dans le motif
+uniform vec2 accSize;   // affinage : taille de l'image affinée
 uniform float shMode;   // 1 : carte des ombres des nuages sur le sol
 uniform float shSpan;   // demi-largeur de la carte des ombres (km)
 
@@ -214,8 +216,10 @@ vec4 marchLayer(int i, vec3 d, float jit, out float tHit) {
   if (t0 > farEnd) return vec4(0.0, 0.0, 0.0, 1.0);
   t1 = min(t1, t0 + 28.0);
   float len = t1 - t0;
-  float stepK = uQ > 1.5 ? 0.055 : uQ > 0.5 ? 0.075 : 0.09;
-  float nMax = uQ > 1.5 ? 96.0 : uQ > 0.5 ? 64.0 : 44.0;
+  // pendant le mouvement, calcul léger ; le surcroît de précision est réservé à l'affinage à l'arrêt
+  float qm = phaseN > 0.5 ? uQ : 0.0;
+  float stepK = qm > 1.5 ? 0.055 : qm > 0.5 ? 0.075 : 0.09;
+  float nMax = qm > 1.5 ? 96.0 : qm > 0.5 ? 64.0 : 44.0;
   int N = int(clamp(ceil(len / stepK), 10.0, nMax));
   // au loin, les petits détails disparaissent (évite le grain)
   float lod = clamp(1.0 - (t0 - 4.0) / (G.z * 9.0), 0.15, 1.0);
@@ -230,7 +234,7 @@ vec4 marchLayer(int i, vec3 d, float jit, out float tHit) {
   float reach = clamp((G.y - G.x) * 1.4, 0.6, 3.2);
   vec3 acc = vec3(0.0);
   float T = 1.0, wsum = 0.0;
-  int LK = uQ > 1.5 ? 8 : uQ > 0.5 ? 6 : 5;
+  int LK = qm > 1.5 ? 8 : qm > 0.5 ? 6 : 5;
   for (int s = 0; s < 96; s++) {
     if (s >= N) break;
     float t = t0 + (float(s) + jf) * dt;
@@ -256,7 +260,7 @@ vec4 marchLayer(int i, vec3 d, float jit, out float tHit) {
         float multi = 0.12 * exp(-tau * 0.09) + 0.025 * exp(-tau * 0.025);
         float powder = mix(1.0, 1.0 - exp(-den * SIG * 0.12), 0.6 * clamp(0.5 - mu * 0.5, 0.0, 1.0));
         S = kE * (single + multi * powder);
-        if (uQ > 1.5) S *= layerShadow(i, q);
+        if (qm > 1.5) S *= layerShadow(i, q);
       }
       // ciel bleu au-dessus, sol en dessous ; un peu moins au cœur du nuage
       // lumière du ciel venue d'en haut (atténuée par l'épaisseur au-dessus), lumière du sol en dessous
@@ -313,7 +317,7 @@ vec4 flatLayer(vec3 d, float alt, vec4 P, bool veil, out float tc) {
   return vec4(L, 1.0 - a);
 }
 
-vec3 rayDir() {
+vec3 rayDir(vec2 uv) {
   if (probe > 0.5) {
     int k = int(floor(gl_FragCoord.x));
     if (k == 0) return keyDir;
@@ -322,7 +326,7 @@ vec3 rayDir() {
     float e = k < 5 ? 0.95 : 0.38;
     return vec3(cos(e) * cos(az), sin(e), cos(e) * sin(az));
   }
-  vec4 v = projInv * vec4((vUv + uvJit) * 2.0 - 1.0, 1.0, 1.0);
+  vec4 v = projInv * vec4((uv + uvJit) * 2.0 - 1.0, 1.0, 1.0);
   return normalize(mat3(camWorld) * (v.xyz / v.w));
 }
 
@@ -346,15 +350,15 @@ float groundShadow() {
 
 void main() {
   if (shMode > 0.5) { gl_FragColor = vec4(groundShadow(), 0.0, 0.0, 1.0); return; }
-  if (phaseN > 0.5) {
-    vec2 f = mod(floor(gl_FragCoord.xy), phaseN);
-    if (abs(f.x + f.y * phaseN - phase) > 0.5) discard;
-  }
-  vec3 d = rayDir();
+  // affinage : cette petite image calcule une case du motif n×n de l'image affinée
+  vec2 uvP = phaseN > 0.5 ? (floor(gl_FragCoord.xy) * phaseN + phaseOff + 0.5) / accSize : vUv;
+  vec3 d = rayDir(uvP);
   if (d.y < -0.02) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
   d.y = max(d.y, 0.0005);
   d = normalize(d);
-  float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + passJit);
+  // décalage du pas tiré d'après le point de l'image finale (pas celui de la petite image d'affinage)
+  vec2 pix = phaseN > 0.5 ? floor(gl_FragCoord.xy) * phaseN + phaseOff : gl_FragCoord.xy;
+  float jit = fract(52.9829189 * fract(dot(pix, vec2(0.06711056, 0.00583715))) + passJit);
   vec3 C = vec3(0.0);
   float Tv = 1.0, Traw = 1.0;
   for (int i = 0; i < 5; i++) {

@@ -1220,7 +1220,7 @@ export class SkyScene {
   // ---- Nuages ----
   _buildClouds() {
     this.cloudsActive = false;
-    this.cloudScale = 0.55; // résolution du calcul des nuages (fraction des points de l'écran)
+    this.cloudScale = 0.5; // résolution du calcul des nuages (fraction des points de l'écran)
     this.cloudExpo = 1;
     this.cloudVer = 0;
     this.cloudSig = null;
@@ -1238,6 +1238,7 @@ export class SkyScene {
         skyAmb: { value: new THREE.Vector3() }, gndAmb: { value: new THREE.Vector3() },
         flat1: { value: new THREE.Vector4() }, flat2: { value: new THREE.Vector4() },
         uQ: { value: 1 }, passJit: { value: 0 }, uvJit: { value: new THREE.Vector2() }, phaseN: { value: 0 }, phase: { value: 0 },
+        phaseOff: { value: new THREE.Vector2() }, accSize: { value: new THREE.Vector2(1, 1) },
         shMode: { value: 0 }, shSpan: { value: 0.25 },
       },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
@@ -1255,6 +1256,26 @@ export class SkyScene {
     this.refining = false;
     this.acc = { P: 0, on: false };
     this.accRT = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
+    // petite image d'une case du motif, puis recopie dans l'image affinée
+    this.phaseRT = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false });
+    this.scatterMat = new THREE.ShaderMaterial({
+      uniforms: { tex: { value: null }, n: { value: 3 }, off: { value: new THREE.Vector2() }, psize: { value: new THREE.Vector2(1, 1) } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: `uniform sampler2D tex; uniform float n; uniform vec2 off; uniform vec2 psize;
+        void main() {
+          vec2 f = floor(gl_FragCoord.xy);
+          vec2 m = mod(f, n);
+          if (abs(m.x - off.x) + abs(m.y - off.y) > 0.5) discard;
+          gl_FragColor = texture2D(tex, (floor(f / n) + 0.5) / psize);
+        }`,
+      depthTest: false, depthWrite: false, blending: THREE.CustomBlending,
+      blendSrc: THREE.ConstantAlphaFactor, blendDst: THREE.OneMinusConstantAlphaFactor,
+      blendSrcAlpha: THREE.ConstantAlphaFactor, blendDstAlpha: THREE.OneMinusConstantAlphaFactor,
+    });
+    this.scatterScene = new THREE.Scene();
+    const q3 = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.scatterMat);
+    q3.frustumCulled = false;
+    this.scatterScene.add(q3);
     this.shaftRT = new THREE.WebGLRenderTarget(4, 4, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
     this.shaftMat = new THREE.ShaderMaterial({
       uniforms: { cTex: { value: null }, sunUV: { value: new THREE.Vector2() } },
@@ -1279,6 +1300,11 @@ export class SkyScene {
     this.cshRT = new THREE.WebGLRenderTarget(64, 64, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
     this.cshVer = -1;
     this.cshT = 0;
+  }
+
+  refineReady() {
+    const n = performance.now();
+    return this.refining && n - (this.lastInput || 0) > 600 && n - (this._cloudLast || 0) > 350;
   }
 
   setCloudQuality(q) {
@@ -1397,7 +1423,6 @@ export class SkyScene {
     const p1 = 30 * 8, p2 = 60 * 8;
     u.flat1.value.set(sel.ci ? 0.45 + 1.1 * amt : 0, (0.7 * tMin) % p1, (0.12 * tMin) % p1, 0);
     u.flat2.value.set(sel.cs ? 0.35 + 1.2 * amt : 0, (0.5 * tMin) % p2, (0.1 * tMin) % p2, 0);
-    this.cloudVer++;
     if (changed) this.probe.t = 0;
   }
 
@@ -1514,7 +1539,6 @@ export class SkyScene {
       const P0 = this.probe;
       const g = [0, 1, 2].map((k) => this.groundAlb * exposure * (direct[k] * P0.T + Math.PI * (sky[k] * P0.avgT + P0.avgC[k] / exposure)) / Math.PI);
       cu.gndAmb.value.set(g[0], g[1], g[2]);
-      this.cloudVer++;
       const now = performance.now();
       if (now - this.probe.t > 90) { this._cloudProbe(); this.probePending = false; } else this.probePending = true;
       const P = this.probe;
@@ -1808,6 +1832,16 @@ export class SkyScene {
   }
 
   // nuages : recalculés seulement si la vue, l'heure ou le réglage changent
+  // empreinte de tout ce qui change l'image des nuages : on ne recalcule que si elle change
+  _cloudStateSig() {
+    const u = this.cloudMat.uniforms;
+    let a = [u.uQ.value];
+    for (const k of ['lGeo', 'lWind']) for (const v of u[k].value) a.push(v.x, v.y, v.z, v.w);
+    for (const k of ['flat1', 'flat2']) { const v = u[k].value; a.push(v.x, v.y, v.z); }
+    for (const k of ['keyDir', 'keyCol', 'skyAmb', 'gndAmb']) { const v = u[k].value; a.push(v.x, v.y, v.z); }
+    return a.map((x) => Math.round(x * 2e4)).join(',');
+  }
+
   _renderClouds() {
     const on = this.cloudsActive && this.view === 'field' && this.noiseRT;
     this.cloudU.cloudOn.value = on ? 1 : 0;
@@ -1824,6 +1858,8 @@ export class SkyScene {
     const cw = Math.max(16, Math.round(W * this.cloudScale)), ch = Math.max(16, Math.round(H * this.cloudScale));
     if (this.cloudRT.width !== cw || this.cloudRT.height !== ch) { this.cloudRT.setSize(cw, ch); this.cloudSig = null; }
     const cam = this.camera;
+    const cs = this._cloudStateSig();
+    if (cs !== this._cloudState) { this._cloudState = cs; this.cloudVer++; }
     const sig = cam.matrixWorld.elements.join(',') + cam.projectionMatrix.elements.join(',') + this.cloudVer;
     const u = this.cloudMat.uniforms;
     const prev = r.getRenderTarget();
@@ -1838,7 +1874,7 @@ export class SkyScene {
       r.render(this.cloudScene, this.lutCam);
       this.acc.P = 0; this.acc.on = false;
       this.refining = q !== 'eco';
-      this._refineWait = 1;
+      this._passT = 0;
       // qualité adaptée à la vitesse de l'appareil
       const now = performance.now();
       if (this._cloudLast && now - this._cloudLast < 200) {
@@ -1856,33 +1892,51 @@ export class SkyScene {
         r.render(this.cloudScene, this.lutCam);
         u.shMode.value = 0;
       }
-    } else if (this.refining && this._refineWait-- <= 0) {
+    } else if (this.refining && this.refineReady()) {
       // image immobile : on affine, une case du motif n×n à la fois, à pleine définition
-      const n = high ? 3 : 2, n2 = n * n;
-      const rounds = high ? 3 : 2;
+      // petites passes (1/9 ou 1/16 des points) : chaque image reste légère, un appui n'attend jamais longtemps
+      const n = high ? 4 : 3, n2 = n * n;
+      // appareil lent (passe trop longue) : un seul tour d'affinage
+      const rounds = this.refineSlow ? 2 : 3;
+      const tp = performance.now();
+      if (this._passT && tp - this._passT < 200) {
+        const dt = tp - this._passT;
+        this._passDt = this._passDt ? this._passDt * 0.7 + dt * 0.3 : dt;
+        if (this._passDt > 55) this.refineSlow = true;
+      }
+      this._passT = tp;
       const sc = high ? 1.5 : 1.0;
       const aw = Math.round(W * sc), ah = Math.round(H * sc);
       if (this.accRT.width !== aw || this.accRT.height !== ah) { this.accRT.setSize(aw, ah); this.acc.P = 0; }
       const P = this.acc.P;
-      const ORDER = n === 2 ? [0, 3, 1, 2] : [0, 4, 8, 2, 6, 1, 5, 7, 3];
+      const ORDER = n === 3 ? [0, 4, 8, 2, 6, 1, 5, 7, 3] : [0, 10, 2, 8, 5, 15, 7, 13, 1, 11, 3, 9, 4, 14, 6, 12];
       const round = Math.floor(P / n2);
+      const ph = ORDER[P % n2], ox = ph % n, oy = Math.floor(ph / n);
+      const pw = Math.ceil(aw / n), phh = Math.ceil(ah / n);
+      if (this.phaseRT.width !== pw || this.phaseRT.height !== phh) this.phaseRT.setSize(pw, phh);
       u.phaseN.value = n;
-      u.phase.value = ORDER[P % n2];
+      u.phaseOff.value.set(ox, oy);
+      u.accSize.value.set(aw, ah);
       u.passJit.value = (round * 0.618034) % 1;
       // décalage sous le pixel (suite R2), seulement après le premier tour
       const jx = round ? ((round * 0.7548777) % 1) - 0.5 : 0, jy = round ? ((round * 0.5698403) % 1) - 0.5 : 0;
       u.uvJit.value.set(jx / aw, jy / ah);
-      this.cloudMat.blending = THREE.CustomBlending;
-      this.cloudMat.blendSrc = this.cloudMat.blendSrcAlpha = THREE.ConstantAlphaFactor;
-      this.cloudMat.blendDst = this.cloudMat.blendDstAlpha = THREE.OneMinusConstantAlphaFactor;
-      this.cloudMat.blendAlpha = 1 / (round + 1);
+      this.cloudMat.blending = THREE.NoBlending;
+      r.setRenderTarget(this.phaseRT);
+      r.render(this.cloudScene, this.lutCam);
+      u.phaseN.value = 0;
+      // recopie dans l'image affinée (moyenne des tours)
+      const sm = this.scatterMat;
+      sm.uniforms.tex.value = this.phaseRT.texture;
+      sm.uniforms.n.value = n;
+      sm.uniforms.off.value.set(ox, oy);
+      sm.uniforms.psize.value.set(pw, phh);
+      sm.blendAlpha = 1 / (round + 1);
       r.setRenderTarget(this.accRT);
       const ac = r.autoClear;
       r.autoClear = false; // les autres cases du motif doivent rester intactes
-      r.render(this.cloudScene, this.lutCam);
+      r.render(this.scatterScene, this.lutCam);
       r.autoClear = ac;
-      this.cloudMat.blending = THREE.NoBlending;
-      u.phaseN.value = 0;
       this.acc.P = P + 1;
       if (this.acc.P >= n2) this.acc.on = true;
       if (this.acc.P >= n2 * rounds) this.refining = false;

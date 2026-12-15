@@ -194,6 +194,31 @@ body.edge .panel{--gap:4px}
 .stat small{display:flex;align-items:center;gap:4px;font-size:10.5px;color:var(--dim);text-transform:uppercase;letter-spacing:.05em}
 .stat b{display:block;font-size:14px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 
+/* ---- Lune ---- */
+#btnMoon canvas{width:26px;height:26px;display:block}
+.tool#btnMoon{opacity:1}
+#phaseDot[data-phase="moon"]{display:none}
+.seg button svg{display:none}
+.seg button{padding:0 10px}
+.mark.moon{background:#dfe6f5;width:2px;height:20px;top:7px;opacity:.85;box-shadow:0 0 5px rgba(210,220,255,.7)}
+.mark.phase{background:rgba(255,255,255,.75);width:2px;height:30px;top:2px}
+.ticks.moon{position:relative;display:block;height:28px;padding:0}
+.ticks.moon .pt{position:absolute;top:0;transform:translateX(-50%);text-align:center;line-height:1.05;font-size:10px;white-space:nowrap}
+.ticks.moon .pt:first-child{transform:none}
+.ticks.moon .pt:last-child{transform:translateX(-100%)}
+.ticks.moon .pt i{display:block;font-style:normal;font-size:12px}
+.moonstats{display:none}
+body[data-view=moon] .moonstats{display:grid}
+body[data-view=moon] .sunstats{display:none}
+body[data-view=moon] #labels,body[data-view=moon] #btnPath,body[data-view=moon] #btnLines{visibility:hidden}
+body[data-view=moon] #time{font-size:26px;white-space:nowrap}
+#moonNote{position:fixed;left:50%;top:44%;transform:translate(-50%,-50%);padding:9px 15px;border-radius:14px;font-size:13.5px;z-index:3;pointer-events:none;white-space:nowrap}
+.moonhero{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:12px;margin-bottom:8px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid var(--line)}
+.moonhero canvas{width:86px;height:86px;flex:none}
+.moonhero b{display:block;font-size:17px}
+.moonhero span span{display:block;font-size:13px;color:var(--soft);margin-top:2px}
+.moonhero small{display:block;font-size:11.5px;color:#ffd27a;margin-top:6px}
+
 /* ---- feuille de date ---- */
 #dateSheet{position:fixed;inset:0;z-index:20;background:rgba(5,8,16,0);transition:background .25s;display:flex;align-items:flex-end;justify-content:center}
 #dateSheet.open{background:rgba(5,8,16,.45)}
@@ -266,11 +291,14 @@ body:not(.ready) .panel,body:not(.ready) .top{opacity:0}
   </div>
 </div>
 
-<div class="phasebar glass"><span id="phaseDot"></span><span id="phase">—</span><span class="sep">|</span><span class="v">hauteur <b id="alt">—</b></span></div>
+<div class="phasebar glass"><span id="phaseDot"></span><span id="phase">—</span><span class="sep">|</span><span class="v" id="phaseV">hauteur <b id="alt">—</b></span><span id="moonBit" hidden><span class="sep">|</span> <span class="v" id="moonBitT"></span></span></div>
 
 <div class="tools">
   <button id="btnSun" class="tool glass" aria-label="Regarder le Soleil" title="Regarder le Soleil">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7" r="3.1" fill="currentColor"/><path d="M12 .9v1.3M12 11.8v1.3M5.9 7h1.3M16.8 7h1.3M7.7 2.7l.9.9M15.4 10.4l.9.9M7.7 11.3l.9-.9M15.4 3.6l.9-.9"/><path d="M12 23v-7M8.6 19.2L12 15.8l3.4 3.4" stroke-width="2.3"/></svg>
+  </button>
+  <button id="btnMoon" class="tool glass" aria-label="Regarder la Lune" title="Regarder la Lune">
+    <canvas id="moonIcon" width="64" height="64"></canvas>
   </button>
   <button id="btnPath" class="tool glass" aria-pressed="true" aria-label="Trajectoire du Soleil" title="Trajectoire">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="0.1 3.6"><path d="M3 19C5 9 9 5 12 5s7 4 9 14"/></svg>
@@ -303,11 +331,12 @@ body:not(.ready) .panel,body:not(.ready) .top{opacity:0}
       <svg class="play" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>
       <svg class="pause" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4.5" height="16" rx="1.2"/><rect x="13.5" y="4" width="4.5" height="16" rx="1.2"/></svg>
     </button>
-    <div class="clock"><div id="time">--h--</div><small>heure locale <button id="btnSpeed" aria-label="Vitesse de lecture">×1</button></small></div>
+    <div class="clock"><div id="time">--h--</div><small><span id="clockSub">heure locale</span> <button id="btnSpeed" aria-label="Vitesse de lecture">×1</button></small></div>
     <div class="seg" id="seg" role="group" aria-label="Vue">
       <span class="seg-pill" id="segPill"></span>
       <button id="viewField" aria-pressed="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 18c4-3 7-3 10-1s7 2 10-1"/><circle cx="16" cy="7" r="3"/></svg><span>Champ</span></button>
       <button id="viewDome" aria-pressed="false"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 18a9 9 0 0 1 18 0z"/><path d="M12 9v9M7 13.5h10" opacity=".6"/></svg><span>Dôme</span></button>
+      <button id="viewMoon" aria-pressed="false"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M20 15.5A8.5 8.5 0 0 1 8.5 4a8.5 8.5 0 1 0 11.5 11.5z"/></svg><span>Lune</span></button>
     </div>
   </div>
   <div class="trackwrap" id="trackwrap">
@@ -316,8 +345,16 @@ body:not(.ready) .panel,body:not(.ready) .top{opacity:0}
     <div id="thumbWrap"><div class="tpos" id="tpos"><div id="thumb"></div></div></div>
     <input id="slider" type="range" min="0" max="1439" step="1" value="720" aria-label="Heure de la journée">
   </div>
-  <div class="ticks"><span>0h</span><span>3h</span><span>6h</span><span>9h</span><span>12h</span><span>15h</span><span>18h</span><span>21h</span><span>24h</span></div>
-  <div class="stats">
+  <div class="ticks" id="ticks"><span>0h</span><span>3h</span><span>6h</span><span>9h</span><span>12h</span><span>15h</span><span>18h</span><span>21h</span><span>24h</span></div>
+  <div class="stats moonstats">
+    <div class="stat" style="grid-column:span 2"><small>Phase</small><b id="mPhase">—</b></div>
+    <div class="stat"><small>Éclairée</small><b id="mIllum">—</b></div>
+    <div class="stat"><small>🌙↑ Lever</small><b id="mRise">—</b></div>
+    <div class="stat"><small>🌙↓ Coucher</small><b id="mSet">—</b></div>
+    <div class="stat"><small>Âge</small><b id="mAge">—</b></div>
+    <div class="stat" style="grid-column:span 3"><small>Distance de la Terre</small><b id="mDist">—</b></div>
+  </div>
+  <div class="stats sunstats">
     <div class="stat"><small>☀︎↑ Lever</small><b id="rise">—</b></div>
     <div class="stat"><small>☀︎↓ Coucher</small><b id="set">—</b></div>
     <div class="stat"><small>Durée du jour</small><b id="len">—</b></div>
@@ -331,10 +368,15 @@ body:not(.ready) .panel,body:not(.ready) .top{opacity:0}
     <section><h4>🌅 Le matin</h4><div class="tl" id="tlMorning"></div></section>
     <section><h4>☀️ La journée</h4><div class="tl" id="tlDay"></div></section>
     <section><h4>🌇 Le soir</h4><div class="tl" id="tlEvening"></div></section>
-    <p class="note">Heures calculées pour un horizon dégagé, en heure locale du lieu.<br>Sun Visualizer · version 8</p>
+    <section><h4>🌙 La Lune</h4>
+      <button class="moonhero" id="moonHero" aria-label="Voir la Lune en grand"><canvas id="moonBig" width="180" height="180"></canvas><span><b id="mhName">—</b><span id="mhSub"></span><small>Touche pour la voir en grand ›</small></span></button>
+      <div class="tl" id="tlMoon"></div>
+    </section>
+    <p class="note">Heures calculées pour un horizon dégagé, en heure locale du lieu.<br>Sun Visualizer · version 9<br>Carte de la Lune : NASA / LRO</p>
   </div>
 </div>
 
+<div id="moonNote" class="glass" hidden></div>
 <div id="hint" class="glass">👆 Glisse pour regarder autour de toi</div>
 <div id="toast" class="glass"></div>
 <div id="scrubTip" class="glass"><span id="scrubTime">12h00</span><small id="scrubFine"></small></div>
@@ -359,6 +401,6 @@ body:not(.ready) .panel,body:not(.ready) .top{opacity:0}
 
 <div id="fatal" hidden><div><h2>☀︎ Sun Visualizer</h2><p>Ton navigateur ne prend pas en charge l'affichage 3D (WebGL 2). Essaie avec Safari ou Chrome à jour.</p></div></div>
 
-<script type="module" src="app.js?v=8"></script>
+<script type="module" src="app.js?v=9"></script>
 </body>
 </html>

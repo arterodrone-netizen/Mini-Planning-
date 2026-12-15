@@ -186,9 +186,10 @@ const W = 340, Hc = 150;
 let chartRange = { lo: -30, hi: 70 };
 const yOf = (alt) => Hc - ((alt - chartRange.lo) / (chartRange.hi - chartRange.lo)) * Hc;
 
-export function renderDetails(d, prev) {
+export function renderDetails(d, prev, md) {
   // --- graphique ---
-  const hi = Math.min(90, Math.max(30, Math.ceil((d.maxAlt + 8) / 10) * 10));
+  const top = Math.max(d.maxAlt, md ? md.maxAlt : -90);
+  const hi = Math.min(90, Math.max(30, Math.ceil((top + 8) / 10) * 10));
   const lo = Math.max(-90, Math.min(-24, Math.floor((Math.min(...d.alts) - 4) / 10) * 10));
   chartRange = { lo, hi };
   let svg = '';
@@ -200,6 +201,12 @@ export function renderDetails(d, prev) {
   svg += `<line x1="0" y1="${yOf(0)}" x2="${W}" y2="${yOf(0)}" stroke="#fff" stroke-opacity=".7" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>`;
   const pts = [];
   for (let i = 0; i < d.alts.length; i += 2) pts.push(`${((i * d.step) / 1440 * W).toFixed(1)},${yOf(d.alts[i]).toFixed(1)}`);
+  if (md) {
+    // hauteur de la Lune, en pointillés argentés
+    const mp = [];
+    for (let i = 0; i < md.alts.length; i++) mp.push(`${((i * md.step) / 1440 * W).toFixed(1)},${yOf(Math.max(lo, md.alts[i])).toFixed(1)}`);
+    svg += `<polyline points="${mp.join(' ')}" fill="none" stroke="#cfd8ee" stroke-opacity=".85" stroke-width="1.6" stroke-dasharray="3 4" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`;
+  }
   svg += `<polyline points="${pts.join(' ')}" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`;
   document.getElementById('chart').innerHTML = svg;
   const yl = document.getElementById('chartY');

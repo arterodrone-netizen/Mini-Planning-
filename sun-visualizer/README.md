@@ -7,6 +7,10 @@ La course du Soleil dans le ciel et les vraies couleurs du ciel, partout sur Ter
 - **Curseur des heures** en bas, avec lecture automatique (×1, ×5, ×20).
 - **Choix de la ville** (recherche mondiale) et **choix du mois et du jour**.
 - La nuit, **la voûte céleste tourne** : environ 5 000 étoiles, constellations et leurs noms.
+- **La Lune** : position précise (théorie de Meeus), phase et orientation réelles, lever et coucher,
+  prochaines phases. Vue **« Lune »** en plein écran avec un curseur sur le cycle lunaire de 30 jours.
+- **Clair de Lune** calculé comme la lumière du Soleil : diffusion dans l'atmosphère, éclat selon la phase,
+  paysage éclairé avec ses ombres, étoiles faibles effacées, rendu « tel que le voit l'œil ».
 
 ## Couleurs du ciel
 
@@ -24,6 +28,8 @@ npm install
 npm run build
 ```
 
+- `src/moon.js` : calculs de la Lune ; `src/moondraw.js` : dessin de la phase.
+- `assets/moon.jpg` : carte de la surface lunaire (NASA, Lunar Reconnaissance Orbiter, CGI Moon Kit, domaine public).
 - `tools/msbuild.mjs` : précalcul de la diffusion multiple (`src/msdata.js`).
 - `tools/mkdata.py` : extraction des étoiles et constellations (`src/skydata.js`).
 

@@ -147,8 +147,9 @@ export function skyRadiance(viewElevDeg, viewAzRelDeg, sunElevDeg, steps = 32, l
   return out;
 }
 
-// Lueur résiduelle du ciel nocturne (lumière zodiacale, airglow, étoiles)
-export const NIGHT_GLOW = [1.2e-8, 1.6e-8, 3.0e-8];
+// Lueur résiduelle du ciel nocturne (lumière zodiacale, airglow, étoiles) :
+// ≈ 21 mag/arcsec², un ciel de campagne sans Lune
+export const NIGHT_GLOW = [1.06e-9, 1.42e-9, 2.65e-9];
 
 export const lum = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 
@@ -160,11 +161,18 @@ const smooth01 = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
-export function exposureFor(sunElevDeg) {
-  const z = skyRadiance(90, 0, sunElevDeg, 20, 8);
-  const h1 = skyRadiance(8, 0, sunElevDeg, 20, 8);
-  const h2 = skyRadiance(8, 180, sunElevDeg, 20, 8);
-  const L = (lum(z) + 0.5 * lum(h1) + 0.5 * lum(h2)) / 2;
+const GLOW_LUM = 0.2126 * NIGHT_GLOW[0] + 0.7152 * NIGHT_GLOW[1] + 0.0722 * NIGHT_GLOW[2];
+// Luminance moyenne du ciel éclairé par un astre à la hauteur donnée (énergie = 1, sans la lueur nocturne)
+export function skyLum(elevDeg) {
+  if (elevDeg < -20) return 0;
+  const z = skyRadiance(90, 0, elevDeg, 20, 8);
+  const h1 = skyRadiance(8, 0, elevDeg, 20, 8);
+  const h2 = skyRadiance(8, 180, elevDeg, 20, 8);
+  return Math.max(0, (lum(z) + 0.5 * lum(h1) + 0.5 * lum(h2)) / 2 - GLOW_LUM);
+}
+// moonL : luminance ajoutée par le clair de Lune
+export function exposureFor(sunElevDeg, moonL = 0, sunL = null) {
+  const L = (sunL == null ? skyLum(sunElevDeg) : sunL) + GLOW_LUM + moonL;
   const twilight = smooth01(-16, -8, sunElevDeg) * (1 - smooth01(3, 12, sunElevDeg));
   const exp = 0.9 * Math.pow(L, -0.82) * (1 - 0.6 * twilight);
   return { exposure: Math.min(exp, 9e6), La: L * CD_PER_UNIT };
@@ -185,6 +193,16 @@ export function lighting(sunElevDeg) {
   const horizonSun = skyRadiance(3, 0, sunElevDeg, 20, 8);
   const horizonAnti = skyRadiance(3, 180, sunElevDeg, 20, 8);
   return { sun: T, sinE, sky, horizonSun, horizonAnti };
+}
+// Même chose sans la lueur nocturne (pour la lumière de la Lune, ajoutée à celle du Soleil)
+export function lightingNoGlow(elevDeg) {
+  const l = lighting(elevDeg);
+  for (const k of [0, 1, 2]) {
+    l.sky[k] = Math.max(0, l.sky[k] - NIGHT_GLOW[k]);
+    l.horizonSun[k] = Math.max(0, l.horizonSun[k] - NIGHT_GLOW[k]);
+    l.horizonAnti[k] = Math.max(0, l.horizonAnti[k] - NIGHT_GLOW[k]);
+  }
+  return l;
 }
 
 // ---------------- GLSL ----------------

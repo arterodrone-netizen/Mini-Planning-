@@ -116,6 +116,7 @@ void main() {
   float Y = dot(c, vec3(0.2126, 0.7152, 0.0722));
   float L = sqrt(max(Y * invExposure * CD, 1e-7) * max(La, 1e-7));
   float s = clamp((log(L) / log(10.0) - 0.7) / (-2.3 - 0.7), 0.0, 0.85);
+  s *= 1.0 - clamp((t.a - 1.5) / 2.0, 0.0, 1.0);
   if (s > 0.0) {
     float X = dot(c, vec3(0.4124, 0.3576, 0.1805));
     float Z = dot(c, vec3(0.0193, 0.1192, 0.9505));
@@ -179,6 +180,12 @@ uniform float sunRad;
 uniform vec3 nightGlow;
 uniform float opacity;
 uniform float g;
+uniform sampler2D lutRm;
+uniform sampler2D lutMm;
+uniform sampler2D lutMSm;
+uniform vec3 moonDir;
+uniform float moonAz;
+uniform vec3 moonSky;
 float phaseR(float mu) { return 3.0 / (16.0 * PI) * (1.0 + mu * mu); }
 float phaseM(float mu) {
   float g2 = g * g;
@@ -199,6 +206,13 @@ void main() {
   vec2 uv = vec2(phi / PI, sqrt((ec + 0.12) / (PI * 0.5 + 0.12)));
   float mu = dot(d, sunDir);
   vec3 L = (texture2D(lutR, uv).rgb * phaseR(mu) + texture2D(lutM, uv).rgb * phaseM(mu) + texture2D(lutMS, uv).rgb) / lutScale;
+  // clair de Lune : même diffusion atmosphérique, lumière renvoyée par la Lune
+  if (moonSky.g > 0.0) {
+    float phm = abs(mod(az - moonAz + PI, 2.0 * PI) - PI);
+    vec2 uvm = vec2(phm / PI, uv.y);
+    float mum = dot(d, moonDir);
+    L += moonSky * (texture2D(lutRm, uvm).rgb * phaseR(mum) + texture2D(lutMm, uvm).rgb * phaseM(mum) + texture2D(lutMSm, uvm).rgb) / lutScale;
+  }
   L += nightGlow;
   // sous l'horizon : brume sombre
   L *= mix(1.0, 0.35, smoothstep(0.0, -0.1, e));
@@ -293,6 +307,67 @@ void main() {
 }
 `;
 
+const moonVert = /* glsl */ `
+uniform vec3 center;
+uniform vec3 axR;
+uniform vec3 axU;
+uniform float size;
+varying vec2 vUv;
+void main() {
+  vUv = position.xy;
+  vec3 wp = center + (axR * position.x + axU * position.y) * size;
+  gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
+}
+`;
+const moonFrag = /* glsl */ `
+#define PI 3.14159265359
+uniform sampler2D map;
+uniform vec3 lightV;
+uniform float rotN;
+uniform vec3 radScale;
+uniform float surge;
+uniform float esScale;
+uniform float vmax;
+uniform float glare;
+varying vec2 vUv;
+const float VT = 1.15;
+void main() {
+  vec2 q = vUv * 4.0; // le quad déborde du disque pour le halo
+  float r = length(q);
+  float aa = max(fwidth(r) * 1.3, 1e-4);
+  float edge = 1.0 - smoothstep(1.0 - aa, 1.0, r);
+  // halo : diffusion de la lumière dans l'œil et dans l'air autour d'une Lune brillante
+  float hr = max(r - 1.0, 0.0);
+  vec3 halo = glare * (0.10 * exp(-hr * 6.0) + 0.025 * exp(-hr * 1.3)) * vec3(0.98, 0.97, 1.0) * (1.0 - edge);
+  if (edge <= 0.0) {
+    if (glare <= 0.0 || r > 4.0) discard;
+    gl_FragColor = vec4(halo * smoothstep(4.0, 3.0, r), 0.0);
+    return;
+  }
+  float r2 = min(dot(q, q), 0.9999);
+  vec3 n = vec3(q, sqrt(1.0 - r2));
+  // repère de la Lune : nord lunaire en haut, face visible au centre
+  float c = cos(rotN), s = sin(rotN);
+  vec2 b = vec2(c * n.x + s * n.y, -s * n.x + c * n.y);
+  float lat = asin(clamp(b.y, -1.0, 1.0));
+  float lon = atan(b.x, n.z);
+  float alb = texture2D(map, vec2(0.5 + lon / (2.0 * PI), 0.5 + lat / PI)).r / 0.59;
+  // loi de Lommel-Seeliger (pas d'assombrissement au bord, pleine Lune « plate »)
+  float mu0 = dot(n, lightV), mu = n.z;
+  float ls = mu0 > 0.0 ? 2.0 * mu0 / (mu0 + mu) : 0.0;
+  // radScale est normalisé par vmax : les calculs restent proches de 1 (précision des GPU mobiles)
+  vec3 L = radScale * alb * (ls * surge + esScale);
+  if (vmax > VT) {
+    // adaptation locale de l'œil au disque lunaire (le relief reste lisible)
+    float y = max(dot(L, vec3(0.2126, 0.7152, 0.0722)), 1e-7);
+    float p = 1.0 - 0.5 * clamp(log(vmax / VT) / log(10.0) / 2.0, 0.0, 1.0);
+    L *= VT * pow(y, p) / y;
+  } else L *= vmax;
+  // alpha > 1 : signale à la passe finale une source vue en vision diurne
+  gl_FragColor = vec4(L * edge + halo, 4.0 * edge);
+}
+`;
+
 // ---------- Classe principale ----------
 export class SkyScene {
   constructor(canvas) {
@@ -318,6 +393,9 @@ export class SkyScene {
     this.lastLutElev = null;
 
     this.look = { yaw: 180, pitch: 8, fov: 70 };
+    this.moon = null;
+    this.moonZoom = 1;
+    this.lastLutMoon = null;
     this.orbit = { az: 200, el: 24, zoom: 1 };
 
     this._buildLut();
@@ -326,6 +404,7 @@ export class SkyScene {
     this._buildTerrain();
     this._buildVegetation();
     this._buildDomeExtras();
+    this._buildMoon();
     this._buildLights();
     this._buildPost();
     this.labels = [];
@@ -335,6 +414,7 @@ export class SkyScene {
   _buildLut() {
     const opts = { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping };
     this.lutTargets = [0, 1, 2].map(() => new THREE.WebGLRenderTarget(LUT_W, LUT_H, opts));
+    this.lutTargetsMoon = [0, 1, 2].map(() => new THREE.WebGLRenderTarget(LUT_W, LUT_H, opts));
     const data = new Float32Array(MS_NH * MS_NS * 4);
     for (let i = 0; i < MS_NH * MS_NS; i++) {
       data[i * 4] = MS_DATA[i * 3];
@@ -361,16 +441,16 @@ export class SkyScene {
     this.lutCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   }
 
-  _renderLut() {
+  _renderLut(targets = this.lutTargets, elev = this.sun.alt, scale = this.lutScale) {
     const r = this.renderer;
     const prev = r.getRenderTarget();
     const prevTM = r.toneMapping;
     r.toneMapping = THREE.NoToneMapping;
-    this.lutMat.uniforms.sunElev.value = this.sun.alt * D2R;
-    this.lutMat.uniforms.lutScale.value = this.lutScale;
+    this.lutMat.uniforms.sunElev.value = elev * D2R;
+    this.lutMat.uniforms.lutScale.value = scale;
     for (let i = 0; i < 3; i++) {
       this.lutMat.uniforms.mode.value = i;
-      r.setRenderTarget(this.lutTargets[i]);
+      r.setRenderTarget(targets[i]);
       r.render(this.lutScene, this.lutCam);
     }
     r.setRenderTarget(prev);
@@ -393,6 +473,12 @@ export class SkyScene {
         opacity: { value: 1 },
         domeMode: { value: 0 },
         g: { value: 0.8 },
+        lutRm: { value: this.lutTargetsMoon[0].texture },
+        lutMm: { value: this.lutTargetsMoon[1].texture },
+        lutMSm: { value: this.lutTargetsMoon[2].texture },
+        moonDir: { value: new THREE.Vector3(0, 1, 0) },
+        moonAz: { value: 0 },
+        moonSky: { value: new THREE.Vector3() },
       },
       vertexShader: skyVert,
       fragmentShader: skyFrag,
@@ -523,6 +609,7 @@ export class SkyScene {
     ground.receiveShadow = true;
     this.ground = ground;
     this.scene.add(ground);
+    this.terrain = ground;
     this.eyeHeight = this.heightAt(0, 0) + 1.7;
   }
 
@@ -669,6 +756,92 @@ export class SkyScene {
     this.scene.add(this.hourDots);
   }
 
+  _buildMoon() {
+    const tex = new THREE.TextureLoader().load('assets/moon.jpg', () => { this.onTexture && this.onTexture(); });
+    tex.colorSpace = THREE.NoColorSpace;
+    tex.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
+    tex.wrapS = THREE.RepeatWrapping;
+    this.moonUniforms = {
+      map: { value: tex }, center: { value: new THREE.Vector3() }, axR: { value: new THREE.Vector3(1, 0, 0) }, axU: { value: new THREE.Vector3(0, 1, 0) },
+      size: { value: 1 }, lightV: { value: new THREE.Vector3(0, 0, 1) }, rotN: { value: 0 }, radScale: { value: new THREE.Vector3() },
+      surge: { value: 1 }, esScale: { value: 0 }, vmax: { value: 1 }, glare: { value: 0 },
+    };
+    this.moonMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+      uniforms: this.moonUniforms,
+      vertexShader: moonVert,
+      fragmentShader: moonFrag,
+      transparent: true,
+      depthWrite: true,
+      blending: THREE.CustomBlending,
+      blendSrc: THREE.OneFactor,
+      blendDst: THREE.OneFactor,
+      toneMapped: false,
+    }));
+    this.moonMesh.frustumCulled = false;
+    this.moonMesh.renderOrder = -8;
+    this.moonMesh.visible = false;
+    this.scene.add(this.moonMesh);
+    // trajectoire de la Lune (pointillés argentés)
+    this.moonPathGeo = new THREE.BufferGeometry();
+    this.moonPath = new THREE.LineSegments(this.moonPathGeo, new THREE.LineBasicMaterial({ color: new THREE.Color(1.15, 1.22, 1.45), transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false }));
+    this.moonPath.renderOrder = 6;
+    this.moonPath.frustumCulled = false;
+    this.scene.add(this.moonPath);
+  }
+
+  setMoonPath(alts, azs) {
+    const pts = [];
+    const v = new THREE.Vector3(), w = new THREE.Vector3();
+    for (let i = 1; i < alts.length; i++) {
+      const a0 = alts[i - 1], a1 = (alts[i - 1] + alts[i]) / 2;
+      if (a0 < 0 && a1 < 0) continue;
+      let z0 = azs[i - 1], z1 = azs[i];
+      if (z1 - z0 > 180) z1 -= 360; else if (z0 - z1 > 180) z1 += 360;
+      dirFromAltAz(Math.max(a0, 0), z0, v).multiplyScalar(R * 0.993);
+      dirFromAltAz(Math.max(a1, 0), (z0 + z1) / 2, w).multiplyScalar(R * 0.993);
+      pts.push(v.x, v.y, v.z, w.x, w.y, w.z);
+    }
+    this.moonPathGeo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    this.moonPathGeo.computeBoundingSphere();
+  }
+
+  // Lune : position, phase, lumière (appelé avec l'état astronomique)
+  setMoon(m) {
+    this.moon = m;
+  }
+
+  _updateMoonMesh() {
+    const m = this.moon;
+    const u = this.moonUniforms;
+    if (!m) { this.moonMesh.visible = false; return; }
+    const view = this.view;
+    const md = dirFromAltAz(m.alt, m.az);
+    const dist = R * 0.97;
+    const center = view === 'dome' ? md.clone().multiplyScalar(dist) : md.clone().multiplyScalar(dist).add(this.sky.position);
+    // taille : même échelle que le disque solaire (agrandi), taille réelle relative en vue Lune
+    const ang = view === 'dome' ? Math.atan(0.06) : 0.75 * D2R * (m.semi / 0.259);
+    u.size.value = dist * Math.tan(ang) * 4;
+    u.center.value.copy(center);
+    // repère vu depuis la caméra
+    const v = center.clone().sub(this.camera.position).normalize();
+    let up = new THREE.Vector3(0, 1, 0);
+    if (Math.abs(v.y) > 0.995) up = new THREE.Vector3(0, 0, -1);
+    const right = new THREE.Vector3().crossVectors(v, up).normalize();
+    const upv = new THREE.Vector3().crossVectors(right, v);
+    u.axR.value.copy(right);
+    u.axU.value.copy(upv);
+    const sd = dirFromAltAz(this.sun.alt, this.sun.az);
+    const k = m.dist / 149597870.7;
+    const L = sd.clone().sub(md.clone().multiplyScalar(k)).normalize();
+    u.lightV.value.set(L.dot(right), L.dot(upv), -L.dot(v));
+    const pole = dirFromAltAz(m.poleAlt, m.poleAz);
+    u.rotN.value = Math.atan2(-pole.dot(right), pole.dot(upv));
+    let vis = true;
+    if (view === 'dome') vis = m.geoAlt > -1;
+    else if (view === 'field') vis = m.alt > -1.5;
+    this.moonMesh.visible = vis;
+  }
+
   _buildLights() {
     this.sunLight = new THREE.DirectionalLight(0xffffff, 1);
     this.sunLight.castShadow = true;
@@ -711,7 +884,8 @@ export class SkyScene {
   }
 
   // ---- Mise à jour à partir de l'état astronomique ----
-  setSky({ sunAlt, sunAz, lst, lat, exposure, La, light, limMag, starsOn, linesOn }) {
+  setSky({ sunAlt, sunAz, lst, lat, exposure, La, light, limMag, starsOn, linesOn, moon }) {
+    this.moon = moon || null;
     this.sun.alt = sunAlt;
     this.sun.az = sunAz;
     this.exposure = exposure;
@@ -723,6 +897,22 @@ export class SkyScene {
     }
     const sd = dirFromAltAz(sunAlt, sunAz);
     const u = this.skyMat.uniforms;
+    // clair de Lune : tables de diffusion pour la hauteur de la Lune
+    const mo = this.moon;
+    const moonUp = mo && mo.geoAlt > -14 && mo.irr > 0 && sunAlt < 8;
+    if (moonUp) {
+      // table à l'échelle du clair de Lune (évite de dépasser la plage des flottants 16 bits)
+      const ms = this.lutScale * mo.irr;
+      if (this.lastLutMoon === null || Math.abs(this.lastLutMoon - mo.alt) > 0.02 || Math.abs(this.lastLutMoonScale / ms - 1) > 0.002) {
+        this._renderLut(this.lutTargetsMoon, mo.alt, ms);
+        this.lastLutMoon = mo.alt;
+        this.lastLutMoonScale = ms;
+      }
+      const k = ms / this.lastLutMoonScale;
+      u.moonDir.value.copy(dirFromAltAz(mo.alt, mo.az));
+      u.moonAz.value = mo.az * D2R;
+      u.moonSky.value.set(mo.tint[0] * k, mo.tint[1] * k, mo.tint[2] * k);
+    } else u.moonSky.value.set(0, 0, 0);
     u.sunDir.value.copy(sd);
     u.sunAz.value = sunAz * D2R;
     u.lutScale.value = 0.2;
@@ -736,20 +926,47 @@ export class SkyScene {
     const bright = (2.5 + 14 * Math.sqrt(Math.max(0, T[1]))) * vis;
     u.sunDisk.value.set((T[0] / mx) * bright, (T[1] / mx) * bright, (T[2] / mx) * bright);
 
-    // lumières
-    this.sunLight.color.setRGB(T[0] * exposure, T[1] * exposure, T[2] * exposure);
-    this.sunLight.intensity = sunAlt > -1 ? 1 : 0;
-    this.sunLight.position.copy(sd).multiplyScalar(300);
-    this.sunLight.castShadow = sunAlt > 0.2;
-    const sky = light.sky;
+    // lumières : le Soleil, ou la Lune quand le Soleil est couché
+    const ml = moonUp && mo.light ? mo.light : null;
+    const mk = ml ? [0, 1, 2].map((k) => mo.irr * mo.tint[k]) : [0, 0, 0];
+    const Tm = ml ? ml.sun : [0, 0, 0];
+    if (sunAlt > -1 || !ml || mo.alt < -1) {
+      this.sunLight.color.setRGB(T[0] * exposure, T[1] * exposure, T[2] * exposure);
+      this.sunLight.intensity = sunAlt > -1 ? 1 : 0;
+      this.sunLight.position.copy(sd).multiplyScalar(300);
+      this.sunLight.castShadow = sunAlt > 0.2;
+    } else {
+      this.sunLight.color.setRGB(Tm[0] * mk[0] * exposure, Tm[1] * mk[1] * exposure, Tm[2] * mk[2] * exposure);
+      this.sunLight.intensity = 1;
+      this.sunLight.position.copy(dirFromAltAz(mo.alt, mo.az)).multiplyScalar(300);
+      this.sunLight.castShadow = mo.alt > 0.5;
+    }
+    const sky = [0, 1, 2].map((k) => light.sky[k] + (ml ? ml.sky[k] * mk[k] : 0));
     const E = exposure * Math.PI;
     this.hemi.color.setRGB(sky[0] * E, sky[1] * E, sky[2] * E);
-    const groundIrr = [0, 1, 2].map((k) => 0.22 * exposure * (T[k] * light.sinE + sky[k] * Math.PI));
+    const groundIrr = [0, 1, 2].map((k) => 0.22 * exposure * (T[k] * light.sinE + (ml ? Tm[k] * ml.sinE * mk[k] : 0) + sky[k] * Math.PI));
     this.hemi.groundColor.setRGB(groundIrr[0], groundIrr[1], groundIrr[2]);
 
     // brume (perspective aérienne)
-    const hz = [0, 1, 2].map((k) => (light.horizonSun[k] + light.horizonAnti[k] * 2) / 3);
+    const hz = [0, 1, 2].map((k) => (light.horizonSun[k] + light.horizonAnti[k] * 2) / 3 + (ml ? (ml.horizonSun[k] + ml.horizonAnti[k] * 2) / 3 * mk[k] : 0));
     this.fog.color.setRGB(hz[0] * exposure, hz[1] * exposure, hz[2] * exposure);
+
+    // éclat du disque lunaire
+    if (mo) {
+      const Tr = mo.trans;
+      const base = (0.12 / Math.PI) * exposure;
+      const mu = this.moonUniforms;
+      mu.radScale.value.set(base * Tr[0] * mo.tint[0], base * Tr[1] * mo.tint[1], base * Tr[2] * mo.tint[2]);
+      mu.surge.value = mo.surge;
+      const a = mo.phaseAngle * D2R;
+      mu.esScale.value = 1.0e-4 * Math.pow((1 - Math.cos(a)) / 2, 1.5);
+      const lumS = 0.2126 * mu.radScale.value.x + 0.7152 * mu.radScale.value.y + 0.0722 * mu.radScale.value.z;
+      mu.vmax.value = Math.max(1e-9, lumS * 1.3 * mo.surge * (1 + 0.5 * Math.sin(a)) + lumS * mu.esScale.value);
+      mu.radScale.value.multiplyScalar(1 / mu.vmax.value);
+      // halo visible quand la Lune est bien plus lumineuse que le ciel (la nuit)
+      const disp = Math.min(mu.vmax.value, 1.15) * Math.sqrt(Math.max(0, 1 - Math.cos(Math.PI - a)) / 2);
+      mu.glare.value = mu.vmax.value > 2 ? disp * Math.min(1, Math.log10(mu.vmax.value / 2) / 2) : 0;
+    }
 
     // étoiles
     this.lst = lst;
@@ -809,6 +1026,7 @@ export class SkyScene {
   setView(view) {
     this.view = view;
     const dome = view === 'dome';
+    this.moonView = view === 'moon';
     this.domeGroup.visible = dome;
     this.domeAmbient.intensity = dome ? 0.35 : 0;
     this.grass.visible = !dome;
@@ -842,7 +1060,19 @@ export class SkyScene {
     const freeCenter = (freeTop + freeBot) / 2;
     cam.clearViewOffset();
     let shift = 0; // décalage vertical (px) du centre de l'image
-    if (this.view === 'field') {
+    if (this.view === 'moon') {
+      // la Lune en grand, au centre de l'espace libre
+      const m = this.moon || { alt: 30, az: 180, semi: 0.259 };
+      cam.position.set(0, this.eyeHeight, 0);
+      const d = dirFromAltAz(m.alt, m.az);
+      cam.up.set(0, 1, 0);
+      cam.lookAt(cam.position.clone().add(d));
+      const rho = 0.75 * D2R * (m.semi / 0.259);
+      const Dpx = 0.74 * Math.min(W, freeBot - freeTop) * this.moonZoom;
+      cam.fov = (2 * Math.atan((Math.tan(rho) * H) / Dpx)) / D2R;
+      cam.updateProjectionMatrix();
+      shift = freeCenter - H / 2;
+    } else if (this.view === 'field') {
       cam.fov = this.look.fov;
       cam.position.set(0, this.eyeHeight, 0);
       const d = dirFromAltAz(this.look.pitch, this.look.yaw);
@@ -884,12 +1114,25 @@ export class SkyScene {
     }
     cam.updateProjectionMatrix();
     // le dôme et les étoiles suivent l'observateur en vue champ
-    const center = this.view === 'field' ? cam.position : new THREE.Vector3();
-    this.sky.position.set(center.x, this.view === 'field' ? center.y : 0, center.z);
+    const fieldLike = this.view !== 'dome';
+    const center = fieldLike ? cam.position : new THREE.Vector3();
+    this.sky.position.set(center.x, fieldLike ? center.y : 0, center.z);
     this.stars.position.copy(this.sky.position);
     this.constLines.position.copy(this.sky.position);
     this.path.position.copy(this.sky.position);
     this.hourDots.position.copy(this.sky.position);
+    this.moonPath.position.copy(this.sky.position);
+    cam.updateMatrixWorld();
+    this._updateMoonMesh();
+    // vue Lune : le paysage disparaît quand la Lune est sous l'horizon
+    const mv = this.view === 'moon';
+    const hideGround = mv && (!this.moon || this.moon.alt < 0.3);
+    this.terrain && (this.terrain.visible = !hideGround);
+    this.grass.visible = this.view === 'field' || (mv && !hideGround);
+    this.trees.visible = !hideGround;
+    this.path.visible = this.pathOn !== false && !mv;
+    this.hourDots.visible = this.pathOn !== false && !mv;
+    this.moonPath.visible = this.pathOn !== false && !mv;
   }
 
   // boîte (px) occupée à l'écran par le dôme et sa maquette

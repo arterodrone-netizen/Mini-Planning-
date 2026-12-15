@@ -16,6 +16,7 @@ import {
 import { drawMoon, loadMoonImage } from './moondraw.js';
 import { CONST_NAMES } from './skydata.js';
 import { CITIES } from './cities.js';
+import { initSolar } from './solar.js';
 
 const $ = (s) => document.querySelector(s);
 const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -692,6 +693,34 @@ function hideSheet(wrap, sh) {
   clearTimeout(wrap._ct);
   wrap._ct = setTimeout(() => { wrap.hidden = true; wrap.classList.remove('closing'); }, 260);
 }
+
+// ---------- Vue Système solaire (bouton du menu « + ») ----------
+const solar = initSolar({ getPlace: () => state.place, onExit: (v) => exitSystem(v) });
+function enterSystem() {
+  if (solar.on) return;
+  togglePlay(false);
+  setMenu(false);
+  hideHint();
+  // on part de la date et de l'heure affichées dans l'appli
+  solar.enter(localToUtc(YEAR, state.month, state.day, state.minutes, state.place.tz, Math.round(state.place.lon / 15) * 60));
+  document.body.classList.add('sys');
+  $('#btnSystem').setAttribute('aria-pressed', 'true');
+}
+function exitSystem(v) {
+  if (!solar.on) return;
+  // la date choisie revient dans les autres vues si elle est dans l'année affichée
+  const d = solar.localDate(solar.time);
+  solar.exit();
+  document.body.classList.remove('sys');
+  $('#btnSystem').setAttribute('aria-pressed', 'false');
+  setMenu(false);
+  if (d.y === YEAR && (d.m !== state.month || d.d !== state.day)) setDate(d.m, d.d, true);
+  if (v && v !== state.view) setView(v);
+  resize();
+  needUpdate = true;
+  dirty = true;
+}
+$('#btnSystem').onclick = () => (solar.on ? exitSystem() : enterSystem());
 
 // ---------- Réglages ----------
 const setWrap = $('#setSheet'), setSh = $('#setSheet .sheet');
@@ -1467,6 +1496,7 @@ function resize() {
   else sky.bottomInset = Math.min(ph, drawer.normalHeight()) + drawer.gap() + 6;
   sky.topInset = portrait ? phase.bottom + 6 : 0;
   sky.resize(w, h);
+  solar.resize();
   dirty = true;
 }
 window.addEventListener('resize', resize);
@@ -1508,6 +1538,7 @@ for (const ev of ['pointerdown', 'pointermove', 'keydown', 'wheel']) document.ad
 function frame(now) {
   const dt = Math.max(0, Math.min(0.1, (now - lastT) / 1000));
   lastT = now;
+  if (solar.on) { solar.frame(dt); requestAnimationFrame(frame); return; } // la vue 3D est en pause
   stepTween(now);
   if (state.playing) {
     if (state.view === 'moon') {

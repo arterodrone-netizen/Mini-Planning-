@@ -1,0 +1,288 @@
+// Vue « Système solaire » : le Soleil au centre, les planètes sur des orbites également espacées,
+// vues du dessus (pôle nord de l'écliptique). Dessin 2D, vue fixe ; une barre de temps sur 12 ans.
+import { PLANETS, helio, visiblePlanets } from './planets.js';
+import { moonEcliptic } from './moon.js';
+import { tzOffsetMinutes, directionName } from './astro.js';
+
+const MONTHS_SHORT = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+const DAY = 86400000;
+const SPEEDS = [{ label: '1 mois/s', d: 30.44 }, { label: '6 mois/s', d: 182.6 }, { label: '2 ans/s', d: 730.5 }];
+
+export function initSolar({ getPlace, onExit }) {
+  const $ = (s) => document.querySelector(s);
+  const view = $('#sysView'), cv = $('#sysCanvas'), g = cv.getContext('2d');
+  const top = $('#sysTop'), panel = $('#sysPanel'), track = $('#sysTrack'), thumb = $('#sysThumb');
+  const trackBg = $('#sysTrackBg'), tg = trackBg.getContext('2d');
+  const nowY = new Date().getFullYear();
+  const t0 = Date.UTC(nowY - 6, 0, 1), t1 = Date.UTC(nowY + 6, 0, 1);
+  const S = { on: false, t: Date.now(), playing: false, speed: 0, dirty: true, visKey: '', visT: 0, W: 0, H: 0, dpr: 1, bg: null, visible: new Set() };
+
+  // ---- heure locale du lieu ----
+  const offMin = (t) => { const p = getPlace(); return p.tz ? tzOffsetMinutes(p.tz, t) : Math.round(p.lon / 15) * 60; };
+  const localDate = (t) => { const d = new Date(t + offMin(t) * 60000); return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate() }; };
+
+  // ---- barre de temps « univers » ----
+  function drawTrack() {
+    const w = track.clientWidth, h = track.clientHeight;
+    if (!w || !h) return;
+    const dpr = Math.min(3, window.devicePixelRatio || 1);
+    trackBg.width = Math.round(w * dpr); trackBg.height = Math.round(h * dpr);
+    tg.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const lg = tg.createLinearGradient(0, 0, w, 0);
+    lg.addColorStop(0, '#0a1030'); lg.addColorStop(0.35, '#17123d'); lg.addColorStop(0.6, '#0d1838'); lg.addColorStop(1, '#1a0f33');
+    tg.fillStyle = lg; tg.fillRect(0, 0, w, h);
+    // nébuleuses très légères
+    let s = 11;
+    const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 5; i++) {
+      const x = rnd() * w, y = rnd() * h, r = 20 + rnd() * 40;
+      const ng = tg.createRadialGradient(x, y, 0, x, y, r);
+      const c = i % 2 ? '120,80,200' : '60,110,210';
+      ng.addColorStop(0, `rgba(${c},.28)`); ng.addColorStop(1, `rgba(${c},0)`);
+      tg.fillStyle = ng; tg.fillRect(0, 0, w, h);
+    }
+    // étoiles
+    const n = Math.round(w * 0.9);
+    for (let i = 0; i < n; i++) {
+      const x = rnd() * w, y = rnd() * h, big = rnd() < 0.06;
+      tg.fillStyle = `rgba(255,255,255,${(big ? 0.75 : 0.25) + rnd() * 0.35})`;
+      tg.beginPath(); tg.arc(x, y, big ? 0.9 + rnd() * 0.5 : 0.35 + rnd() * 0.35, 0, 7); tg.fill();
+    }
+    // années : traits fins ; aujourd'hui : petit trait doré
+    for (let y = nowY - 6; y <= nowY + 6; y++) {
+      const x = ((Date.UTC(y, 0, 1) - t0) / (t1 - t0)) * w;
+      tg.fillStyle = 'rgba(255,255,255,.18)'; tg.fillRect(x - 0.5, 0, 1, y % 2 ? h * 0.25 : h * 0.45);
+    }
+    const xn = ((Date.now() - t0) / (t1 - t0)) * w;
+    tg.fillStyle = '#ffd27a'; tg.fillRect(xn - 1, 0, 2, h);
+    // repères des années sous la barre
+    const ticks = $('#sysTicks');
+    let html = '';
+    for (let y = nowY - 6; y <= nowY + 6; y += 2) {
+      const f = (Date.UTC(y, 0, 1) - t0) / (t1 - t0);
+      html += `<span style="left:${(f * 100).toFixed(2)}%">${y}</span>`;
+    }
+    ticks.innerHTML = html;
+  }
+  function placeThumb() {
+    const f = (S.t - t0) / (t1 - t0);
+    thumb.style.left = (Math.max(0, Math.min(1, f)) * 100).toFixed(3) + '%';
+  }
+  const setT = (t) => { S.t = Math.max(t0, Math.min(t1, t)); S.dirty = true; };
+  {
+    let drag = null;
+    const at = (e) => { const r = track.getBoundingClientRect(); return t0 + Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * (t1 - t0); };
+    track.addEventListener('pointerdown', (e) => {
+      drag = e.pointerId;
+      try { track.setPointerCapture(e.pointerId); } catch (_) {}
+      thumb.classList.add('drag');
+      setT(at(e));
+    });
+    track.addEventListener('pointermove', (e) => { if (drag === e.pointerId) setT(at(e)); });
+    const end = (e) => { if (drag !== e.pointerId) return; drag = null; thumb.classList.remove('drag'); S.visT = 0; S.dirty = true; };
+    track.addEventListener('pointerup', end);
+    track.addEventListener('pointercancel', end);
+  }
+
+  // ---- lecture ----
+  const playBtn = $('#sysPlay'), speedBtn = $('#sysSpeed');
+  function setPlaying(p) {
+    S.playing = p;
+    playBtn.classList.toggle('playing', p);
+    playBtn.setAttribute('aria-label', p ? 'Pause' : 'Lecture');
+    if (!p) { S.visT = 0; S.dirty = true; }
+  }
+  playBtn.onclick = () => {
+    if (!S.playing && S.t >= t1 - DAY) setT(t0); // au bout : on repart du début
+    setPlaying(!S.playing);
+  };
+  speedBtn.onclick = () => { S.speed = (S.speed + 1) % SPEEDS.length; speedBtn.textContent = SPEEDS[S.speed].label; };
+  $('#sysDate').onclick = () => { setPlaying(false); setT(Date.now()); };
+  view.querySelectorAll('.sys-views button').forEach((b) => { b.onclick = () => onExit(b.dataset.v); });
+
+  // ---- planètes visibles cette nuit-là, depuis le lieu choisi ----
+  function updateVisible(force) {
+    const ld = localDate(S.t);
+    const p = getPlace();
+    const key = ld.y + '-' + ld.m + '-' + ld.d + '|' + p.lat + ',' + p.lon;
+    const now = performance.now();
+    if (key === S.visKey) return;
+    if (!force && now - S.visT < 180) return; // pendant la lecture : quelques fois par seconde suffisent
+    S.visKey = key; S.visT = now;
+    const res = visiblePlanets(ld.y, ld.m, ld.d, p);
+    S.visible = new Set(res.list.map((x) => x.id));
+    $('#sysWhere').textContent = `à l’œil nu, la nuit du ${ld.d} ${MONTHS_SHORT[ld.m - 1]} ${ld.y} · ${p.name || 'lieu choisi'}`;
+    const ul = $('#sysList');
+    if (res.noNight) ul.innerHTML = '<li class="none">Pas de nuit noire ce jour-là à cet endroit</li>';
+    else if (!res.list.length) ul.innerHTML = '<li class="none">Aucune planète visible cette nuit-là</li>';
+    else ul.innerHTML = res.list.map((x) => `<li><i style="background:${x.color}"></i><b>${x.name}</b><span>${x.when} · ${directionName(x.az).toLowerCase()}</span><em>${x.single ? 'vers ' + x.from : x.from + '–' + x.to}</em></li>`).join('');
+  }
+
+  // ---- dessin ----
+  function resize() {
+    const W = window.innerWidth, H = window.innerHeight, dpr = Math.min(3, window.devicePixelRatio || 1);
+    if (W === S.W && H === S.H && dpr === S.dpr) return;
+    S.W = W; S.H = H; S.dpr = dpr;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    // fond étoilé, calculé une fois
+    const bg = document.createElement('canvas');
+    bg.width = cv.width; bg.height = cv.height;
+    const b = bg.getContext('2d');
+    b.setTransform(dpr, 0, 0, dpr, 0, 0);
+    b.fillStyle = '#03050b'; b.fillRect(0, 0, W, H);
+    let s = 7;
+    const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    const n = Math.round((W * H) / 900);
+    for (let i = 0; i < n; i++) {
+      b.fillStyle = `rgba(255,255,255,${0.12 + rnd() * 0.45})`;
+      b.beginPath(); b.arc(rnd() * W, rnd() * H, 0.25 + rnd() * 0.7, 0, 7); b.fill();
+    }
+    S.bg = bg;
+    drawTrack();
+    S.dirty = true;
+  }
+  const shade = (hex, k) => {
+    const n = parseInt(hex.slice(1), 16);
+    const f = (v) => Math.round(Math.min(255, k >= 0 ? v + (255 - v) * k : v * (1 + k)));
+    return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`;
+  };
+  function draw() {
+    const { W, H, dpr } = S;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.drawImage(S.bg, 0, 0);
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const tr = top.getBoundingClientRect(), pr = panel.getBoundingClientRect();
+    let cx, cy, rMax;
+    if (pr.right < W * 0.6 && tr.right < W * 0.6) {
+      // paysage : les cadres à gauche, le système solaire à droite sur toute la hauteur
+      const x0 = Math.max(tr.right, pr.right);
+      cx = (x0 + W) / 2; cy = H / 2;
+      rMax = Math.max(60, Math.min((W - x0) / 2 - 22, H / 2 - 14));
+    } else {
+      cx = W / 2; cy = (tr.bottom + pr.top) / 2;
+      rMax = Math.max(60, Math.min(W / 2 - 22, (pr.top - tr.bottom) / 2 - 14));
+    }
+    const k = Math.min(1.25, rMax / 170);
+    const sunR = 9 * k, r0 = sunR + 15 * k;
+    const R = (i) => r0 + (i * (rMax - r0)) / (PLANETS.length - 1);
+    const ang = (p) => Math.atan2(p.y, p.x);
+    const P = (i, a) => [cx + R(i) * Math.cos(a), cy - R(i) * Math.sin(a)];
+    // orbites
+    g.lineWidth = 1;
+    PLANETS.forEach((p, i) => {
+      g.strokeStyle = p.id === 'earth' ? 'rgba(110,160,255,.28)' : 'rgba(160,180,230,.15)';
+      g.beginPath(); g.arc(cx, cy, R(i), 0, 7); g.stroke();
+    });
+    // traînées : le chemin parcouru ces derniers mois (Mercure file, Neptune bouge à peine)
+    const pos = PLANETS.map((p) => helio(p.id, S.t));
+    PLANETS.forEach((p, i) => {
+      // au plus la moitié de l'orbite (sinon Mercure dessine un anneau complet)
+      const period = 365.25 * Math.pow(Math.hypot(pos[i].x, pos[i].y), 1.5);
+      const span = Math.min(150, period * 0.45) * DAY, N = 28;
+      let prev = null;
+      g.lineWidth = 2 * Math.min(1.2, k);
+      g.strokeStyle = p.color;
+      for (let j = 0; j <= N; j++) {
+        const a = ang(helio(p.id, S.t - (span * j) / N));
+        if (prev != null) {
+          let a0 = prev, a1 = a;
+          // trace l'arc dans le sens du mouvement, sans faire le tour par l'autre côté
+          if (a1 > a0) a1 -= Math.PI * 2;
+          if (a0 - a1 > Math.PI) break;
+          g.globalAlpha = 0.55 * (1 - j / N);
+          g.beginPath(); g.arc(cx, cy, R(i), -a0, -a1, false); g.stroke();
+        }
+        prev = a;
+      }
+      g.globalAlpha = 1;
+    });
+    // le Soleil, avec son halo
+    const halo = g.createRadialGradient(cx, cy, 0, cx, cy, sunR * 3.4);
+    halo.addColorStop(0, 'rgba(255,236,170,.9)'); halo.addColorStop(0.3, 'rgba(255,190,80,.45)'); halo.addColorStop(1, 'rgba(255,150,40,0)');
+    g.fillStyle = halo; g.beginPath(); g.arc(cx, cy, sunR * 3.4, 0, 7); g.fill();
+    const sg = g.createRadialGradient(cx - sunR * 0.3, cy - sunR * 0.3, 0, cx, cy, sunR);
+    sg.addColorStop(0, '#fffbe8'); sg.addColorStop(0.6, '#ffd65e'); sg.addColorStop(1, '#ffaa33');
+    g.fillStyle = sg; g.beginPath(); g.arc(cx, cy, sunR, 0, 7); g.fill();
+    // planètes : éclairées du côté du Soleil, sans halo
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = `600 ${Math.round(10.5 + k)}px -apple-system, system-ui, sans-serif`;
+    PLANETS.forEach((p, i) => {
+      const a = ang(pos[i]);
+      const [x, y] = P(i, a);
+      const r = p.size * k;
+      const ux = Math.cos(a), uy = -Math.sin(a);
+      if (p.id === 'saturn') { // anneaux : la moitié arrière d'abord
+        g.strokeStyle = 'rgba(235,220,170,.75)'; g.lineWidth = 1.6 * k;
+        g.beginPath(); g.ellipse(x, y, r * 2.1, r * 0.75, -0.45, Math.PI, Math.PI * 2); g.stroke();
+      }
+      const pg = g.createRadialGradient(x - ux * r * 0.55, y - uy * r * 0.55, r * 0.1, x, y, r * 1.15);
+      pg.addColorStop(0, shade(p.color, 0.35)); pg.addColorStop(0.55, p.color); pg.addColorStop(1, shade(p.color, -0.8));
+      g.fillStyle = pg; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+      if (p.id === 'saturn') {
+        g.beginPath(); g.ellipse(x, y, r * 2.1, r * 0.75, -0.45, 0, Math.PI); g.stroke();
+      }
+      if (p.id === 'jupiter') { // bandes
+        g.save(); g.beginPath(); g.arc(x, y, r, 0, 7); g.clip();
+        g.fillStyle = 'rgba(150,100,60,.35)'; g.fillRect(x - r, y - r * 0.35, 2 * r, r * 0.22); g.fillRect(x - r, y + r * 0.2, 2 * r, r * 0.18);
+        g.restore();
+      }
+      if (p.id === 'earth') { // la Lune, toute petite
+        const ml = moonEcliptic(S.t).lon * Math.PI / 180;
+        const d = r + 5 * k;
+        g.fillStyle = '#d9d9d9'; g.beginPath(); g.arc(x + d * Math.cos(ml), y - d * Math.sin(ml), 1.5 * Math.max(1, k), 0, 7); g.fill();
+      }
+      // nom : vers l'extérieur de l'orbite ; doré si on peut la voir cette nuit-là
+      const lo = p.id === 'saturn' ? r * 2.1 + 8 * k : r + 9 * k;
+      const tw = g.measureText(p.name).width;
+      const clampX = (v) => Math.max(tw / 2 + 6, Math.min(W - tw / 2 - 6, v));
+      const want = x + ux * (lo + Math.abs(ux) * tw * 0.35);
+      let lx = clampX(want), ly = y + uy * lo;
+      // près du bord de l'écran : le nom passe au-dessus de la planète plutôt que dessus
+      if (Math.abs(lx - want) > 2) { lx = clampX(x); ly = y - (p.id === 'saturn' ? r * 1.2 : r) - 9 * k; }
+      g.fillStyle = p.id === 'earth' ? '#8fb8ff' : S.visible.has(p.id) ? '#ffd27a' : 'rgba(255,255,255,.82)';
+      g.shadowColor = 'rgba(0,0,0,.9)'; g.shadowBlur = 4;
+      g.fillText(p.name, lx, ly);
+      g.shadowBlur = 0;
+    });
+    // date affichée
+    const ld = localDate(S.t);
+    $('#sysDateT').textContent = `${ld.d} ${MONTHS_SHORT[ld.m - 1]} ${ld.y}`;
+    const today = localDate(Date.now());
+    $('#sysDateS').textContent = ld.y === today.y && ld.m === today.m && ld.d === today.d ? 'Aujourd’hui' : 'Touche pour revenir à aujourd’hui';
+    placeThumb();
+  }
+
+  return {
+    get on() { return S.on; },
+    get time() { return S.t; },
+    localDate,
+    enter(t) {
+      S.on = true;
+      view.hidden = false;
+      setPlaying(false);
+      setT(t);
+      S.visKey = '';
+      resize();
+      updateVisible(true);
+      S.dirty = true;
+    },
+    exit() {
+      S.on = false;
+      setPlaying(false);
+      view.hidden = true;
+    },
+    resize() { if (S.on) { S.W = 0; resize(); } },
+    frame(dt) {
+      if (!S.on) return;
+      if (S.playing) {
+        const t = S.t + dt * SPEEDS[S.speed].d * DAY;
+        if (t >= t1) { setT(t1); setPlaying(false); } else setT(t);
+      }
+      if (S.dirty) {
+        S.dirty = false;
+        updateVisible(!S.playing);
+        draw();
+      }
+    },
+  };
+}

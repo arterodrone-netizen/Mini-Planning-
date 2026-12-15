@@ -366,6 +366,52 @@ body:not(.ready) .panel,body:not(.ready) .top{opacity:0}
   .toolmore>.tool{transform:translateY(-14px) scale(.6)}
   .top{width:min(400px,calc(100vw - 250px))}
 }
+
+/* ---- vue Système solaire ---- */
+#sysView{position:fixed;inset:0;z-index:3;background:#03050b;touch-action:none;-webkit-user-select:none;user-select:none}
+#sysView[hidden]{display:none}
+#sysCanvas{position:absolute;inset:0;width:100%;height:100%}
+body.sys .top,body.sys .phasebar,body.sys .panel,body.sys #labels,body.sys #hint,body.sys #moonNote,body.sys #scrubTip{visibility:hidden!important;pointer-events:none!important}
+body.sys #btnSun,body.sys #btnMoon,body.sys #btnTint,body.sys #btnClouds,body.sys #btnPath,body.sys #btnStars,body.sys #btnLines{display:none}
+body.sys .tools{top:calc(8px + var(--st))}
+#btnSystem[aria-pressed=true]{color:#ffd27a}
+.sys-top{position:absolute;left:calc(10px + var(--sl));right:calc(64px + var(--sr));top:calc(8px + var(--st));border-radius:18px;padding:10px 14px 11px;max-width:460px}
+.sys-top h3{margin:0;font-size:15.5px;line-height:1.2;font-weight:700;letter-spacing:-.1px}
+.sys-top small{display:block;font-size:11.5px;color:var(--soft);margin-top:2px}
+.sys-top ul{list-style:none;padding:0;margin:7px 0 0;display:flex;flex-direction:column;gap:5px}
+.sys-top li{display:grid;grid-template-columns:8px 64px minmax(0,1fr) auto;align-items:center;gap:0 7px;font-size:12px;color:var(--soft)}
+.sys-top li i{width:8px;height:8px;border-radius:50%}
+.sys-top li b{color:#ffd27a;font-weight:650;font-size:13.5px;white-space:nowrap}
+.sys-top li span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sys-top li em{font-style:normal;font-variant-numeric:tabular-nums;color:var(--dim,rgba(255,255,255,.55));font-size:11.5px}
+.sys-top li.none{display:block;color:var(--soft)}
+.sys-panel{position:absolute;left:calc(8px + var(--sl));right:calc(8px + var(--sr));bottom:8px;border-radius:24px;padding:12px 14px max(12px,calc(var(--sb) - 6px));max-width:720px;margin:0 auto}
+.sys-row{display:flex;align-items:center;gap:12px}
+.sysplay{width:46px;height:46px;border-radius:50%;flex:none;display:grid;place-items:center;background:linear-gradient(135deg,var(--sun),var(--sun2));color:#2a1500;box-shadow:0 4px 14px rgba(255,140,50,.4)}
+.sysplay .pause,.sysplay.playing .play{display:none}.sysplay.playing .pause{display:block}
+.sysdate{flex:1;min-width:0;text-align:left;padding:0}
+.sysdate:active:not(:disabled){transform:none;box-shadow:none}
+.sysdate b{display:block;font-size:24px;font-weight:700;letter-spacing:-.4px;font-variant-numeric:tabular-nums}
+.sysdate small{display:block;font-size:11.5px;color:var(--soft);margin-top:1px}
+.sysspeed{flex:none;padding:7px 10px;border-radius:11px;background:rgba(255,255,255,.1);font-size:13px;font-weight:650}
+.sys-track{position:relative;height:24px;margin:14px 2px 0;border-radius:12px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);touch-action:none;cursor:pointer}
+#sysTrackBg{position:absolute;inset:0;width:100%;height:100%;border-radius:12px}
+.sys-thumb{position:absolute;top:50%;left:50%;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;border:3px solid #fff;background:radial-gradient(circle at 35% 35%,#e8f0ff 0,#8fb3ff 45%,#3b5fc4 100%);box-shadow:0 2px 10px rgba(0,0,0,.5);transition:transform .15s cubic-bezier(.3,1.6,.5,1);pointer-events:none}
+.sys-thumb.drag{transform:scale(1.15)}
+.sys-ticks{position:relative;height:16px;margin:5px 2px 0;font-size:10.5px;color:var(--soft);font-variant-numeric:tabular-nums}
+.sys-ticks span{position:absolute;top:0;transform:translateX(-50%)}
+.sys-ticks span:first-child{transform:none}.sys-ticks span:last-child{transform:translateX(-100%)}
+.sys-views{display:flex;gap:6px;margin-top:10px}
+.sys-views button{flex:1;height:32px;border-radius:11px;background:rgba(255,255,255,.08);border:1px solid var(--line);font-size:13px;font-weight:600;color:var(--soft)}
+@media (orientation:landscape) and (max-height:560px){
+  .sys-top{right:auto;width:min(380px,46vw);padding:8px 12px 9px}
+  .sys-top ul{margin-top:5px;gap:3px}
+  .sys-panel{right:auto;left:calc(8px + var(--sl));width:min(400px,46vw);margin:0;padding:10px 12px max(10px,calc(var(--sb) - 6px))}
+  .sysdate b{font-size:21px}
+  .sys-track{margin-top:10px}
+  .sys-views{margin-top:6px}
+  .sys-views button{height:28px}
+}
 </style>
 </head>
 <body data-view="field">
@@ -413,7 +459,26 @@ body:not(.ready) .panel,body:not(.ready) .top{opacity:0}
     <button id="btnLines" class="tool glass" aria-pressed="true" aria-label="Constellations" title="Constellations">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 18l5-6 6 2 5-9"/><circle cx="4" cy="18" r="2" fill="currentColor"/><circle cx="9" cy="12" r="1.6" fill="currentColor"/><circle cx="15" cy="14" r="1.6" fill="currentColor"/><circle cx="20" cy="5" r="2" fill="currentColor"/></svg>
     </button>
+    <button id="btnSystem" class="tool glass" aria-pressed="false" aria-label="Système solaire" title="Système solaire" data-ic="system"></button>
     <button id="btnSettings" class="tool glass" aria-label="Réglages" title="Réglages" data-ic="gear"></button>
+  </div>
+</div>
+
+<div id="sysView" hidden>
+  <canvas id="sysCanvas" aria-label="Système solaire vu du dessus"></canvas>
+  <div class="sys-top glass" id="sysTop"><h3>Planètes visibles</h3><small id="sysWhere"></small><ul id="sysList"></ul></div>
+  <div class="sys-panel glass" id="sysPanel">
+    <div class="sys-row">
+      <button id="sysPlay" class="sysplay" aria-label="Lecture">
+        <svg class="play" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>
+        <svg class="pause" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4.5" height="16" rx="1.2"/><rect x="13.5" y="4" width="4.5" height="16" rx="1.2"/></svg>
+      </button>
+      <button id="sysDate" class="sysdate" aria-label="Revenir à aujourd’hui"><b id="sysDateT">—</b><small id="sysDateS"></small></button>
+      <button id="sysSpeed" class="sysspeed" aria-label="Vitesse de lecture">1 mois/s</button>
+    </div>
+    <div class="sys-track" id="sysTrack"><canvas id="sysTrackBg"></canvas><div class="sys-thumb" id="sysThumb"></div></div>
+    <div class="sys-ticks" id="sysTicks"></div>
+    <div class="sys-views" role="group" aria-label="Revenir à une vue"><button data-v="field">Champ</button><button data-v="dome">Dôme</button><button data-v="moon">Lune</button></div>
   </div>
 </div>
 
@@ -487,7 +552,7 @@ body:not(.ready) .panel,body:not(.ready) .top{opacity:0}
     <section class="moononly"><h4>Phases à venir</h4><div class="tl" id="tlPhases"></div></section>
     <section class="moononly"><h4>Distance et taille</h4><div class="tl" id="tlDist"></div></section>
     <section class="moononly"><h4>Lunaison</h4><div class="tl" id="tlLun"></div></section>
-    <p class="note"><span class="sunonly">Heures calculées pour un horizon dégagé, en heure locale du lieu.<br></span><span class="moononly">Heures en heure locale du lieu, pour un horizon dégagé.<br></span>Sun Visualizer · version 16<br>Carte de la Lune : NASA / LRO</p>
+    <p class="note"><span class="sunonly">Heures calculées pour un horizon dégagé, en heure locale du lieu.<br></span><span class="moononly">Heures en heure locale du lieu, pour un horizon dégagé.<br></span>Sun Visualizer · version 17<br>Carte de la Lune : NASA / LRO</p>
   </div>
 </div>
 
@@ -541,6 +606,6 @@ body:not(.ready) .panel,body:not(.ready) .top{opacity:0}
 
 <div id="fatal" hidden><div><h2><i data-ic="sun"></i> Sun Visualizer</h2><p>Ton navigateur ne prend pas en charge l'affichage 3D (WebGL 2). Essaie avec Safari ou Chrome à jour.</p></div></div>
 
-<script type="module" src="app.js?v=16"></script>
+<script type="module" src="app.js?v=17"></script>
 </body>
 </html>

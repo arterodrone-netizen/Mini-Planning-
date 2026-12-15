@@ -50,6 +50,14 @@ supposé parfaitement dégagé : pas de nuages ni de pollution.
 - Flèches de date : la date et le ciel suivent immédiatement ; le calcul complet de la journée attend la fin des appuis. Décalages horaires mémorisés (Intl est lent sur Safari).
 - Nuages : recalculés seulement si le ciel change vraiment ; l'affinage à l'arrêt attend qu'on ne touche plus l'écran et se fait par petites images (1/9 ou 1/16 des points) recopiées dans l'image finale, au lieu d'un motif en damier qui coûtait une image entière à chaque passe ; calcul léger pendant le mouvement.
 
+## Version 17 (système solaire)
+
+- Nouveau bouton « Système solaire » dans le menu « + » : le Soleil au centre (avec son halo), les huit planètes sur des orbites également espacées, vues du dessus, sans halo ; une petite traînée montre le chemin parcouru ces derniers mois ; la Lune tourne autour de la Terre.
+- Positions par les éléments képlériens moyens du JPL (vérifiées sur les oppositions de Mars, Jupiter et Saturne et l'élongation de Vénus).
+- En haut : « Planètes visibles », la liste des planètes visibles à l'œil nu la nuit choisie depuis le lieu de l'appli (moment de la nuit, direction, heures). Les planètes visibles ont leur nom en doré sur le dessin.
+- En bas : barre de temps « univers » étoilée sur 12 ans (6 ans avant, 6 ans après), lecture à 1 mois/s, 6 mois/s ou 2 ans/s ; toucher la date revient à aujourd'hui ; Champ / Dôme / Lune pour revenir aux autres vues (la date suit si elle est dans l'année en cours).
+- La vue 3D est en pause pendant ce mode (économie de batterie). Mise en page adaptée au paysage.
+
 ## Version 16 (appuis rapides)
 
 - Feuilles (date, nuages, réglages) : pendant leur fermeture, le fond ne capte plus les appuis. Avant, il avalait les appuis rapides qui suivaient et repoussait sa disparition à chaque appui : les boutons semblaient bloqués.

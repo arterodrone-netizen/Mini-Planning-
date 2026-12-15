@@ -231,6 +231,7 @@ body[data-view=moon] #time{font-size:26px;white-space:nowrap}
 /* ---- feuille de date ---- */
 #dateSheet,.sheetwrap{position:fixed;inset:0;z-index:20;background:rgba(5,8,16,0);transition:background .25s;display:flex;align-items:flex-end;justify-content:center}
 #dateSheet.open,.sheetwrap.open{background:rgba(5,8,16,.45)}
+#dateSheet.closing,.sheetwrap.closing{pointer-events:none}
 .sheetwrap.open .sheet{transform:none}
 .sheet .close{width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.1);display:grid;place-items:center}
 .sheet .close .ic,#sheetClose .ic{width:16px;height:16px}
@@ -486,7 +487,7 @@ body:not(.ready) .panel,body:not(.ready) .top{opacity:0}
     <section class="moononly"><h4>Phases à venir</h4><div class="tl" id="tlPhases"></div></section>
     <section class="moononly"><h4>Distance et taille</h4><div class="tl" id="tlDist"></div></section>
     <section class="moononly"><h4>Lunaison</h4><div class="tl" id="tlLun"></div></section>
-    <p class="note"><span class="sunonly">Heures calculées pour un horizon dégagé, en heure locale du lieu.<br></span><span class="moononly">Heures en heure locale du lieu, pour un horizon dégagé.<br></span>Sun Visualizer · version 15<br>Carte de la Lune : NASA / LRO</p>
+    <p class="note"><span class="sunonly">Heures calculées pour un horizon dégagé, en heure locale du lieu.<br></span><span class="moononly">Heures en heure locale du lieu, pour un horizon dégagé.<br></span>Sun Visualizer · version 16<br>Carte de la Lune : NASA / LRO</p>
   </div>
 </div>
 
@@ -540,6 +541,6 @@ body:not(.ready) .panel,body:not(.ready) .top{opacity:0}
 
 <div id="fatal" hidden><div><h2><i data-ic="sun"></i> Sun Visualizer</h2><p>Ton navigateur ne prend pas en charge l'affichage 3D (WebGL 2). Essaie avec Safari ou Chrome à jour.</p></div></div>
 
-<script type="module" src="app.js?v=15"></script>
+<script type="module" src="app.js?v=16"></script>
 </body>
 </html>

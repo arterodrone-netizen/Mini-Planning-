@@ -50,6 +50,14 @@ supposé parfaitement dégagé : pas de nuages ni de pollution.
 - Flèches de date : la date et le ciel suivent immédiatement ; le calcul complet de la journée attend la fin des appuis. Décalages horaires mémorisés (Intl est lent sur Safari).
 - Nuages : recalculés seulement si le ciel change vraiment ; l'affinage à l'arrêt attend qu'on ne touche plus l'écran et se fait par petites images (1/9 ou 1/16 des points) recopiées dans l'image finale, au lieu d'un motif en damier qui coûtait une image entière à chaque passe ; calcul léger pendant le mouvement.
 
+## Version 16 (appuis rapides)
+
+- Feuilles (date, nuages, réglages) : pendant leur fermeture, le fond ne capte plus les appuis. Avant, il avalait les appuis rapides qui suivaient et repoussait sa disparition à chaque appui : les boutons semblaient bloqués.
+- Shaders compilés à l'avance après le démarrage, quand l'écran est au repos (vue dôme, trajectoire, Lune, Soleil levé ou couché, nuages, bruit 3D des nuages) : plus de compilation au premier usage, qui figeait l'iPhone.
+- Nuages : la mesure de lumière à travers les nuages est lue de façon asynchrone (une lecture directe faisait attendre le GPU, 60 à 80 ms à chaque changement) ; la résolution des nuages change par paliers, au plus toutes les 1,5 s (plus de réallocation d'images à chaque image).
+- La toile n'est plus réinitialisée à chaque changement de vue si sa taille ne change pas.
+- Choix des nuages : les cartes sont mises à jour au lieu d'être reconstruites à chaque appui.
+
 ## Développement
 
 Les sources sont dans `src/`, le fichier `app.js` est généré :

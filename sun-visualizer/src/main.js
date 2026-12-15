@@ -671,25 +671,38 @@ function syncMoreDot() {
   btnMore.classList.toggle('has', has);
 }
 
+// ---------- Feuilles (date, nuages, réglages) ----------
+// pendant la fermeture, le fond devient transparent aux appuis : sinon il avale les appuis rapides qui suivent
+function showSheet(wrap) {
+  clearTimeout(wrap._ct);
+  wrap._want = true;
+  wrap.classList.remove('closing');
+  wrap.hidden = false;
+  requestAnimationFrame(() => { if (wrap._want) wrap.classList.add('open'); });
+}
+function hideSheet(wrap, sh) {
+  sh.style.transform = '';
+  sh.style.transition = '';
+  sh.classList.remove('dragging');
+  wrap.style.background = '';
+  wrap.classList.remove('open');
+  if (!wrap._want) return; // déjà en train de se fermer
+  wrap._want = false;
+  wrap.classList.add('closing');
+  clearTimeout(wrap._ct);
+  wrap._ct = setTimeout(() => { wrap.hidden = true; wrap.classList.remove('closing'); }, 260);
+}
+
 // ---------- Réglages ----------
 const setWrap = $('#setSheet'), setSh = $('#setSheet .sheet');
-let setCloseTimer = 0;
 function openSettings() {
-  clearTimeout(setCloseTimer);
   $('#setGhost').checked = state.ghost;
   $('#setNightPath').checked = state.nightPath;
   $('#setBiome').checked = state.biomeOn;
   syncSettings();
-  setWrap.hidden = false;
-  requestAnimationFrame(() => setWrap.classList.add('open'));
+  showSheet(setWrap);
 }
-function closeSettings() {
-  setSh.style.transform = '';
-  setWrap.classList.remove('open');
-  setWrap.style.background = '';
-  clearTimeout(setCloseTimer);
-  setCloseTimer = setTimeout(() => (setWrap.hidden = true), 260);
-}
+function closeSettings() { hideSheet(setWrap, setSh); }
 $('#btnSettings').onclick = openSettings;
 $('#setSheet .close').onclick = closeSettings;
 setWrap.addEventListener('click', (e) => { if (e.target === setWrap) closeSettings(); });
@@ -1129,21 +1142,10 @@ function updateMoonPageLive() {
 // ---------- Date ----------
 const sheet = $('#dateSheet');
 function openDate() {
-  clearTimeout(closeTimer);
   renderDateSheet();
-  sheet.hidden = false;
-  requestAnimationFrame(() => sheet.classList.add('open'));
+  showSheet(sheet);
 }
-let closeTimer = 0;
-function closeDate() {
-  const sh = $('.sheet');
-  sh.style.transform = '';
-  sh.style.transition = '';
-  sheet.classList.remove('open');
-  sheet.style.background = '';
-  clearTimeout(closeTimer);
-  closeTimer = setTimeout(() => (sheet.hidden = true), 260);
-}
+function closeDate() { hideSheet(sheet, $('#dateSheet .sheet')); }
 // poignée d'une feuille : un appui ferme, un glissé vers le bas suit le doigt
 function attachSheetDrag(wrap, sh, handles, close) {
   let d = null;
@@ -1190,20 +1192,11 @@ attachSheetDrag(sheet, $('#dateSheet .sheet'), [$('#sheetGrab'), $('#dateSheet .
 
 // ---------- Nuages : fenêtre de choix ----------
 const cloudWrap = $('#cloudSheet'), cloudSh = $('#cloudSheet .sheet');
-let cloudCloseTimer = 0;
 function openClouds() {
-  clearTimeout(cloudCloseTimer);
   renderCloudGrid();
-  cloudWrap.hidden = false;
-  requestAnimationFrame(() => cloudWrap.classList.add('open'));
+  showSheet(cloudWrap);
 }
-function closeClouds() {
-  cloudSh.style.transform = '';
-  cloudWrap.classList.remove('open');
-  cloudWrap.style.background = '';
-  clearTimeout(cloudCloseTimer);
-  cloudCloseTimer = setTimeout(() => (cloudWrap.hidden = true), 260);
-}
+function closeClouds() { hideSheet(cloudWrap, cloudSh); }
 attachSheetDrag(cloudWrap, cloudSh, [$('#cloudSheet .grab'), $('#cloudSheet header')], closeClouds);
 attachSheetDrag(setWrap, setSh, [$('#setSheet .grab'), $('#setSheet header')], closeSettings);
 $('#cloudSheet .close').onclick = closeClouds;
@@ -1227,7 +1220,13 @@ $('#cloudGrid').addEventListener('click', (e) => {
   const id = b.dataset.c;
   if (id === 'none') state.clouds = {};
   else state.clouds = { ...state.clouds, [id]: !state.clouds[id] };
-  renderCloudGrid();
+  // on met juste à jour les cartes (reconstruire toutes les illustrations à chaque appui est lent)
+  const none = !cloudsOn();
+  $('#cloudGrid').querySelectorAll('.ccard').forEach((c) => {
+    const on = c.dataset.c === 'none' ? none : !!state.clouds[c.dataset.c];
+    c.classList.toggle('on', on);
+    if (c.dataset.c !== 'none') c.setAttribute('aria-pressed', on);
+  });
   syncCloudBtn();
   save();
   update();
@@ -1527,8 +1526,11 @@ function frame(now) {
     placeLabels();
     dirty = false;
   }
+  // après le démarrage : préparation des shaders, une étape par image quand l'écran est au repos
+  if (now > warmAt && sky.warmStep()) dirty = true;
   requestAnimationFrame(frame);
 }
+const warmAt = performance.now() + 1200;
 
 // ---------- Démarrage ----------
 fillIcons();

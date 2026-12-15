@@ -409,6 +409,7 @@ void main() {
 
 // ---------- Classe principale ----------
 export class SkyScene {
+  static CLOUD_LEVELS = [0.34, 0.42, 0.5, 0.56, 0.6];
   constructor(canvas) {
     this.canvas = canvas;
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
@@ -1302,6 +1303,61 @@ export class SkyScene {
     this.cshT = 0;
   }
 
+  // compile à l'avance tous les shaders (et leurs variantes) : sinon l'iPhone les compile au premier usage
+  // (dôme, trajectoire, Lune, nuages, Soleil qui se lève…) et l'écran se fige pendant ce temps.
+  // Une étape par image, seulement quand l'utilisateur ne touche pas l'écran.
+  warmStep() {
+    if (this._warmDone) return false;
+    if (performance.now() - (this.lastInput || 0) < 400) return false;
+    const r = this.renderer;
+    if (!this._warmQ) {
+      const mk = (o) => new THREE.WebGLRenderTarget(4, 4, Object.assign({ depthBuffer: false }, o));
+      const half = { type: THREE.HalfFloatType, format: THREE.RGBAFormat };
+      const T = this._warmRT = {
+        main: new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }),
+        half: mk(half), byte: mk({ type: THREE.UnsignedByteType, format: THREE.RGBAFormat }),
+      };
+      const scenePass = (dome, cast) => () => {
+        const sv = { fog: this.scene.fog, side: this.skyMat.side, tr: this.skyMat.transparent, cast: this.sunLight.castShadow, vis: [] };
+        this.scene.traverse((o) => { if (!o.visible) { sv.vis.push(o); o.visible = true; } });
+        this.scene.fog = dome ? null : this.fog;
+        this.skyMat.side = dome ? THREE.FrontSide : THREE.BackSide;
+        this.skyMat.transparent = dome;
+        this.sunLight.castShadow = cast;
+        if (cast) r.shadowMap.needsUpdate = true;
+        r.setRenderTarget(T.main);
+        r.compile(this.scene, this.camera); // tout, même hors du champ de la caméra
+        r.render(this.scene, this.camera);
+        sv.vis.forEach((o) => (o.visible = false));
+        this.scene.fog = sv.fog; this.skyMat.side = sv.side; this.skyMat.transparent = sv.tr; this.sunLight.castShadow = sv.cast;
+        this.skyMat.needsUpdate = true;
+        this.shadowDirty = true;
+      };
+      const quad = (sc, rt, before, after) => () => { before && before(); r.setRenderTarget(rt); const ac = r.autoClear; r.autoClear = !after; r.render(sc, this.lutCam); r.autoClear = ac; after && after(); };
+      const cm = this.cloudMat;
+      this._warmQ = [
+        scenePass(false, true), scenePass(false, false), scenePass(true, true), scenePass(true, false),
+        quad(this.cloudScene, T.half, () => (cm.blending = THREE.NoBlending)),
+        quad(this.cloudScene, T.byte, () => { cm.uniforms.shMode.value = 1; }, null),
+        () => { cm.uniforms.shMode.value = 0; },
+        quad(this.scatterScene, T.half, () => { this.scatterMat.uniforms.tex.value = T.byte.texture; }, () => {}),
+        quad(this.shaftScene, T.byte, () => { this.shaftMat.uniforms.cTex.value = T.half.texture; }),
+        // le bruit 3D des nuages : prêt avant le premier appui sur un type de nuage
+        () => this._makeNoise(),
+      ];
+      this._warmQ = this._warmQ.map((f) => () => { const prev = r.getRenderTarget(); f(); r.setRenderTarget(prev); });
+    }
+    const f = this._warmQ.shift();
+    if (f) f();
+    if (!this._warmQ.length) {
+      this._warmDone = true;
+      Object.values(this._warmRT).forEach((t) => t.dispose());
+      this._warmRT = null;
+      this.cloudSig = null;
+    }
+    return true;
+  }
+
   refineReady() {
     const n = performance.now();
     return this.refining && n - (this.lastInput || 0) > 600 && n - (this._cloudLast || 0) > 350;
@@ -1427,6 +1483,8 @@ export class SkyScene {
   }
 
   // sonde : lumière directe qui traverse les nuages et lumière moyenne du ciel nuageux
+  // lecture asynchrone : une lecture directe obligerait le processeur à attendre la fin du travail du GPU
+  // (60 à 80 ms bloqués à chaque changement sur iPhone). Le résultat arrive une ou deux images plus tard.
   _cloudProbe() {
     const r = this.renderer;
     const prev = r.getRenderTarget();
@@ -1434,10 +1492,29 @@ export class SkyScene {
     u.probe.value = 1;
     r.setRenderTarget(this.probeRT);
     r.render(this.cloudScene, this.lutCam);
-    r.readRenderTargetPixels(this.probeRT, 0, 0, 9, 1, this.probeBuf);
+    const sync = !this._probedOnce || !r.readRenderTargetPixelsAsync;
+    this.probe.t = performance.now();
+    if (sync) {
+      r.readRenderTargetPixels(this.probeRT, 0, 0, 9, 1, this.probeBuf);
+      this._probedOnce = true;
+      this._probeDecode(this.probeBuf);
+    } else if (!this._probeBusy) {
+      this._probeBusy = true;
+      const buf = new Uint8Array(9 * 4);
+      r.readRenderTargetPixelsAsync(this.probeRT, 0, 0, 9, 1, buf).then(() => {
+        this._probeBusy = false;
+        if (!this.cloudsActive) return;
+        const old = this.probe;
+        this._probeDecode(buf);
+        const P = this.probe;
+        const d = Math.max(Math.abs(P.T - old.T), Math.abs(P.avgT - old.avgT), ...P.avgC.map((c, k) => Math.abs(c - old.avgC[k]) / Math.max(1e-4, old.avgC[k] + c)));
+        if (d > 0.003) this.resky = true; // le ciel est recalculé avec la nouvelle mesure
+      }, () => { this._probeBusy = false; });
+    } else this.probePending = true;
     r.setRenderTarget(prev);
     u.probe.value = 0;
-    const b = this.probeBuf;
+  }
+  _probeDecode(b) {
     const dec = (v) => { const x = Math.min(v / 255, 0.995); return x / (1 - x); };
     const w = [0, 1, 0.75, 0.75, 0.75, 0.45, 0.45, 0.45, 0.45];
     let ws = 0, T = 0;
@@ -1540,7 +1617,7 @@ export class SkyScene {
       const g = [0, 1, 2].map((k) => this.groundAlb * exposure * (direct[k] * P0.T + Math.PI * (sky[k] * P0.avgT + P0.avgC[k] / exposure)) / Math.PI);
       cu.gndAmb.value.set(g[0], g[1], g[2]);
       const now = performance.now();
-      if (now - this.probe.t > 90) { this._cloudProbe(); this.probePending = false; } else this.probePending = true;
+      if (now - this.probe.t > 90) { this.probePending = false; this._cloudProbe(); } else this.probePending = true;
       const P = this.probe;
       kT = P.T;
       skyE = sky.map((v, k) => v * P.avgT + P.avgC[k] / exposure);
@@ -1692,6 +1769,10 @@ export class SkyScene {
   }
 
   resize(w, h) {
+    // redimensionner la toile efface et réalloue l'image (coûteux sur iPhone) : seulement si la taille change vraiment
+    const key = w + 'x' + h + '@' + this.renderer.getPixelRatio();
+    if (key === this._sizeKey) return;
+    this._sizeKey = key;
     this.renderer.setSize(w, h, false);
     const pr = this.renderer.getPixelRatio();
     this.rt.setSize(Math.max(1, Math.round(w * pr)), Math.max(1, Math.round(h * pr)));
@@ -1877,11 +1958,18 @@ export class SkyScene {
       this._passT = 0;
       // qualité adaptée à la vitesse de l'appareil
       const now = performance.now();
+      // paliers fixes, changés au plus toutes les 1,5 s : la réallocation des images bloque le GPU
       if (this._cloudLast && now - this._cloudLast < 200) {
         const dt = now - this._cloudLast;
         this._cloudDt = this._cloudDt ? this._cloudDt * 0.85 + dt * 0.15 : dt;
-        if (this._cloudDt > 40 && this.cloudScale > 0.34) { this.cloudScale = Math.max(0.34, this.cloudScale * 0.9); this._cloudDt = 25; }
-        else if (this._cloudDt < 14 && this.cloudScale < 0.6) this.cloudScale = Math.min(0.6, this.cloudScale * 1.05);
+        const L = SkyScene.CLOUD_LEVELS;
+        let li = L.indexOf(this.cloudScale);
+        if (li < 0) li = 2;
+        if (now - (this._scaleT || 0) > 1500) {
+          if (this._cloudDt > 40 && li > 0) { li--; this._scaleT = now; this._cloudDt = 25; }
+          else if (this._cloudDt < 14 && li < L.length - 1) { li++; this._scaleT = now; }
+          this.cloudScale = L[li];
+        }
       }
       this._cloudLast = now;
       // ombres des nuages sur le sol (qualité haute)

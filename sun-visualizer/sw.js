@@ -1,6 +1,6 @@
 // Sun Visualizer : fonctionne aussi sans connexion (sauf la recherche de villes en ligne)
-const CACHE = 'sunvisualizer-v15';
-const FILES = ['./', './index.html', './app.js?v=15', './assets/moon.jpg', './assets/moon-small.jpg', './manifest.webmanifest', './icons/icon.svg', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
+const CACHE = 'sunvisualizer-v16';
+const FILES = ['./', './index.html', './app.js?v=16', './assets/moon.jpg', './assets/moon-small.jpg', './manifest.webmanifest', './icons/icon.svg', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)));
   self.skipWaiting();

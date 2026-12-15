@@ -30,7 +30,8 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;transi
 /* effet « bouton qui s'enfonce » */
 button:active:not(:disabled){transform:scale(.9);transition-duration:.06s;box-shadow:inset 0 2px 8px rgba(0,0,0,.35)}
 #btnPlay:active{transform:scale(.88);box-shadow:inset 0 3px 10px rgba(120,50,0,.45)}
-.datebox button:active,.seg button:active{background:rgba(255,255,255,.14)}
+.datebox button:active{background:rgba(255,255,255,.14)}
+.seg button:active{transform:none;box-shadow:none}
 .day:active,.chip:active,.quick button:active{transform:scale(.88)}
 #results button:active{transform:scale(.98)}
 .datebox{transition:transform .14s}
@@ -47,8 +48,10 @@ button:active:not(:disabled){transform:scale(.9);transition-duration:.06s;box-sh
 /* ---- barre du haut ---- */
 .top{position:fixed;left:calc(10px + var(--sl));right:calc(10px + var(--sr));top:calc(8px + var(--st));display:flex;gap:8px;align-items:stretch;z-index:5}
 .glass{background:var(--glass);border:1px solid var(--line);-webkit-backdrop-filter:blur(16px) saturate(150%);backdrop-filter:blur(16px) saturate(150%);box-shadow:0 6px 24px rgba(0,0,0,.18)}
-.search{flex:1;min-width:0;border-radius:18px;display:flex;align-items:center;gap:8px;padding:6px 12px 6px 11px;position:relative}
+.search{transition:transform .14s cubic-bezier(.3,1.6,.5,1),background-color .14s;flex:1;min-width:0;border-radius:18px;display:flex;align-items:center;gap:8px;padding:6px 12px 6px 11px;position:relative}
 .search svg{flex:none;opacity:.8}
+.search.pressed{transform:scale(.96);transition-duration:.06s;background:rgba(10,14,26,.6)}
+#placeName::selection{background:transparent}
 .search .txt{min-width:0;flex:1;display:flex;flex-direction:column}
 #placeName{width:100%;background:none;border:0;outline:0;color:#fff;font:600 16px/1.2 inherit;padding:0;-webkit-user-select:text;user-select:text}
 #placeName::placeholder{color:var(--dim)}
@@ -92,7 +95,34 @@ body.searching .tools{opacity:0;pointer-events:none}
 #btnSun svg{width:27px;height:27px}
 
 /* ---- panneau du bas ---- */
-.panel{position:fixed;left:calc(6px + var(--sl));right:calc(6px + var(--sr));bottom:max(4px,calc(var(--sb) - 20px));border-radius:24px;padding:12px 14px 10px;z-index:5;max-width:720px;margin:0 auto}
+.panel{--gap:8px;--rb:24px;position:fixed;left:calc(var(--gap) + var(--sl));right:calc(var(--gap) + var(--sr));bottom:var(--gap);border-radius:24px 24px var(--rb) var(--rb);padding:0 14px;z-index:5;max-width:720px;margin:0 auto;
+  display:flex;flex-direction:column;overflow:hidden;will-change:height}
+/* coins du bas concentriques avec ceux de l'écran (iPhone) */
+body.edge .panel{--gap:4px}
+.panel-main{flex:none;padding-bottom:max(10px,calc(var(--sb) - var(--gap) - 6px))}
+.grabzone{flex:none;height:20px;margin:0 -14px;display:flex;justify-content:center;align-items:center;cursor:grab;touch-action:none}
+.grabber{width:38px;height:5px;border-radius:3px;background:rgba(255,255,255,.42);transition:transform .15s,background .15s}
+.grabzone:active .grabber,.panel.dragging .grabber{transform:scaleX(1.2);background:rgba(255,255,255,.7)}
+.more{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:4px 0 calc(16px + var(--sb));opacity:0;transition:opacity .2s}
+.panel.open .more,.panel.dragging .more{opacity:1}
+.chart{position:relative;height:150px;border-radius:14px;overflow:hidden;background:rgba(0,0,0,.18);border:1px solid var(--line)}
+.chart svg{width:100%;height:100%;display:block}
+.chart-y{position:absolute;inset:0;pointer-events:none}
+.chart-y span{position:absolute;left:6px;font-size:9.5px;color:rgba(255,255,255,.6);transform:translateY(-50%)}
+.ticks.small{margin-top:3px}
+#chartDot{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:#ffd27a;border:2px solid #fff;box-shadow:0 0 10px rgba(255,210,122,.9)}
+.more section{margin-top:14px}
+.more h4{margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--dim);font-weight:650}
+.tl{border-radius:14px;background:rgba(255,255,255,.06);border:1px solid var(--line);overflow:hidden}
+.tl .r{display:flex;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid rgba(255,255,255,.07)}
+.tl .r:last-child{border-bottom:0}
+.tl .r i{flex:none;width:10px;height:10px;border-radius:50%}
+.tl .r span{flex:1;min-width:0;font-size:14px}
+.tl .r span small{display:block;font-size:11.5px;color:var(--soft)}
+.tl .r b{font-size:15px;font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tl .r.key{background:rgba(255,194,74,.1)}
+.tl .r.key b{color:#ffd27a}
+.note{font-size:11.5px;color:var(--dim);text-align:center;margin:14px 0 0}
 .row1{display:flex;align-items:center;gap:10px}
 #btnPlay{width:46px;height:46px;border-radius:50%;flex:none;display:grid;place-items:center;background:linear-gradient(135deg,var(--sun),var(--sun2));color:#2a1500;box-shadow:0 4px 14px rgba(255,140,50,.4)}
 #btnPlay .pause{display:none}
@@ -102,9 +132,12 @@ body.searching .tools{opacity:0;pointer-events:none}
 #time{font:700 32px/1 -apple-system,"SF Pro Display",system-ui,sans-serif;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
 .clock small{display:flex;align-items:center;white-space:nowrap;font-size:11.5px;color:var(--soft);margin-top:3px}
 #btnSpeed{margin-left:4px;height:22px;padding:0 8px;border-radius:8px;font-weight:700;font-size:12px;color:#fff;background:rgba(255,255,255,.14);border:1px solid var(--line);vertical-align:middle}
-.seg{flex:none;display:flex;padding:3px;border-radius:13px;background:rgba(255,255,255,.08);border:1px solid var(--line)}
-.seg button{height:30px;padding:0 11px;border-radius:10px;font-size:13.5px;font-weight:600;color:var(--soft);display:flex;align-items:center;gap:5px}
-.seg button[aria-pressed=true]{background:#fff;color:#141a2e;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+.seg{flex:none;display:flex;padding:3px;border-radius:13px;background:rgba(255,255,255,.08);border:1px solid var(--line);position:relative;touch-action:none;-webkit-user-select:none;user-select:none}
+.seg-pill{position:absolute;left:3px;top:3px;bottom:3px;border-radius:10px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.22);transform:translateX(var(--x,0px)) scale(var(--s,1));transition:transform .42s cubic-bezier(.34,1.5,.5,1);pointer-events:none;z-index:0}
+.seg.drag .seg-pill{transition:transform .08s ease-out}
+.seg button{position:relative;z-index:1;height:30px;padding:0 11px;border-radius:10px;font-size:13.5px;font-weight:600;color:var(--soft);display:flex;align-items:center;gap:5px;transition:color .25s}
+.seg.drag button{transition:none}
+.seg button[aria-pressed=true]{color:#141a2e}
 
 .trackwrap{position:relative;margin:14px 0 4px;height:34px}
 #track{position:absolute;left:0;right:0;top:6px;height:22px;border-radius:11px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
@@ -159,7 +192,8 @@ body:not(.ready) .panel,body:not(.ready) .top{opacity:0}
   .seg button span{display:none}
 }
 @media (orientation:landscape) and (max-height:500px){
-  .panel{left:auto;right:calc(8px + var(--sr));width:min(430px,56vw);padding:10px 12px 8px}
+  .panel{left:auto;right:calc(8px + var(--sr));width:min(430px,56vw);padding:0 12px;bottom:8px;border-radius:24px}
+  .panel-main{padding-bottom:8px}
   .stats{grid-template-columns:repeat(3,1fr)}
   .top{right:auto;width:min(420px,44vw)}
   .phasebar{left:calc(8px + var(--sl));transform:none;top:auto;bottom:calc(12px + var(--sb))}
@@ -206,13 +240,16 @@ body:not(.ready) .panel,body:not(.ready) .top{opacity:0}
 </div>
 
 <div class="panel glass">
+  <div class="grabzone" id="grab" role="button" aria-label="Déplier le panneau" aria-expanded="false"><span class="grabber"></span></div>
+  <div class="panel-main" id="panelMain">
   <div class="row1">
     <button id="btnPlay" aria-label="Lecture">
       <svg class="play" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>
       <svg class="pause" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4.5" height="16" rx="1.2"/><rect x="13.5" y="4" width="4.5" height="16" rx="1.2"/></svg>
     </button>
     <div class="clock"><div id="time">--h--</div><small>heure locale <button id="btnSpeed" aria-label="Vitesse de lecture">×1</button></small></div>
-    <div class="seg" role="group" aria-label="Vue">
+    <div class="seg" id="seg" role="group" aria-label="Vue">
+      <span class="seg-pill" id="segPill"></span>
       <button id="viewField" aria-pressed="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 18c4-3 7-3 10-1s7 2 10-1"/><circle cx="16" cy="7" r="3"/></svg><span>Champ</span></button>
       <button id="viewDome" aria-pressed="false"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 18a9 9 0 0 1 18 0z"/><path d="M12 9v9M7 13.5h10" opacity=".6"/></svg><span>Dôme</span></button>
     </div>
@@ -230,6 +267,15 @@ body:not(.ready) .panel,body:not(.ready) .top{opacity:0}
     <div class="stat"><small>Durée du jour</small><b id="len">—</b></div>
     <div class="stat" style="grid-column:span 2"><small>Direction du Soleil</small><b id="dir">—</b></div>
     <div class="stat"><small>Midi solaire</small><b id="noon">—</b></div>
+  </div>
+  </div>
+  <div class="more" id="more">
+    <div class="chart"><svg id="chart" viewBox="0 0 340 150" preserveAspectRatio="none"></svg><div class="chart-y" id="chartY"></div></div>
+    <div class="ticks small"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>24h</span></div>
+    <section><h4>🌅 Le matin</h4><div class="tl" id="tlMorning"></div></section>
+    <section><h4>☀️ La journée</h4><div class="tl" id="tlDay"></div></section>
+    <section><h4>🌇 Le soir</h4><div class="tl" id="tlEvening"></div></section>
+    <p class="note">Heures calculées pour un horizon dégagé, en heure locale du lieu.</p>
   </div>
 </div>
 

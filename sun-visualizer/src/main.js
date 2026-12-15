@@ -4,6 +4,7 @@ import {
   analyseDay, sunHorizontal, localToUtc, tzOffsetMinutes, equToHorizontal,
   phaseName, directionName, fmtMin, fmtDuration,
 } from './astro.js';
+import { initDrawer, renderDetails, updateChartDot } from './details.js';
 import { exposureFor, lighting, skyRadiance } from './atmosphere.js';
 import { CONST_NAMES } from './skydata.js';
 import { CITIES } from './cities.js';
@@ -80,8 +81,11 @@ function limitingMag(alt) {
   return Math.max(-5, Math.min(6.2, -1.5 + (-alt - 3) * 0.6));
 }
 
+let prevDayInfo = null;
 function recomputeDay() {
   dayInfo = analyseDay(YEAR, state.month, state.day, state.place);
+  const pd = new Date(Date.UTC(YEAR, state.month - 1, state.day - 1));
+  prevDayInfo = analyseDay(pd.getUTCFullYear(), pd.getUTCMonth() + 1, pd.getUTCDate(), state.place);
   sky.setPath(dayInfo.alts, dayInfo.azs, dayInfo.step);
   buildTrack();
   updateDayStats();
@@ -118,6 +122,7 @@ function updateLive() {
   if (dayInfo) {
     const c = trackColors[Math.min(trackColors.length - 1, Math.round(m / 30))];
     if (c) $('#thumb').style.background = c;
+    updateChartDot(dayInfo, m, cur.alt);
   }
 }
 
@@ -144,6 +149,7 @@ function updateDayStats() {
   add(d.sunrise, 'rise', 'Lever');
   add(d.sunset, 'set', 'Coucher');
   add(d.noon, 'noon', 'Midi solaire');
+  renderDetails(d, prevDayInfo);
 }
 
 // Piste du curseur : couleurs réelles du ciel au fil de la journée
@@ -284,11 +290,72 @@ function setView(v) {
   document.body.dataset.view = v;
   $('#viewField').setAttribute('aria-pressed', v === 'field');
   $('#viewDome').setAttribute('aria-pressed', v === 'dome');
+  setPill(v === 'dome' ? 1 : 0, 1);
   save();
   dirty = true;
 }
-$('#viewField').onclick = () => setView('field');
-$('#viewDome').onclick = () => setView('dome');
+let suppressSegClick = false;
+$('#viewField').onclick = () => { if (suppressSegClick) { suppressSegClick = false; return; } setView('field'); };
+$('#viewDome').onclick = () => { if (suppressSegClick) { suppressSegClick = false; return; } setView('dome'); };
+
+// ---------- Sélecteur Champ / Dôme qu'on fait glisser ----------
+const seg = $('#seg'), pill = $('#segPill'), bField = $('#viewField'), bDome = $('#viewDome');
+let pillT = 0;
+const INK = [20, 26, 46, 1], SOFT = [255, 255, 255, 0.72];
+const mixc = (a, b, t) => `rgba(${a.map((v, i) => (i < 3 ? Math.round(v + (b[i] - v) * t) : (v + (b[i] - v) * t).toFixed(3))).join(',')})`;
+function setPill(t, scale) {
+  pillT = t;
+  const x0 = bField.offsetLeft, x1 = bDome.offsetLeft;
+  const w = bField.offsetWidth + (bDome.offsetWidth - bField.offsetWidth) * Math.min(1, Math.max(0, t));
+  pill.style.width = w + 'px';
+  pill.style.setProperty('--x', (x0 - 3 + (x1 - x0) * t) + 'px');
+  pill.style.setProperty('--s', scale);
+  const k = Math.min(1, Math.max(0, t));
+  bField.style.color = mixc(INK, SOFT, k);
+  bDome.style.color = mixc(SOFT, INK, k);
+}
+{
+  let start = null;
+  seg.addEventListener('pointerdown', (e) => {
+    seg.setPointerCapture(e.pointerId);
+    start = { x: e.clientX, t: state.view === 'dome' ? 1 : 0, moved: false, lastX: e.clientX, lastT: performance.now(), v: 0 };
+  });
+  seg.addEventListener('pointermove', (e) => {
+    if (!start) return;
+    const dx = e.clientX - start.x;
+    if (!start.moved && Math.abs(dx) < 5) return;
+    if (!start.moved) { start.moved = true; seg.classList.add('drag'); }
+    const now = performance.now();
+    start.v = (e.clientX - start.lastX) / Math.max(1, now - start.lastT);
+    start.lastX = e.clientX; start.lastT = now;
+    const span = Math.max(1, bDome.offsetLeft - bField.offsetLeft);
+    let t = start.t + dx / span;
+    if (t < 0) t = t * 0.25; else if (t > 1) t = 1 + (t - 1) * 0.25;
+    setPill(t, 1.08);
+  });
+  const end = (e) => {
+    if (!start) return;
+    if (!start.moved && e && e.type === 'pointerup') {
+      // simple toucher : l'option sous le doigt
+      const r = bDome.getBoundingClientRect();
+      const v = e.clientX >= r.left ? 'dome' : 'field';
+      suppressSegClick = true;
+      setTimeout(() => (suppressSegClick = false), 350);
+      if (v !== state.view) setView(v);
+    } else if (start.moved) {
+      seg.classList.remove('drag');
+      let target = pillT > 0.5 ? 1 : 0;
+      if (start.v > 0.3) target = 1; else if (start.v < -0.3) target = 0;
+      suppressSegClick = true;
+      setTimeout(() => (suppressSegClick = false), 350);
+      const v = target ? 'dome' : 'field';
+      if (v !== state.view) setView(v); else setPill(target, 1);
+    }
+    start = null;
+  };
+  seg.addEventListener('pointerup', end);
+  seg.addEventListener('pointercancel', end);
+}
 $('#btnSun').onclick = lookAtSun;
 function syncToggles() {
   $('#btnStars').setAttribute('aria-pressed', state.stars);
@@ -394,9 +461,18 @@ let searchTimer = null, searchAbort = null;
 const norm = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 
 input.addEventListener('focus', () => {
-  input.select();
+  // champ vidé, prêt à écrire (pas de sélection bleue)
+  input.value = '';
   document.body.classList.add('searching');
 });
+{
+  const box = $('.search');
+  const off = () => setTimeout(() => box.classList.remove('pressed'), 90);
+  box.addEventListener('pointerdown', () => box.classList.add('pressed'));
+  box.addEventListener('pointerup', off);
+  box.addEventListener('pointercancel', off);
+  box.addEventListener('pointerleave', off);
+}
 input.addEventListener('blur', () => {
   setTimeout(() => {
     document.body.classList.remove('searching');
@@ -505,16 +581,39 @@ function toast(t) {
 // ---------- Boucle ----------
 function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
-  const panel = $('.panel').getBoundingClientRect();
+  applyEdge();
+  const collapsed = drawer.measure();
   const phase = $('.phasebar').getBoundingClientRect();
   // en portrait, les menus couvrent le haut et le bas : on centre la vue dans l'espace libre
   const portrait = w < h;
-  sky.bottomInset = portrait ? Math.max(0, h - panel.top + 6) : 0;
+  sky.bottomInset = portrait ? collapsed + drawer.gap() + 6 : 0;
   sky.topInset = portrait ? phase.bottom + 6 : 0;
   sky.resize(w, h);
   dirty = true;
 }
 window.addEventListener('resize', resize);
+
+// Arrondi de l'écran des iPhone (points) selon la taille de l'écran
+const SCREEN_RADII = {
+  '375x812': 44, '414x896': 41.5, '390x844': 47.33, '428x926': 53.33,
+  '393x852': 55, '430x932': 55, '402x874': 62, '440x956': 62, '360x780': 44,
+};
+function applyEdge() {
+  const sw = Math.min(screen.width, screen.height), sh = Math.max(screen.width, screen.height);
+  const r = SCREEN_RADII[sw + 'x' + sh];
+  const portrait = innerHeight > innerWidth;
+  // le panneau touche-t-il vraiment le bas de l'écran ? (app sur l'écran d'accueil, ou Safari sans barre)
+  const atBottom = portrait && Math.abs(innerHeight - sh) <= 2;
+  const panel = $('.panel');
+  if (r && atBottom) {
+    document.body.classList.add('edge');
+    panel.style.setProperty('--rb', (r - 4).toFixed(2) + 'px');
+  } else {
+    document.body.classList.remove('edge');
+    panel.style.removeProperty('--rb');
+  }
+}
+const drawer = initDrawer($('.panel'), $('#grab'), $('#panelMain'), $('#more'), () => $('.top').getBoundingClientRect().bottom);
 
 let lastT = performance.now();
 function frame(now) {
@@ -541,6 +640,7 @@ recomputeDay();
 setView(state.view);
 resize();
 setTimeout(resize, 300);
+setTimeout(() => setPill(state.view === 'dome' ? 1 : 0, 1), 50);
 update();
 lookAtSun();
 defaultOrbit();

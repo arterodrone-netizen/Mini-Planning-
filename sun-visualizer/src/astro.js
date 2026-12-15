@@ -137,15 +137,29 @@ export function analyseDay(year, month, day, place) {
   const nau = crossings(geo, -12);
   const ast = crossings(geo, -18);
   const golden = crossings(geo, 6);
+  const blue = crossings(geo, -4);
+  const azAt = (min) => {
+    if (min == null) return null;
+    const i = Math.min(n - 2, Math.floor(min / STEP));
+    const f = min / STEP - i;
+    let a0 = azs[i], a1 = azs[i + 1];
+    if (a1 - a0 > 180) a0 += 360; else if (a0 - a1 > 180) a1 += 360;
+    return ((a0 + (a1 - a0) * f) % 360 + 360) % 360;
+  };
   let dayLength = 0;
   for (let i = 1; i < n; i++) if (geo[i] > -0.833) dayLength += STEP;
+  const rise = first(sr, true), set = first(sr, false);
+  // durée du jour précise (à la seconde) quand le Soleil se lève et se couche
+  if (rise != null && set != null) dayLength = set > rise ? set - rise : 1440 - (rise - set);
   return {
+    sunriseAz: azAt(rise), sunsetAz: azAt(set),
     alts, azs, geo, step: STEP,
     sunrise: first(sr, true), sunset: first(sr, false),
     civilDawn: first(civ, true), civilDusk: first(civ, false),
     nauticalDawn: first(nau, true), nauticalDusk: first(nau, false),
     astroDawn: first(ast, true), astroDusk: first(ast, false),
     goldenEndMorning: first(golden, true), goldenStartEvening: first(golden, false),
+    blueStartMorning: first(blue, true), blueEndEvening: first(blue, false),
     noon: maxMin, maxAlt,
     dayLength: Math.min(1440, dayLength),
     polarDay: sr.length === 0 && geo[0] > -0.833,

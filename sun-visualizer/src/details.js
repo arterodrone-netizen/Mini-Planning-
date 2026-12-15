@@ -2,29 +2,44 @@
 import { fmtMin, fmtDuration, directionName } from './astro.js';
 
 // ---------- Tiroir ----------
-export function initDrawer(panel, grab, main, more, topLimit) {
-  let hMin = 0, hMax = 0, h = 0, open = false;
+export function initDrawer(panel, grab, main, more, mini, topLimit, onHeight) {
+  // trois positions : réduit (mini), normal, déroulé (open)
+  let hMini = 0, hMin = 0, hMax = 0, h = 0, mode = 'normal';
   let anim = null, drag = null;
 
   const gap = () => parseFloat(getComputedStyle(panel).bottom) || 0;
   const setH = (v) => {
     h = v;
     panel.style.height = v.toFixed(1) + 'px';
+    // fondu entre la ligne compacte et le panneau complet
+    const t = Math.min(1, Math.max(0, (v - hMini) / Math.max(1, hMin - hMini)));
+    main.style.opacity = t.toFixed(3);
+    mini.style.opacity = (1 - t).toFixed(3);
+    main.style.pointerEvents = t > 0.5 ? '' : 'none';
+    mini.style.pointerEvents = t > 0.5 ? 'none' : 'auto';
+    mini.setAttribute('aria-hidden', t > 0.5);
+    if (onHeight) onHeight(Math.min(v, hMin), mode);
   };
-  const setOpen = (o) => {
-    open = o;
-    panel.classList.toggle('open', o);
-    grab.setAttribute('aria-expanded', o);
-    grab.setAttribute('aria-label', o ? 'Replier le panneau' : 'Déplier le panneau');
-    if (!o) more.scrollTop = 0;
+  const target = (m) => (m === 'open' ? hMax : m === 'mini' ? hMini : hMin);
+  const setMode = (m) => {
+    mode = m;
+    panel.classList.toggle('open', m === 'open');
+    panel.classList.toggle('mini', m === 'mini');
+    grab.setAttribute('aria-expanded', m === 'open');
+    grab.setAttribute('aria-label', m === 'open' ? 'Replier le panneau' : 'Déplier le panneau');
+    if (m !== 'open') more.scrollTop = 0;
+    try { localStorage.setItem('sunvisualizer:drawer', m === 'mini' ? 'mini' : 'normal'); } catch (e) { /* rien */ }
   };
+  try { if (localStorage.getItem('sunvisualizer:drawer') === 'mini') setMode('mini'); } catch (e) { /* rien */ }
 
   function measure() {
     const border = panel.offsetHeight - panel.clientHeight;
     hMin = grab.offsetHeight + main.offsetHeight + border;
+    const pad = parseFloat(getComputedStyle(main).paddingBottom) || 0;
+    hMini = grab.offsetHeight + mini.offsetHeight + pad + border;
     const avail = innerHeight - gap() - (topLimit() + 10);
     hMax = Math.max(hMin, Math.min(innerHeight * 0.86, avail));
-    if (!drag && !anim) setH(open ? hMax : hMin);
+    if (!drag && !anim) setH(target(mode));
     return hMin;
   }
 
@@ -54,10 +69,11 @@ export function initDrawer(panel, grab, main, more, topLimit) {
     anim = requestAnimationFrame(step);
   }
 
-  function toggle(o) {
-    setOpen(o);
-    springTo(o ? hMax : hMin, 0);
+  function go(m, v0) {
+    setMode(m);
+    springTo(target(m), v0 || 0);
   }
+  function toggle(o) { go(o ? 'open' : 'normal'); }
 
   // --- geste ---
   function startDrag(y) {
@@ -78,7 +94,7 @@ export function initDrawer(panel, grab, main, more, topLimit) {
     let v = drag.h0 + (drag.y0 - y);
     // résistance élastique au-delà des limites
     if (v > hMax) v = hMax + (v - hMax) * 0.22;
-    if (v < hMin) v = hMin - (hMin - v) * 0.22;
+    if (v < hMini) v = hMini - (hMini - v) * 0.22;
     setH(v);
   }
   function endDrag(tap) {
@@ -87,16 +103,23 @@ export function initDrawer(panel, grab, main, more, topLimit) {
     drag = null;
     panel.classList.remove('dragging');
     if (!d.moved) {
-      if (tap) toggle(!open);
-      else springTo(open ? hMax : hMin, 0);
+      if (tap) go(mode === 'mini' ? 'normal' : mode === 'normal' ? 'open' : 'normal');
+      else springTo(target(mode), 0);
       return;
     }
-    let target;
-    if (d.v > 450) target = true;
-    else if (d.v < -450) target = false;
-    else target = h > (hMin + hMax) / 2;
-    setOpen(target);
-    springTo(target ? hMax : hMin, d.v);
+    // position la plus proche de l'endroit où le geste emmène le panneau
+    const proj = h + Math.max(-1, Math.min(1, d.v / 1500)) * 160;
+    const opts = [['mini', hMini], ['normal', hMin], ['open', hMax]];
+    let best = opts[0];
+    for (const o of opts) if (Math.abs(o[1] - proj) < Math.abs(best[1] - proj)) best = o;
+    // un geste franc passe au moins à la position suivante
+    const order = ['mini', 'normal', 'open'];
+    const i0 = order.indexOf(mode);
+    if (Math.abs(d.v) > 450 && best[0] === mode) {
+      const j = Math.max(0, Math.min(2, i0 + (d.v > 0 ? 1 : -1)));
+      best = opts[j];
+    }
+    go(best[0], d.v);
   }
 
   grab.addEventListener('pointerdown', (e) => {
@@ -112,17 +135,19 @@ export function initDrawer(panel, grab, main, more, topLimit) {
   grab.tabIndex = 0;
 
   // glisser vers le haut depuis le panneau replié (hors curseur et boutons)
-  main.addEventListener('touchstart', (e) => {
-    if (e.target.closest('button, input, .seg, .trackwrap')) return;
-    startDrag(e.touches[0].clientY);
-  }, { passive: true });
-  main.addEventListener('touchmove', (e) => {
-    if (!drag) return;
-    e.preventDefault();
-    moveDrag(e.touches[0].clientY);
-  }, { passive: false });
-  main.addEventListener('touchend', () => endDrag(false));
-  main.addEventListener('touchcancel', () => endDrag(false));
+  for (const el of [main, mini]) {
+    el.addEventListener('touchstart', (e) => {
+      if (e.target.closest('button, input, .seg, .trackwrap')) return;
+      startDrag(e.touches[0].clientY);
+    }, { passive: true });
+    el.addEventListener('touchmove', (e) => {
+      if (!drag) return;
+      e.preventDefault();
+      moveDrag(e.touches[0].clientY);
+    }, { passive: false });
+    el.addEventListener('touchend', () => endDrag(false));
+    el.addEventListener('touchcancel', () => endDrag(false));
+  }
 
   // glisser vers le bas depuis le contenu déroulé, quand il est en haut
   let pending = null;
@@ -143,7 +168,7 @@ export function initDrawer(panel, grab, main, more, topLimit) {
   more.addEventListener('touchend', () => { pending = null; endDrag(false); });
   more.addEventListener('touchcancel', () => { pending = null; endDrag(false); });
 
-  return { measure, gap, toggle, isOpen: () => open };
+  return { measure, gap, toggle, go, mode: () => mode, normalHeight: () => hMin };
 }
 
 // ---------- Contenu détaillé ----------

@@ -57,7 +57,16 @@ button:active:not(:disabled){transform:scale(.9);transition-duration:.06s;box-sh
 #placeName::placeholder{color:var(--dim)}
 #placeDetail{font-size:11.5px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 body.searching #placeDetail{display:none}
-.datebox{display:flex;align-items:center;border-radius:18px;overflow:hidden;flex:none}
+.datebox{display:flex;align-items:center;border-radius:18px;overflow:hidden;flex:none;max-width:220px;transition:max-width .32s cubic-bezier(.3,1,.4,1),opacity .2s,margin .32s,transform .14s}
+body.searching .datebox{max-width:0;opacity:0;margin-left:-8px;border-width:0;pointer-events:none}
+.search{transition:transform .14s cubic-bezier(.3,1.6,.5,1),background-color .14s,min-height .3s cubic-bezier(.3,1,.4,1),padding .3s}
+body.searching .search{min-height:58px;padding:8px 16px 8px 14px;background:rgba(14,18,32,.72)}
+body.searching .search svg{width:22px;height:22px}
+#placeName{transition:font-size .3s}
+body.searching #placeName{font-size:21px}
+body.searching #results button{padding:13px 16px}
+body.searching #results b{font-size:17px}
+body.searching #results span{font-size:14px}
 .datebox button{padding:0 9px;height:100%;display:flex;align-items:center;justify-content:center}
 .datebox .arrow{opacity:.75;font-size:18px;padding:0 7px}
 #btnDate{font-weight:700;font-size:15px;padding:0 4px;min-width:64px;flex-direction:column;line-height:1.1}
@@ -110,6 +119,22 @@ body.edge .panel{--gap:4px}
 .chart-y{position:absolute;inset:0;pointer-events:none}
 .chart-y span{position:absolute;left:6px;font-size:9.5px;color:rgba(255,255,255,.6);transform:translateY(-50%)}
 .ticks.small{margin-top:3px}
+/* --- mode réduit : lecture, heure et barre du temps --- */
+.panel{position:fixed}
+.mini-row{position:absolute;left:14px;right:14px;top:20px;display:flex;align-items:center;gap:10px;height:40px;opacity:0;pointer-events:none}
+.playbtn{width:38px;height:38px;border-radius:50%;flex:none;display:grid;place-items:center;background:linear-gradient(135deg,var(--sun),var(--sun2));color:#2a1500;box-shadow:0 3px 10px rgba(255,140,50,.35)}
+.playbtn .pause{display:none}
+.playbtn.playing .pause{display:block}
+.playbtn.playing .play{display:none}
+#timeMini{flex:none;font-weight:700;font-size:17px;font-variant-numeric:tabular-nums;min-width:52px}
+.trackwrap.mini{flex:1;margin:0;height:34px;position:relative}
+.trackwrap.mini .track{position:absolute;left:0;right:0;top:8px;height:18px;border-radius:9px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+.trackwrap.mini .thumbWrap{position:absolute;left:9px;right:9px;top:0;height:34px;pointer-events:none}
+.trackwrap.mini .thumb{position:absolute;left:var(--p,50%);top:4px;width:26px;height:26px;margin-left:-13px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.45);background:#89b;transition:transform .15s cubic-bezier(.3,1.6,.5,1)}
+.trackwrap.mini .thumbWrap.holding .thumb{transform:scale(1.25)}
+.trackwrap.mini input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;touch-action:none}
+.panel-main{transition:none}
+
 #chartDot{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:#ffd27a;border:2px solid #fff;box-shadow:0 0 10px rgba(255,210,122,.9)}
 .more section{margin-top:14px}
 .more h4{margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--dim);font-weight:650}
@@ -241,6 +266,18 @@ body:not(.ready) .panel,body:not(.ready) .top{opacity:0}
 
 <div class="panel glass">
   <div class="grabzone" id="grab" role="button" aria-label="Déplier le panneau" aria-expanded="false"><span class="grabber"></span></div>
+  <div class="mini-row" id="miniRow" aria-hidden="true">
+    <button id="btnPlayMini" class="playbtn" aria-label="Lecture">
+      <svg class="play" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>
+      <svg class="pause" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4.5" height="16" rx="1.2"/><rect x="13.5" y="4" width="4.5" height="16" rx="1.2"/></svg>
+    </button>
+    <div id="timeMini">--h--</div>
+    <div class="trackwrap mini" id="trackwrapMini">
+      <div class="track" id="trackMini"></div>
+      <div class="thumbWrap" id="thumbWrapMini"><div class="thumb" id="thumbMini"></div></div>
+      <input id="sliderMini" type="range" min="0" max="1439" step="1" value="720" aria-label="Heure de la journée">
+    </div>
+  </div>
   <div class="panel-main" id="panelMain">
   <div class="row1">
     <button id="btnPlay" aria-label="Lecture">

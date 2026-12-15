@@ -111,7 +111,10 @@ function fmtDeg(x) {
 function updateLive() {
   const m = Math.round(state.minutes) % 1440;
   $('#time').textContent = fmtMin(m);
+  $('#timeMini').textContent = fmtMin(m);
   $('#slider').value = m;
+  $('#sliderMini').value = m;
+  $('#thumbWrapMini').style.setProperty('--p', (m / 1439) * 100 + '%');
   const ph = phaseName(cur.geoAlt);
   $('#phase').textContent = ph;
   $('#phaseDot').dataset.phase = ph;
@@ -121,7 +124,7 @@ function updateLive() {
   $('#thumbWrap').style.setProperty('--p', thumbPct + '%');
   if (dayInfo) {
     const c = trackColors[Math.min(trackColors.length - 1, Math.round(m / 30))];
-    if (c) $('#thumb').style.background = c;
+    if (c) { $('#thumb').style.background = c; $('#thumbMini').style.background = c; }
     updateChartDot(dayInfo, m, cur.alt);
   }
 }
@@ -170,6 +173,7 @@ function buildTrack() {
     stops.push(`${css} ${((min / 1439) * 100).toFixed(2)}%`);
   }
   $('#track').style.background = `linear-gradient(90deg, ${stops.join(',')})`;
+  $('#trackMini').style.background = `linear-gradient(90deg, ${stops.join(',')})`;
 }
 
 // ---------- Étiquettes (points cardinaux, heures, constellations) ----------
@@ -379,13 +383,27 @@ slider.addEventListener('input', () => {
   if (state.playing) togglePlay(false);
   update();
 });
+{
+  const sm = $('#sliderMini'), tw = $('#thumbWrapMini');
+  sm.addEventListener('pointerdown', () => tw.classList.add('holding'));
+  ['pointerup', 'pointercancel', 'blur', 'change'].forEach((ev) => sm.addEventListener(ev, () => tw.classList.remove('holding')));
+  sm.addEventListener('touchend', () => tw.classList.remove('holding'), { passive: true });
+  sm.addEventListener('input', () => {
+    state.minutes = +sm.value;
+    if (state.playing) togglePlay(false);
+    update();
+  });
+}
 function togglePlay(force) {
   state.playing = typeof force === 'boolean' ? force : !state.playing;
-  $('#btnPlay').classList.toggle('playing', state.playing);
-  $('#btnPlay').setAttribute('aria-label', state.playing ? 'Pause' : 'Lecture');
+  for (const b of [$('#btnPlay'), $('#btnPlayMini')]) {
+    b.classList.toggle('playing', state.playing);
+    b.setAttribute('aria-label', state.playing ? 'Pause' : 'Lecture');
+  }
   lastT = performance.now();
 }
 $('#btnPlay').onclick = () => togglePlay();
+$('#btnPlayMini').onclick = () => togglePlay();
 function syncSpeed() { $('#btnSpeed').textContent = SPEEDS[state.speed].label; }
 $('#btnSpeed').onclick = () => { state.speed = (state.speed + 1) % SPEEDS.length; syncSpeed(); save(); };
 
@@ -582,11 +600,13 @@ function toast(t) {
 function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
   applyEdge();
-  const collapsed = drawer.measure();
+  drawer.measure();
   const phase = $('.phasebar').getBoundingClientRect();
   // en portrait, les menus couvrent le haut et le bas : on centre la vue dans l'espace libre
   const portrait = w < h;
-  sky.bottomInset = portrait ? collapsed + drawer.gap() + 6 : 0;
+  const ph = parseFloat($('.panel').style.height) || drawer.normalHeight();
+  if (!portrait) sky.bottomInset = 0;
+  else sky.bottomInset = Math.min(ph, drawer.normalHeight()) + drawer.gap() + 6;
   sky.topInset = portrait ? phase.bottom + 6 : 0;
   sky.resize(w, h);
   dirty = true;
@@ -613,7 +633,15 @@ function applyEdge() {
     panel.style.removeProperty('--rb');
   }
 }
-const drawer = initDrawer($('.panel'), $('#grab'), $('#panelMain'), $('#more'), () => $('.top').getBoundingClientRect().bottom);
+const drawer = initDrawer($('.panel'), $('#grab'), $('#panelMain'), $('#more'), $('#miniRow'),
+  () => $('.top').getBoundingClientRect().bottom,
+  (h) => {
+    // la vue se recentre en douceur quand le panneau se réduit
+    if (innerWidth < innerHeight) {
+      sky.bottomInset = h + drawer.gap() + 6;
+      dirty = true;
+    }
+  });
 
 let lastT = performance.now();
 function frame(now) {

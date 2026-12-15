@@ -50,6 +50,12 @@ supposé parfaitement dégagé : pas de nuages ni de pollution.
 - Flèches de date : la date et le ciel suivent immédiatement ; le calcul complet de la journée attend la fin des appuis. Décalages horaires mémorisés (Intl est lent sur Safari).
 - Nuages : recalculés seulement si le ciel change vraiment ; l'affinage à l'arrêt attend qu'on ne touche plus l'écran et se fait par petites images (1/9 ou 1/16 des points) recopiées dans l'image finale, au lieu d'un motif en damier qui coûtait une image entière à chaque passe ; calcul léger pendant le mouvement.
 
+## Version 18 (système solaire, retouches)
+
+- Le système solaire reste parfaitement immobile quand la liste des planètes visibles change de longueur : sa place est calculée une fois, comme si la liste était pleine.
+- Plus de boutons Champ / Dôme / Lune dans ce mode : une croix en haut à droite (à la place du « + ») ramène à la vue précédente.
+- Réglage fin : flèches ‹ › de chaque côté de la barre (un appui = un jour ; maintenues, les jours défilent doucement puis plus vite) et nouvelle vitesse de lecture 1 semaine/s.
+
 ## Version 17 (système solaire)
 
 - Nouveau bouton « Système solaire » dans le menu « + » : le Soleil au centre (avec son halo), les huit planètes sur des orbites également espacées, vues du dessus, sans halo ; une petite traînée montre le chemin parcouru ces derniers mois ; la Lune tourne autour de la Terre.

@@ -6,7 +6,7 @@ import { tzOffsetMinutes, directionName } from './astro.js';
 
 const MONTHS_SHORT = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const DAY = 86400000;
-const SPEEDS = [{ label: '1 mois/s', d: 30.44 }, { label: '6 mois/s', d: 182.6 }, { label: '2 ans/s', d: 730.5 }];
+const SPEEDS = [{ label: '1 sem./s', d: 7 }, { label: '1 mois/s', d: 30.44 }, { label: '6 mois/s', d: 182.6 }, { label: '2 ans/s', d: 730.5 }];
 
 export function initSolar({ getPlace, onExit }) {
   const $ = (s) => document.querySelector(s);
@@ -15,7 +15,7 @@ export function initSolar({ getPlace, onExit }) {
   const trackBg = $('#sysTrackBg'), tg = trackBg.getContext('2d');
   const nowY = new Date().getFullYear();
   const t0 = Date.UTC(nowY - 6, 0, 1), t1 = Date.UTC(nowY + 6, 0, 1);
-  const S = { on: false, t: Date.now(), playing: false, speed: 0, dirty: true, visKey: '', visT: 0, W: 0, H: 0, dpr: 1, bg: null, visible: new Set() };
+  const S = { on: false, t: Date.now(), playing: false, speed: 1, dirty: true, visKey: '', visT: 0, W: 0, H: 0, dpr: 1, bg: null, visible: new Set() };
 
   // ---- heure locale du lieu ----
   const offMin = (t) => { const p = getPlace(); return p.tz ? tzOffsetMinutes(p.tz, t) : Math.round(p.lon / 15) * 60; };
@@ -58,7 +58,7 @@ export function initSolar({ getPlace, onExit }) {
     // repères des années sous la barre
     const ticks = $('#sysTicks');
     let html = '';
-    for (let y = nowY - 6; y <= nowY + 6; y += 2) {
+    for (let y = nowY - 4; y <= nowY + 4; y += 2) {
       const f = (Date.UTC(y, 0, 1) - t0) / (t1 - t0);
       html += `<span style="left:${(f * 100).toFixed(2)}%">${y}</span>`;
     }
@@ -97,8 +97,34 @@ export function initSolar({ getPlace, onExit }) {
     setPlaying(!S.playing);
   };
   speedBtn.onclick = () => { S.speed = (S.speed + 1) % SPEEDS.length; speedBtn.textContent = SPEEDS[S.speed].label; };
+  speedBtn.textContent = SPEEDS[S.speed].label;
   $('#sysDate').onclick = () => { setPlaying(false); setT(Date.now()); };
-  view.querySelectorAll('.sys-views button').forEach((b) => { b.onclick = () => onExit(b.dataset.v); });
+  $('#sysClose').onclick = () => onExit();
+  // réglage fin : un appui = un jour ; en restant appuyé, les jours défilent doucement puis un peu plus vite
+  for (const [id, dir] of [['#sysPrev', -1], ['#sysNext', 1]]) {
+    const b = $(id);
+    let timer = 0, t0h = 0;
+    const step = () => setT(S.t + dir * DAY);
+    const stop = () => { clearTimeout(timer); timer = 0; b.classList.remove('hold'); };
+    const loop = () => {
+      step();
+      const held = performance.now() - t0h;
+      timer = setTimeout(loop, held > 2500 ? 45 : held > 1200 ? 90 : 160);
+    };
+    b.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      try { b.setPointerCapture(e.pointerId); } catch (_) {}
+      setPlaying(false);
+      stop();
+      b.classList.add('hold');
+      t0h = performance.now();
+      step();
+      timer = setTimeout(loop, 450);
+    });
+    b.addEventListener('pointerup', stop);
+    b.addEventListener('pointercancel', stop);
+    b.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
 
   // ---- planètes visibles cette nuit-là, depuis le lieu choisi ----
   function updateVisible(force) {
@@ -139,6 +165,19 @@ export function initSolar({ getPlace, onExit }) {
     }
     S.bg = bg;
     drawTrack();
+    // place du système : calculée une fois, comme si la liste était pleine (5 planètes),
+    // pour qu'il reste parfaitement immobile quand la liste change de longueur
+    const ul = $('#sysList'), keep = ul.innerHTML;
+    ul.innerHTML = '<li><i></i><b>Saturne</b><span>x</span><em>00h00</em></li>'.repeat(5);
+    const tr = top.getBoundingClientRect(), pr = panel.getBoundingClientRect();
+    ul.innerHTML = keep;
+    if (pr.right < W * 0.6 && tr.right < W * 0.6) {
+      // paysage : les cadres à gauche, le système solaire à droite sur toute la hauteur
+      const x0 = Math.max(tr.right, pr.right);
+      S.lay = { cx: (x0 + W) / 2, cy: H / 2, rMax: Math.max(60, Math.min((W - x0) / 2 - 22, H / 2 - 14)) };
+    } else {
+      S.lay = { cx: W / 2, cy: (tr.bottom + pr.top) / 2, rMax: Math.max(60, Math.min(W / 2 - 22, (pr.top - tr.bottom) / 2 - 14)) };
+    }
     S.dirty = true;
   }
   const shade = (hex, k) => {
@@ -151,17 +190,7 @@ export function initSolar({ getPlace, onExit }) {
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.drawImage(S.bg, 0, 0);
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const tr = top.getBoundingClientRect(), pr = panel.getBoundingClientRect();
-    let cx, cy, rMax;
-    if (pr.right < W * 0.6 && tr.right < W * 0.6) {
-      // paysage : les cadres à gauche, le système solaire à droite sur toute la hauteur
-      const x0 = Math.max(tr.right, pr.right);
-      cx = (x0 + W) / 2; cy = H / 2;
-      rMax = Math.max(60, Math.min((W - x0) / 2 - 22, H / 2 - 14));
-    } else {
-      cx = W / 2; cy = (tr.bottom + pr.top) / 2;
-      rMax = Math.max(60, Math.min(W / 2 - 22, (pr.top - tr.bottom) / 2 - 14));
-    }
+    const { cx, cy, rMax } = S.lay;
     const k = Math.min(1.25, rMax / 170);
     const sunR = 9 * k, r0 = sunR + 15 * k;
     const R = (i) => r0 + (i * (rMax - r0)) / (PLANETS.length - 1);
@@ -232,7 +261,7 @@ export function initSolar({ getPlace, onExit }) {
         g.fillStyle = '#d9d9d9'; g.beginPath(); g.arc(x + d * Math.cos(ml), y - d * Math.sin(ml), 1.5 * Math.max(1, k), 0, 7); g.fill();
       }
       // nom : vers l'extérieur de l'orbite ; doré si on peut la voir cette nuit-là
-      const lo = p.id === 'saturn' ? r * 2.1 + 8 * k : r + 9 * k;
+      const lo = p.id === 'saturn' ? r * 1.5 + 8 * k : r + 9 * k;
       const tw = g.measureText(p.name).width;
       const clampX = (v) => Math.max(tw / 2 + 6, Math.min(W - tw / 2 - 6, v));
       const want = x + ux * (lo + Math.abs(ux) * tw * 0.35);
@@ -255,6 +284,7 @@ export function initSolar({ getPlace, onExit }) {
   return {
     get on() { return S.on; },
     get time() { return S.t; },
+    get layout() { return S.lay; },
     localDate,
     enter(t) {
       S.on = true;

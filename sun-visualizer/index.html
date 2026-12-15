@@ -373,7 +373,14 @@ body:not(.ready) .panel,body:not(.ready) .top{opacity:0}
 #sysCanvas{position:absolute;inset:0;width:100%;height:100%}
 body.sys .top,body.sys .phasebar,body.sys .panel,body.sys #labels,body.sys #hint,body.sys #moonNote,body.sys #scrubTip{visibility:hidden!important;pointer-events:none!important}
 body.sys #btnSun,body.sys #btnMoon,body.sys #btnTint,body.sys #btnClouds,body.sys #btnPath,body.sys #btnStars,body.sys #btnLines{display:none}
-body.sys .tools{top:calc(8px + var(--st))}
+body.sys .tools{display:none}
+.sysclose{position:absolute;right:calc(10px + var(--sr));top:calc(8px + var(--st));width:44px;height:44px;border-radius:14px;display:grid;place-items:center}
+.sysclose .ic{width:20px;height:20px}
+.sys-scrub{display:flex;align-items:flex-start;gap:8px;margin-top:12px}
+.sys-mid{flex:1;min-width:0}
+.sysstep{flex:none;width:34px;height:34px;margin-top:-5px;border-radius:50%;background:rgba(255,255,255,.1);border:1px solid var(--line);display:grid;place-items:center;touch-action:none;-webkit-touch-callout:none}
+.sysstep .ic{width:16px;height:16px}
+.sysstep.hold{background:rgba(255,210,122,.25)}
 #btnSystem[aria-pressed=true]{color:#ffd27a}
 .sys-top{position:absolute;left:calc(10px + var(--sl));right:calc(64px + var(--sr));top:calc(8px + var(--st));border-radius:18px;padding:10px 14px 11px;max-width:460px}
 .sys-top h3{margin:0;font-size:15.5px;line-height:1.2;font-weight:700;letter-spacing:-.1px}
@@ -394,24 +401,19 @@ body.sys .tools{top:calc(8px + var(--st))}
 .sysdate b{display:block;font-size:24px;font-weight:700;letter-spacing:-.4px;font-variant-numeric:tabular-nums}
 .sysdate small{display:block;font-size:11.5px;color:var(--soft);margin-top:1px}
 .sysspeed{flex:none;padding:7px 10px;border-radius:11px;background:rgba(255,255,255,.1);font-size:13px;font-weight:650}
-.sys-track{position:relative;height:24px;margin:14px 2px 0;border-radius:12px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);touch-action:none;cursor:pointer}
+.sys-track{position:relative;height:24px;margin:0 2px;border-radius:12px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);touch-action:none;cursor:pointer}
 #sysTrackBg{position:absolute;inset:0;width:100%;height:100%;border-radius:12px}
 .sys-thumb{position:absolute;top:50%;left:50%;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;border:3px solid #fff;background:radial-gradient(circle at 35% 35%,#e8f0ff 0,#8fb3ff 45%,#3b5fc4 100%);box-shadow:0 2px 10px rgba(0,0,0,.5);transition:transform .15s cubic-bezier(.3,1.6,.5,1);pointer-events:none}
 .sys-thumb.drag{transform:scale(1.15)}
 .sys-ticks{position:relative;height:16px;margin:5px 2px 0;font-size:10.5px;color:var(--soft);font-variant-numeric:tabular-nums}
 .sys-ticks span{position:absolute;top:0;transform:translateX(-50%)}
-.sys-ticks span:first-child{transform:none}.sys-ticks span:last-child{transform:translateX(-100%)}
-.sys-views{display:flex;gap:6px;margin-top:10px}
-.sys-views button{flex:1;height:32px;border-radius:11px;background:rgba(255,255,255,.08);border:1px solid var(--line);font-size:13px;font-weight:600;color:var(--soft)}
 @media (orientation:landscape) and (max-height:560px){
   .sys-top{right:auto;width:min(380px,46vw);padding:8px 12px 9px}
   .sys-top ul{margin-top:5px;gap:3px}
   .sys-panel{right:auto;left:calc(8px + var(--sl));width:min(400px,46vw);margin:0;padding:10px 12px max(10px,calc(var(--sb) - 6px))}
   .sysdate b{font-size:21px}
   .sys-track{margin-top:10px}
-  .sys-views{margin-top:6px}
-  .sys-views button{height:28px}
-}
+    }
 </style>
 </head>
 <body data-view="field">
@@ -466,6 +468,7 @@ body.sys .tools{top:calc(8px + var(--st))}
 
 <div id="sysView" hidden>
   <canvas id="sysCanvas" aria-label="Système solaire vu du dessus"></canvas>
+  <button id="sysClose" class="sysclose glass" aria-label="Quitter le système solaire" title="Quitter" data-ic="close"></button>
   <div class="sys-top glass" id="sysTop"><h3>Planètes visibles</h3><small id="sysWhere"></small><ul id="sysList"></ul></div>
   <div class="sys-panel glass" id="sysPanel">
     <div class="sys-row">
@@ -476,9 +479,14 @@ body.sys .tools{top:calc(8px + var(--st))}
       <button id="sysDate" class="sysdate" aria-label="Revenir à aujourd’hui"><b id="sysDateT">—</b><small id="sysDateS"></small></button>
       <button id="sysSpeed" class="sysspeed" aria-label="Vitesse de lecture">1 mois/s</button>
     </div>
-    <div class="sys-track" id="sysTrack"><canvas id="sysTrackBg"></canvas><div class="sys-thumb" id="sysThumb"></div></div>
-    <div class="sys-ticks" id="sysTicks"></div>
-    <div class="sys-views" role="group" aria-label="Revenir à une vue"><button data-v="field">Champ</button><button data-v="dome">Dôme</button><button data-v="moon">Lune</button></div>
+    <div class="sys-scrub">
+      <button id="sysPrev" class="sysstep" aria-label="Jour précédent (maintenir pour défiler)" data-ic="chevL"></button>
+      <div class="sys-mid">
+        <div class="sys-track" id="sysTrack"><canvas id="sysTrackBg"></canvas><div class="sys-thumb" id="sysThumb"></div></div>
+        <div class="sys-ticks" id="sysTicks"></div>
+      </div>
+      <button id="sysNext" class="sysstep" aria-label="Jour suivant (maintenir pour défiler)" data-ic="chevR"></button>
+    </div>
   </div>
 </div>
 
@@ -552,7 +560,7 @@ body.sys .tools{top:calc(8px + var(--st))}
     <section class="moononly"><h4>Phases à venir</h4><div class="tl" id="tlPhases"></div></section>
     <section class="moononly"><h4>Distance et taille</h4><div class="tl" id="tlDist"></div></section>
     <section class="moononly"><h4>Lunaison</h4><div class="tl" id="tlLun"></div></section>
-    <p class="note"><span class="sunonly">Heures calculées pour un horizon dégagé, en heure locale du lieu.<br></span><span class="moononly">Heures en heure locale du lieu, pour un horizon dégagé.<br></span>Sun Visualizer · version 17<br>Carte de la Lune : NASA / LRO</p>
+    <p class="note"><span class="sunonly">Heures calculées pour un horizon dégagé, en heure locale du lieu.<br></span><span class="moononly">Heures en heure locale du lieu, pour un horizon dégagé.<br></span>Sun Visualizer · version 18<br>Carte de la Lune : NASA / LRO</p>
   </div>
 </div>
 
@@ -606,6 +614,6 @@ body.sys .tools{top:calc(8px + var(--st))}
 
 <div id="fatal" hidden><div><h2><i data-ic="sun"></i> Sun Visualizer</h2><p>Ton navigateur ne prend pas en charge l'affichage 3D (WebGL 2). Essaie avec Safari ou Chrome à jour.</p></div></div>
 
-<script type="module" src="app.js?v=17"></script>
+<script type="module" src="app.js?v=18"></script>
 </body>
 </html>

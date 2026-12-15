@@ -30,12 +30,10 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;transi
 /* effet « bouton qui s'enfonce » */
 button:active:not(:disabled){transform:scale(.9);transition-duration:.06s;box-shadow:inset 0 2px 8px rgba(0,0,0,.35)}
 #btnPlay:active{transform:scale(.88);box-shadow:inset 0 3px 10px rgba(120,50,0,.45)}
-.datebox button:active{background:rgba(255,255,255,.14)}
+.datebox button:active:not(:disabled){transform:none;box-shadow:none;background:none}
 .seg button:active{transform:none;box-shadow:none}
 .day:active,.chip:active,.quick button:active{transform:scale(.88)}
 #results button:active{transform:scale(.98)}
-.datebox{transition:transform .14s}
-.datebox:has(button:active){transform:scale(.97)}
 #scene{position:fixed;left:0;top:0;width:100vw;height:100vh;height:100lvh;display:block;touch-action:none}
 #labels{height:100lvh}
 #labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
@@ -48,22 +46,30 @@ button:active:not(:disabled){transform:scale(.9);transition-duration:.06s;box-sh
 /* ---- barre du haut ---- */
 .top{position:fixed;left:calc(10px + var(--sl));right:calc(10px + var(--sr));top:calc(8px + var(--st));display:flex;gap:8px;align-items:stretch;z-index:5}
 .glass{background:var(--glass);border:1px solid var(--line);-webkit-backdrop-filter:blur(16px) saturate(150%);backdrop-filter:blur(16px) saturate(150%);box-shadow:0 6px 24px rgba(0,0,0,.18)}
-.search{transition:transform .14s cubic-bezier(.3,1.6,.5,1),background-color .14s;flex:1;min-width:0;border-radius:18px;display:flex;align-items:center;gap:8px;padding:6px 12px 6px 11px;position:relative}
-.search svg{flex:none;opacity:.8}
-.search.pressed{transform:scale(.96);transition-duration:.06s;background:rgba(10,14,26,.6)}
+.search{flex:1;min-width:0;border-radius:18px;display:flex;align-items:center;gap:8px;padding:6px 12px 6px 11px;position:relative;z-index:0;
+  transition:transform .14s cubic-bezier(.3,1.6,.5,1)}
+/* fond de la barre : seul ce calque change de taille (pas de recalcul du texte) */
+.sbg{position:absolute;left:0;top:0;right:0;bottom:0;z-index:-1;border-radius:18px;pointer-events:none;
+  transition:right .34s cubic-bezier(.25,1,.35,1),bottom .34s cubic-bezier(.25,1,.35,1),background-color .3s}
+.search svg{flex:none;opacity:.8;transition:transform .34s cubic-bezier(.25,1,.35,1)}
+.search.pressed{transform:scale(.96);transition-duration:.06s}
+.search.pressed .sbg{background-color:rgba(10,14,26,.6)}
 #placeName::selection{background:transparent}
 .search .txt{min-width:0;flex:1;display:flex;flex-direction:column}
-#placeName{width:100%;background:none;border:0;outline:0;color:#fff;font:600 16px/1.2 inherit;padding:0;-webkit-user-select:text;user-select:text}
+#placeName{width:100%;background:none;border:0;outline:0;color:#fff;font:600 16px/1.2 inherit;padding:0;-webkit-user-select:text;user-select:text;
+  transform-origin:0 50%;transition:transform .34s cubic-bezier(.25,1,.35,1)}
 #placeName::placeholder{color:var(--dim)}
-#placeDetail{font-size:11.5px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-body.searching #placeDetail{display:none}
-.datebox{display:flex;align-items:center;border-radius:18px;overflow:hidden;flex:none;max-width:220px;transition:max-width .32s cubic-bezier(.3,1,.4,1),opacity .2s,margin .32s,transform .14s}
-body.searching .datebox{max-width:0;opacity:0;margin-left:-8px;border-width:0;pointer-events:none}
-.search{transition:transform .14s cubic-bezier(.3,1.6,.5,1),background-color .14s,min-height .3s cubic-bezier(.3,1,.4,1),padding .3s}
-body.searching .search{min-height:58px;padding:8px 16px 8px 14px;background:rgba(14,18,32,.72)}
-body.searching .search svg{width:22px;height:22px}
-#placeName{transition:font-size .3s}
-body.searching #placeName{font-size:21px}
+#placeDetail{font-size:11.5px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity .15s}
+.datebox{display:flex;align-items:center;border-radius:18px;overflow:hidden;flex:none;
+  transition:transform .34s cubic-bezier(.25,1,.35,1),opacity .22s,background-color .12s}
+.datebox.press{transform:scale(.94);background-color:rgba(8,11,22,.62);transition-duration:.07s}
+/* en recherche : la barre s'agrandit vers la droite et vers le bas, la date glisse et s'efface */
+body.searching .sbg{right:calc(-1 * var(--dw,150px) - 8px);bottom:-16px;background-color:rgba(14,18,32,.74)}
+body.searching .search svg{transform:translateY(8px) scale(1.22)}
+body.searching #placeName{transform:translateY(var(--ty,15px)) scale(1.3)}
+body.searching #placeDetail{opacity:0}
+body.searching .datebox{transform:translateX(40%) scale(.85);opacity:0;pointer-events:none}
+body.searching #results{top:calc(100% + 22px);right:calc(-1 * var(--dw,150px) - 8px)}
 body.searching #results button{padding:13px 16px}
 body.searching #results b{font-size:17px}
 body.searching #results span{font-size:14px}
@@ -130,9 +136,9 @@ body.edge .panel{--gap:4px}
 .trackwrap.mini{flex:1;margin:0;height:34px;position:relative}
 .trackwrap.mini .track{position:absolute;left:0;right:0;top:8px;height:18px;border-radius:9px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
 .trackwrap.mini .thumbWrap{position:absolute;left:9px;right:9px;top:0;height:34px;pointer-events:none}
-.trackwrap.mini .thumb{position:absolute;left:var(--p,50%);top:4px;width:26px;height:26px;margin-left:-13px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.45);background:#89b;transition:transform .15s cubic-bezier(.3,1.6,.5,1)}
+.trackwrap.mini .thumb{position:absolute;left:0;top:4px;width:26px;height:26px;margin-left:-13px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.45);background:#89b;transition:transform .15s cubic-bezier(.3,1.6,.5,1)}
 .trackwrap.mini .thumbWrap.holding .thumb{transform:scale(1.25)}
-.trackwrap.mini input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;touch-action:none}
+.trackwrap.mini input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;pointer-events:none}
 .panel-main{transition:none}
 
 #chartDot{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:#ffd27a;border:2px solid #fff;box-shadow:0 0 10px rgba(255,210,122,.9)}
@@ -171,9 +177,17 @@ body.edge .panel{--gap:4px}
 .mark.rise,.mark.set{background:#ffd27a;box-shadow:0 0 6px rgba(255,200,100,.7)}
 .mark.noon{background:rgba(255,255,255,.35);height:6px;top:28px}
 #thumbWrap{position:absolute;left:11px;right:11px;top:0;height:34px;pointer-events:none}
-#thumb{position:absolute;left:var(--p,50%);top:2px;width:30px;height:30px;margin-left:-15px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,.45);background:#89b;transition:transform .15s cubic-bezier(.3,1.6,.5,1),box-shadow .15s}
+#thumb{position:absolute;left:0;top:2px;width:30px;height:30px;margin-left:-15px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,.45);background:#89b;transition:transform .15s cubic-bezier(.3,1.6,.5,1),box-shadow .15s}
 #thumbWrap.holding #thumb{transform:scale(1.25);box-shadow:0 4px 16px rgba(0,0,0,.5),0 0 0 6px rgba(255,255,255,.18)}
-#slider{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;touch-action:none}
+#slider{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;pointer-events:none}
+.trackwrap{touch-action:none;cursor:pointer}
+.tpos{position:absolute;left:0;top:0;width:0;height:100%;will-change:transform}
+#scrubTip{position:fixed;left:0;top:0;z-index:40;pointer-events:none;padding:5px 10px 6px;border-radius:12px;text-align:center;white-space:nowrap;
+  font:700 17px/1.1 -apple-system,"SF Pro Display",system-ui,sans-serif;font-variant-numeric:tabular-nums;
+  opacity:0;transition:opacity .15s;will-change:transform}
+#scrubTip.on{opacity:1}
+#scrubTip small{display:block;font-size:10.5px;font-weight:600;color:#ffd27a;letter-spacing:.02em}
+#scrubTip small:empty{display:none}
 .ticks{display:flex;justify-content:space-between;font-size:10.5px;color:var(--dim);padding:0 4px;font-variant-numeric:tabular-nums}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px 10px;margin-top:9px;padding-top:9px;border-top:1px solid var(--line)}
 .stat{min-width:0}
@@ -186,7 +200,11 @@ body.edge .panel{--gap:4px}
 .sheet{width:100%;max-width:560px;border-radius:26px 26px 0 0;padding:14px 16px calc(16px + var(--sb));background:rgba(20,25,44,.9);border:1px solid var(--line);border-bottom:0;
   -webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);transform:translateY(100%);transition:transform .25s cubic-bezier(.2,.8,.2,1);max-height:88vh;overflow-y:auto}
 #dateSheet.open .sheet{transform:none}
-.sheet .grab{width:40px;height:5px;border-radius:3px;background:rgba(255,255,255,.25);margin:0 auto 10px}
+.sheet .grab{height:26px;margin:-14px -16px 2px;display:flex;align-items:center;justify-content:center;cursor:grab;touch-action:none}
+.sheet .grab::before{content:'';width:40px;height:5px;border-radius:3px;background:rgba(255,255,255,.32);transition:transform .15s,background .15s}
+.sheet .grab:active::before,.sheet.dragging .grab::before{transform:scaleX(1.2);background:rgba(255,255,255,.7)}
+.sheet.dragging{transition:none}
+.sheet header{touch-action:none}
 .sheet header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
 .sheet h2{margin:0;font-size:21px}
 #sheetClose{width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.1);font-size:18px}
@@ -232,7 +250,8 @@ body:not(.ready) .panel,body:not(.ready) .top{opacity:0}
 <div id="labels"></div>
 
 <div class="top">
-  <label class="search glass">
+  <label class="search">
+    <span class="sbg glass"></span>
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
     <span class="txt">
       <input id="placeName" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Rechercher une ville…" aria-label="Ville">
@@ -274,7 +293,7 @@ body:not(.ready) .panel,body:not(.ready) .top{opacity:0}
     <div id="timeMini">--h--</div>
     <div class="trackwrap mini" id="trackwrapMini">
       <div class="track" id="trackMini"></div>
-      <div class="thumbWrap" id="thumbWrapMini"><div class="thumb" id="thumbMini"></div></div>
+      <div class="thumbWrap" id="thumbWrapMini"><div class="tpos" id="tposMini"><div class="thumb" id="thumbMini"></div></div></div>
       <input id="sliderMini" type="range" min="0" max="1439" step="1" value="720" aria-label="Heure de la journée">
     </div>
   </div>
@@ -291,10 +310,10 @@ body:not(.ready) .panel,body:not(.ready) .top{opacity:0}
       <button id="viewDome" aria-pressed="false"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 18a9 9 0 0 1 18 0z"/><path d="M12 9v9M7 13.5h10" opacity=".6"/></svg><span>Dôme</span></button>
     </div>
   </div>
-  <div class="trackwrap">
+  <div class="trackwrap" id="trackwrap">
     <div id="track"></div>
     <div id="marks"></div>
-    <div id="thumbWrap"><div id="thumb"></div></div>
+    <div id="thumbWrap"><div class="tpos" id="tpos"><div id="thumb"></div></div></div>
     <input id="slider" type="range" min="0" max="1439" step="1" value="720" aria-label="Heure de la journée">
   </div>
   <div class="ticks"><span>0h</span><span>3h</span><span>6h</span><span>9h</span><span>12h</span><span>15h</span><span>18h</span><span>21h</span><span>24h</span></div>
@@ -312,16 +331,17 @@ body:not(.ready) .panel,body:not(.ready) .top{opacity:0}
     <section><h4>🌅 Le matin</h4><div class="tl" id="tlMorning"></div></section>
     <section><h4>☀️ La journée</h4><div class="tl" id="tlDay"></div></section>
     <section><h4>🌇 Le soir</h4><div class="tl" id="tlEvening"></div></section>
-    <p class="note">Heures calculées pour un horizon dégagé, en heure locale du lieu.<br>Sun Visualizer · version 7</p>
+    <p class="note">Heures calculées pour un horizon dégagé, en heure locale du lieu.<br>Sun Visualizer · version 8</p>
   </div>
 </div>
 
 <div id="hint" class="glass">👆 Glisse pour regarder autour de toi</div>
 <div id="toast" class="glass"></div>
+<div id="scrubTip" class="glass"><span id="scrubTime">12h00</span><small id="scrubFine"></small></div>
 
 <div id="dateSheet" hidden>
   <div class="sheet">
-    <div class="grab"></div>
+    <div class="grab" id="sheetGrab" role="button" aria-label="Fermer"></div>
     <header><h2 id="sheetTitle">Date</h2><button id="sheetClose" aria-label="Fermer">✕</button></header>
     <div class="quick">
       <button class="now" id="btnNow">Maintenant<small style="color:#5a3500">date et heure réelles</small></button>
@@ -339,6 +359,6 @@ body:not(.ready) .panel,body:not(.ready) .top{opacity:0}
 
 <div id="fatal" hidden><div><h2>☀︎ Sun Visualizer</h2><p>Ton navigateur ne prend pas en charge l'affichage 3D (WebGL 2). Essaie avec Safari ou Chrome à jour.</p></div></div>
 
-<script type="module" src="app.js?v=7"></script>
+<script type="module" src="app.js?v=8"></script>
 </body>
 </html>

@@ -109,19 +109,18 @@ function fmtDeg(x) {
   return (Math.round(x * 10) / 10).toFixed(1).replace('.', ',') + '°';
 }
 function updateLive() {
-  const m = Math.round(state.minutes) % 1440;
+  const m = Math.min(1439, Math.round(state.minutes));
   $('#time').textContent = fmtMin(m);
   $('#timeMini').textContent = fmtMin(m);
   $('#slider').value = m;
   $('#sliderMini').value = m;
-  $('#thumbWrapMini').style.setProperty('--p', (m / 1439) * 100 + '%');
   const ph = phaseName(cur.geoAlt);
   $('#phase').textContent = ph;
   $('#phaseDot').dataset.phase = ph;
   $('#alt').textContent = fmtDeg(cur.alt);
   $('#dir').textContent = directionName(cur.az) + ' · ' + Math.round(cur.az) + '°';
-  const thumbPct = (m / 1439) * 100;
-  $('#thumbWrap').style.setProperty('--p', thumbPct + '%');
+  placeThumbs(state.minutes);
+  if (scrub) showTip(scrub.t);
   if (dayInfo) {
     const c = trackColors[Math.min(trackColors.length - 1, Math.round(m / 30))];
     if (c) { $('#thumb').style.background = c; $('#thumbMini').style.background = c; }
@@ -251,7 +250,7 @@ canvas.addEventListener('pointermove', (e) => {
       sky.look.yaw = (sky.look.yaw - dx * k + 360) % 360;
       sky.look.pitch = Math.max(-15, Math.min(89, sky.look.pitch + dy * k));
     } else {
-      sky.orbit.az = (sky.orbit.az - dx * 0.35 + 360) % 360;
+      sky.orbit.az = (sky.orbit.az + dx * 0.35 + 360) % 360;
       sky.orbit.el = Math.max(3, Math.min(88, sky.orbit.el + dy * 0.3));
     }
   }
@@ -371,25 +370,124 @@ $('#btnStars').onclick = () => { state.stars = !state.stars; syncToggles(); save
 $('#btnLines').onclick = () => { state.lines = !state.lines; syncToggles(); save(); update(); };
 $('#btnPath').onclick = () => { state.path = !state.path; syncToggles(); save(); update(); };
 
-const slider = $('#slider');
-const thumbWrap = $('#thumbWrap');
-slider.addEventListener('pointerdown', () => thumbWrap.classList.add('holding'));
-['pointerup', 'pointercancel', 'blur', 'change'].forEach((ev) => slider.addEventListener(ev, () => thumbWrap.classList.remove('holding')));
-slider.addEventListener('touchend', () => thumbWrap.classList.remove('holding'), { passive: true });
+// ---------- Barre du temps (cœur de l'appli) ----------
+// Glisser le curseur : précision à la minute quand on va lentement, déplacement rapide quand on va vite,
+// réglage fin en montant le doigt au-dessus de la barre. Calculs regroupés une fois par image.
 // active l'état :active des boutons sur iPhone
 document.addEventListener('touchstart', () => {}, { passive: true });
-slider.addEventListener('input', () => {
-  state.minutes = +slider.value;
-  if (state.playing) togglePlay(false);
-  update();
-});
-{
-  const sm = $('#sliderMini'), tw = $('#thumbWrapMini');
-  sm.addEventListener('pointerdown', () => tw.classList.add('holding'));
-  ['pointerup', 'pointercancel', 'blur', 'change'].forEach((ev) => sm.addEventListener(ev, () => tw.classList.remove('holding')));
-  sm.addEventListener('touchend', () => tw.classList.remove('holding'), { passive: true });
-  sm.addEventListener('input', () => {
-    state.minutes = +sm.value;
+let needUpdate = false;
+function requestUpdate() { needUpdate = true; }
+const scrubTip = $('#scrubTip'), scrubTime = $('#scrubTime'), scrubFine = $('#scrubFine');
+const tracks = [
+  { wrap: $('#trackwrap'), tw: $('#thumbWrap'), pos: $('#tpos'), input: $('#slider'), w: 0, left: 0 },
+  { wrap: $('#trackwrapMini'), tw: $('#thumbWrapMini'), pos: $('#tposMini'), input: $('#sliderMini'), w: 0, left: 0 },
+];
+function measureTracks() {
+  for (const t of tracks) { const r = t.tw.getBoundingClientRect(); t.w = r.width; t.left = r.left; }
+}
+function placeThumbs(m) {
+  for (const t of tracks) {
+    if (!t.w) measureTracks();
+    t.pos.style.transform = 'translate3d(' + ((m / 1439) * t.w).toFixed(2) + 'px,0,0)';
+  }
+}
+let tween = null; // animation douce quand on touche ailleurs que sur le curseur
+function tweenTo(target, ms = 260) {
+  const from = state.minutes, t0 = performance.now();
+  tween = { from, target, t0, ms };
+}
+function stepTween(now) {
+  if (!tween) return;
+  const k = Math.min(1, (now - tween.t0) / tween.ms);
+  const e = 1 - Math.pow(1 - k, 3);
+  state.minutes = tween.from + (tween.target - tween.from) * e;
+  needUpdate = true;
+  if (k >= 1) {
+    state.minutes = Math.round(tween.target);
+    tween = null;
+    if (!scrub) save();
+  }
+}
+let scrub = null;
+const clampM = (m) => Math.max(0, Math.min(1439, m));
+function showTip(t) {
+  const m = Math.min(1439, Math.round(state.minutes));
+  scrubTime.textContent = fmtMin(m);
+  const r = t.wrap.getBoundingClientRect();
+  const x = t.left + (m / 1439) * t.w;
+  const tw = scrubTip.offsetWidth || 70;
+  const cx = Math.max(6, Math.min(innerWidth - tw - 6, x - tw / 2));
+  scrubTip.style.transform = 'translate3d(' + cx.toFixed(1) + 'px,' + (Math.min(r.top, scrub ? scrub.fy - 34 : r.top) - scrubTip.offsetHeight - 14).toFixed(1) + 'px,0)';
+}
+for (const t of tracks) {
+  t.wrap.addEventListener('pointerdown', (e) => {
+    if (e.button > 0 || scrub) return;
+    e.preventDefault();
+    measureTracks();
+    try { t.wrap.setPointerCapture(e.pointerId); } catch (_) {}
+    if (state.playing) togglePlay(false);
+    const thumbX = t.left + (state.minutes / 1439) * t.w;
+    const onThumb = Math.abs(e.clientX - thumbX) <= 24;
+    scrub = { t, id: e.pointerId, x: e.clientX, fy: e.clientY, y0: e.clientY, lt: e.timeStamp, v: 0, fine: 1, moved: false };
+    t.tw.classList.add('holding');
+    if (!onThumb) {
+      // on touche ailleurs : le curseur glisse en douceur jusqu'au doigt
+      tweenTo(clampM(((e.clientX - t.left) / t.w) * 1439));
+    } else tween = null;
+    scrubFine.textContent = '';
+    showTip(t);
+    scrubTip.classList.add('on');
+  });
+  t.wrap.addEventListener('pointermove', (e) => {
+    if (!scrub || scrub.id !== e.pointerId) return;
+    const dx = e.clientX - scrub.x;
+    const dt = Math.max(1, e.timeStamp - scrub.lt);
+    scrub.x = e.clientX; scrub.lt = e.timeStamp;
+    if (e.clientY !== scrub.fy) { scrub.fy = e.clientY; needUpdate = true; }
+    if (!dx && !scrub.moved) return;
+    scrub.moved = true;
+    if (tween) { state.minutes = tween.target; tween = null; }
+    // vitesse lissée (px/ms)
+    scrub.v = scrub.v * 0.6 + (Math.abs(dx) / dt) * 0.4;
+    // réglage fin : doigt monté au-dessus de la barre
+    const up = scrub.y0 - e.clientY;
+    const fine = up > 120 ? 0.25 : up > 55 ? 0.5 : 1;
+    if (fine !== scrub.fine) {
+      scrub.fine = fine;
+      scrubFine.textContent = fine === 1 ? '' : fine === 0.5 ? 'Réglage fin ×½' : 'Réglage très fin ×¼';
+    }
+    const full = 1439 / t.w; // minutes par pixel en suivi direct
+    // lent → 1 min/px ; rapide → suit le doigt
+    const f = Math.max(0, Math.min(1, (scrub.v - 0.08) / 0.5));
+    const gain = (Math.min(1, full) + (full - Math.min(1, full)) * f) * fine;
+    let m = state.minutes + dx * gain;
+    if (fine === 1 && f > 0) {
+      // en mouvement rapide, le curseur se recale sous le doigt
+      const abs = clampM(((e.clientX - t.left) / t.w) * 1439);
+      m += (abs - m) * 0.25 * f;
+    }
+    // bords : le doigt au-delà de la barre amène au bout
+    if (e.clientX <= t.left) m = Math.min(m, 0);
+    if (e.clientX >= t.left + t.w) m = Math.max(m, 1439);
+    state.minutes = clampM(m);
+    needUpdate = true;
+  });
+  const end = (e) => {
+    if (!scrub || scrub.id !== e.pointerId) return;
+    t.tw.classList.remove('holding');
+    scrubTip.classList.remove('on');
+    scrub = null;
+    if (tween) return; // l'animation finit et arrondit à la minute
+    state.minutes = Math.round(state.minutes);
+    needUpdate = true;
+    save();
+  };
+  t.wrap.addEventListener('pointerup', end);
+  t.wrap.addEventListener('pointercancel', end);
+  t.wrap.addEventListener('lostpointercapture', end);
+  // clavier / lecteurs d'écran : le champ natif reste utilisable
+  t.input.addEventListener('input', () => {
+    state.minutes = +t.input.value;
     if (state.playing) togglePlay(false);
     update();
   });
@@ -410,13 +508,71 @@ $('#btnSpeed').onclick = () => { state.speed = (state.speed + 1) % SPEEDS.length
 // ---------- Date ----------
 const sheet = $('#dateSheet');
 function openDate() {
+  clearTimeout(closeTimer);
   renderDateSheet();
   sheet.hidden = false;
   requestAnimationFrame(() => sheet.classList.add('open'));
 }
+let closeTimer = 0;
 function closeDate() {
+  const sh = $('.sheet');
+  sh.style.transform = '';
+  sh.style.transition = '';
   sheet.classList.remove('open');
-  setTimeout(() => (sheet.hidden = true), 250);
+  sheet.style.background = '';
+  clearTimeout(closeTimer);
+  closeTimer = setTimeout(() => (sheet.hidden = true), 260);
+}
+// poignée du calendrier : un appui ferme, un glissé vers le bas suit le doigt
+{
+  const sh = $('.sheet');
+  let d = null;
+  const startDrag = (e) => {
+    if (e.button > 0 || e.target.closest('button:not(.grab)')) return;
+    d = { id: e.pointerId, y0: e.clientY, y: e.clientY, t: e.timeStamp, v: 0, moved: false, el: e.currentTarget };
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {}
+  };
+  const move = (e) => {
+    if (!d || d.id !== e.pointerId) return;
+    const dt = Math.max(1, e.timeStamp - d.t);
+    d.v = d.v * 0.5 + ((e.clientY - d.y) / dt) * 0.5;
+    d.y = e.clientY; d.t = e.timeStamp;
+    let off = e.clientY - d.y0;
+    if (Math.abs(off) > 4) d.moved = true;
+    if (!d.moved) return;
+    off = off < 0 ? off * 0.2 : off; // petite résistance vers le haut
+    sh.classList.add('dragging');
+    sh.style.transform = 'translate3d(0,' + off + 'px,0)';
+    const k = Math.max(0, 1 - Math.max(0, off) / sh.offsetHeight);
+    sheet.style.background = 'rgba(5,8,16,' + (0.45 * k).toFixed(3) + ')';
+  };
+  const end = (e) => {
+    if (!d || d.id !== e.pointerId) return;
+    const off = e.clientY - d.y0, tap = !d.moved, grab = d.el.classList.contains('grab');
+    const v = d.v;
+    d = null;
+    sh.classList.remove('dragging');
+    if ((tap && grab) || off > Math.min(120, sh.offsetHeight * 0.3) || (off > 10 && v > 0.5)) {
+      closeDate();
+    } else {
+      sh.style.transform = '';
+      sheet.style.background = '';
+    }
+  };
+  for (const el of [$('#sheetGrab'), $('.sheet header')]) {
+    el.addEventListener('pointerdown', startDrag);
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+  }
+}
+// bouton date : tout le bloc s'enfonce, quel que soit l'endroit touché
+{
+  const box = $('.datebox');
+  let tm = 0;
+  box.addEventListener('pointerdown', () => { clearTimeout(tm); box.classList.add('press'); });
+  const off = () => { clearTimeout(tm); tm = setTimeout(() => box.classList.remove('press'), 80); };
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) box.addEventListener(ev, off);
 }
 $('#btnDate').onclick = openDate;
 $('#sheetClose').onclick = closeDate;
@@ -481,6 +637,7 @@ const norm = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().tri
 input.addEventListener('focus', () => {
   // champ vidé, prêt à écrire (pas de sélection bleue)
   input.value = '';
+  renderPauseUntil = performance.now() + 420;
   document.body.classList.add('searching');
 });
 {
@@ -493,6 +650,7 @@ input.addEventListener('focus', () => {
 }
 input.addEventListener('blur', () => {
   setTimeout(() => {
+    renderPauseUntil = performance.now() + 420;
     document.body.classList.remove('searching');
     results.hidden = true;
     if (!input.value.trim()) input.value = state.place.name;
@@ -601,6 +759,9 @@ function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
   applyEdge();
   drawer.measure();
+  measureTracks();
+  document.documentElement.style.setProperty('--dw', $('.datebox').offsetWidth + 'px');
+  placeThumbs(state.minutes);
   const phase = $('.phasebar').getBoundingClientRect();
   // en portrait, les menus couvrent le haut et le bas : on centre la vue dans l'espace libre
   const portrait = w < h;
@@ -644,15 +805,18 @@ const drawer = initDrawer($('.panel'), $('#grab'), $('#panelMain'), $('#more'), 
   });
 
 let lastT = performance.now();
+let renderPauseUntil = 0;
 function frame(now) {
   const dt = Math.min(0.1, (now - lastT) / 1000);
   lastT = now;
+  stepTween(now);
   if (state.playing) {
     state.minutes = (state.minutes + dt * SPEEDS[state.speed].mps) % 1440;
-    update();
+    needUpdate = true;
   }
+  if (needUpdate) { needUpdate = false; update(); }
   const starsShowing = state.stars && cur && cur.lim > -1;
-  if (dirty || starsShowing) {
+  if ((dirty || starsShowing) && now >= renderPauseUntil) {
     sky.render(now / 1000);
     placeLabels();
     dirty = false;

@@ -41,6 +41,10 @@ export const ICONS = {
   more: svg(`<path d="M9.5 6l6 6-6 6" stroke-width="2.2"/>`),
   // nuage : contour blanc, base légèrement dorée par le Soleil
   cloud: svg(`<path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A5.6 5.6 0 0 0 7.4 9.3 4.6 4.6 0 0 0 7 18.5z"/><path d="M8 18.5h9" stroke="${GOLD}" stroke-opacity=".9"/><circle cx="18.5" cy="5" r="1.6" fill="${GOLD}" stroke="none"/>`),
+  plus: svg(`<path d="M12 5.5v13M5.5 12h13" stroke-width="2.3"/>`),
+  // réglages : roue crantée, petit cœur doré
+  gear: svg(`<path d="M10.3 3.2h3.4l.5 2.3 1.6.9 2.2-.8 1.7 2.9-1.7 1.6v1.8l1.7 1.6-1.7 2.9-2.2-.8-1.6.9-.5 2.3h-3.4l-.5-2.3-1.6-.9-2.2.8-1.7-2.9 1.7-1.6v-1.8L4.1 8.5l1.7-2.9 2.2.8 1.6-.9z"/><circle cx="12" cy="12" r="2.6" fill="${GOLD}" stroke="none"/>`),
+  down: svg(`<path d="M12 4v15M6.5 13.5L12 19l5.5-5.5" stroke-width="2.2"/>`),
   clear: svg(`<circle cx="12" cy="12" r="4.2"/><circle cx="12" cy="12" r="2.2" fill="${GOLD}" stroke="none"/>${rays(12, 12, 6.8, 9.6)}`),
 };
 

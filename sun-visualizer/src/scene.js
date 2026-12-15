@@ -790,6 +790,89 @@ export class SkyScene {
     this.hourDots.renderOrder = 6;
     this.hourDots.frustumCulled = false;
     this.scene.add(this.hourDots);
+    // trajectoire sous l'horizon (pointillés, visibles à travers le sol)
+    this.nightPathGeo = new THREE.BufferGeometry();
+    this.nightPath = new THREE.LineSegments(this.nightPathGeo, new THREE.LineBasicMaterial({ color: new THREE.Color(1.25, 0.98, 0.5), transparent: true, opacity: 0.55, depthTest: false, depthWrite: false, toneMapped: false }));
+    this.nightPath.renderOrder = 7;
+    this.nightPath.frustumCulled = false;
+    this.scene.add(this.nightPath);
+    this._buildGhost();
+  }
+
+  // Soleil fantôme : la position du Soleil sous l'horizon, visible à travers le sol
+  _buildGhost() {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const g = c.getContext('2d');
+    const grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    grd.addColorStop(0, 'rgba(255,214,120,0.55)');
+    grd.addColorStop(0.55, 'rgba(255,190,90,0.28)');
+    grd.addColorStop(0.62, 'rgba(255,190,90,0.0)');
+    grd.addColorStop(0.75, 'rgba(255,190,90,0.10)');
+    grd.addColorStop(1, 'rgba(255,190,90,0)');
+    g.fillStyle = grd;
+    g.fillRect(0, 0, 128, 128);
+    g.setLineDash([9, 7]);
+    g.lineWidth = 4;
+    g.strokeStyle = 'rgba(255,226,160,0.95)';
+    g.beginPath();
+    g.arc(64, 64, 38, 0, Math.PI * 2);
+    g.stroke();
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    this.ghost = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
+    this.ghost.renderOrder = 20;
+    this.ghost.visible = false;
+    this.scene.add(this.ghost);
+    this.ghostLineGeo = new THREE.BufferGeometry();
+    this.ghostLine = new THREE.LineSegments(this.ghostLineGeo, new THREE.LineBasicMaterial({ color: new THREE.Color(1.3, 1.05, 0.6), transparent: true, opacity: 0.8, depthTest: false, depthWrite: false, toneMapped: false }));
+    this.ghostLine.renderOrder = 19;
+    this.ghostLine.frustumCulled = false;
+    this.ghostLine.visible = false;
+    this.scene.add(this.ghostLine);
+    this.ghostOn = true;
+    this.nightPathOn = true;
+    this._ghostKey = '';
+  }
+
+  _updateGhost() {
+    const show = this.ghostOn && this.view !== 'moon' && this.sun.alt < -0.833;
+    this.ghost.visible = this.ghostLine.visible = show;
+    if (!show) return;
+    const field = this.view !== 'dome';
+    const rad = field ? R * 0.97 : R;
+    const base = field ? this.sky.position : new THREE.Vector3();
+    const alt = this.sun.alt, az = this.sun.az;
+    this.ghost.position.copy(dirFromAltAz(alt, az).multiplyScalar(rad)).add(base);
+    this.ghost.scale.setScalar(field ? rad * 0.075 : R * 0.2);
+    const key = alt.toFixed(2) + ':' + az.toFixed(2) + ':' + this.view;
+    if (key !== this._ghostKey) {
+      this._ghostKey = key;
+      // pointillés de l'horizon jusqu'au Soleil
+      const pts = [];
+      const v = new THREE.Vector3(), w = new THREE.Vector3();
+      const stop = alt + (field ? 2.4 : 6);
+      for (let a = 0; a > stop; a -= 2.4) {
+        const b = Math.max(stop, a - 1.2);
+        dirFromAltAz(a, az, v).multiplyScalar(rad);
+        dirFromAltAz(b, az, w).multiplyScalar(rad);
+        pts.push(v.x, v.y, v.z, w.x, w.y, w.z);
+      }
+      this.ghostLineGeo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+      this.ghostLineGeo.computeBoundingSphere();
+    }
+    this.ghostLine.position.copy(base);
+  }
+
+  // position du Soleil fantôme à l'écran (0..1), pour son étiquette
+  ghostScreen() {
+    if (!this.ghost.visible) return null;
+    const p = this.ghost.position;
+    const v = p.clone().project(this.camera);
+    const fwd = new THREE.Vector3();
+    this.camera.getWorldDirection(fwd);
+    const front = p.clone().sub(this.camera.position).dot(fwd) > 0;
+    return { x: v.x * 0.5 + 0.5, y: -v.y * 0.5 + 0.5, front };
   }
 
   _buildMoon() {
@@ -1254,6 +1337,20 @@ export class SkyScene {
     this.pathGeo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
     this.pathGeo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
     this.pathGeo.computeBoundingSphere();
+    // la nuit : pointillés sous l'horizon
+    const np = [];
+    let run = 0;
+    for (let i = 1; i < alts.length; i++) {
+      const a0 = alts[i - 1], a1 = alts[i];
+      if (a0 >= 0 || a1 >= 0) { run = 0; continue; }
+      run++;
+      if (run % 4 > 1) continue;
+      dirFromAltAz(a0, azs[i - 1], v).multiplyScalar(R * 0.995);
+      dirFromAltAz(a1, azs[i], w).multiplyScalar(R * 0.995);
+      np.push(v.x, v.y, v.z, w.x, w.y, w.z);
+    }
+    this.nightPathGeo.setAttribute('position', new THREE.Float32BufferAttribute(np, 3));
+    this.nightPathGeo.computeBoundingSphere();
     // points aux heures pleines
     const hp = [];
     this.hourPoints = [];
@@ -1390,6 +1487,9 @@ export class SkyScene {
     this.path.visible = this.pathOn !== false && !mv;
     this.hourDots.visible = this.pathOn !== false && !mv;
     this.moonPath.visible = this.pathOn !== false && !mv;
+    this.nightPath.visible = this.pathOn !== false && this.nightPathOn && !mv;
+    this.nightPath.position.copy(this.sky.position);
+    this._updateGhost();
   }
 
   // boîte (px) occupée à l'écran par le dôme et sa maquette

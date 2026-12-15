@@ -211,7 +211,8 @@ body.edge .panel{--gap:4px}
 .moonstats{display:none}
 body[data-view=moon] .moonstats{display:grid}
 body[data-view=moon] .sunstats{display:none}
-body[data-view=moon] #labels,body[data-view=moon] #btnPath,body[data-view=moon] #btnLines,body[data-view=moon] #btnStars{visibility:hidden}
+body[data-view=moon] #labels{visibility:hidden}
+body[data-view=moon] #btnPath,body[data-view=moon] #btnLines,body[data-view=moon] #btnStars{display:none}
 #btnTint{display:none}
 body[data-view=moon] #btnTint{display:grid}
 body[data-view=moon] #time{font-size:26px;white-space:nowrap}
@@ -248,6 +249,43 @@ body[data-view=moon] #time{font-size:26px;white-space:nowrap}
 .amt{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--soft)}
 .amt input{flex:1;accent-color:#ffd27a}
 #btnClouds{display:none}
+/* menu « + » */
+.toolmore{display:flex;flex-direction:column;gap:8px;height:0}
+.toolmore>.tool{opacity:0!important;transform:translateY(-14px) scale(.6);pointer-events:none;transition:opacity .18s,transform .22s cubic-bezier(.3,1.4,.5,1)}
+.tools.open .toolmore{height:auto}
+.tools.open .toolmore>.tool{transform:none;pointer-events:auto}
+.tools.open .toolmore>.tool[aria-pressed=false]{opacity:.55!important}
+.tools.open .toolmore>.tool:not([aria-pressed=false]){opacity:1!important}
+.tools.open .toolmore>.tool:disabled{opacity:.25!important}
+.tools.open .toolmore>.tool:nth-child(2){transition-delay:.03s}.tools.open .toolmore>.tool:nth-child(3){transition-delay:.06s}
+.tools.open .toolmore>.tool:nth-child(4){transition-delay:.09s}.tools.open .toolmore>.tool:nth-child(5){transition-delay:.12s}
+#btnMore .ic{width:22px;height:22px;transition:transform .25s cubic-bezier(.3,1.4,.5,1)}
+.tools.open #btnMore .ic{transform:rotate(45deg)}
+#btnMore .dot{position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:50%;background:#ffc95a;box-shadow:0 0 6px rgba(255,201,90,.9);opacity:0;transition:opacity .2s}
+#btnMore.has .dot{opacity:1}
+.tools.open #btnMore .dot{opacity:0}
+#btnSettings .ic{width:22px;height:22px}
+/* réglages */
+.setlist{border-radius:14px;background:rgba(255,255,255,.06);border:1px solid var(--line);overflow:hidden}
+.setrow{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid rgba(255,255,255,.07)}
+.setrow:last-child{border-bottom:0}
+.setrow span{flex:1;min-width:0}
+.setrow b{display:block;font-size:15px}
+.setrow small{display:block;font-size:12px;color:var(--soft);margin-top:2px;line-height:1.3}
+.sw{appearance:none;-webkit-appearance:none;flex:none;width:51px;height:31px;border-radius:16px;background:rgba(255,255,255,.18);position:relative;transition:background .2s;cursor:pointer;margin:0}
+.sw::after{content:'';position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.3);transition:transform .22s cubic-bezier(.3,1.3,.5,1)}
+.sw:checked{background:#ffc24a}
+.sw:checked::after{transform:translateX(20px)}
+/* retour à maintenant */
+#time{display:block;color:inherit;padding:0;margin:0;background:none;border:0;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#time:active{opacity:.7}
+#nowBadge{margin-left:0;padding:2px 8px;border-radius:9px;font-size:11px;font-weight:700;color:#2a1800;background:linear-gradient(135deg,#ffd27a,#ffb547);box-shadow:0 0 10px rgba(255,190,80,.35)}
+#nowBadge:active{transform:scale(.92)}
+body:not([data-view=moon]) .clock.away #clockSub{display:none}
+/* Soleil fantôme */
+.lbl.ghost{font-size:11.5px;font-weight:600;color:#ffe2a6;text-align:center;line-height:1.25;white-space:nowrap;text-shadow:0 1px 3px rgba(0,0,0,.8)}
+.lbl.ghost small{display:block;font-weight:500;color:rgba(255,236,200,.8);font-size:10.5px}
+.lbl.ghost .ic{width:14px;height:14px;display:block;margin:2px auto 0}
 body[data-view=field] #btnClouds{display:grid}
 #btnClouds .ic,#btnTint svg{width:24px;height:24px}
 .ic{display:inline-block;vertical-align:middle}
@@ -292,6 +330,7 @@ body[data-view=moon] #tlMoon .sunonly{display:none}
 #hint.gone{opacity:0}
 #toast{position:fixed;left:50%;top:calc(110px + var(--st));transform:translate(-50%,-10px);padding:9px 14px;border-radius:14px;font-size:13px;z-index:30;opacity:0;transition:.3s;pointer-events:none;max-width:88vw;width:max-content;text-align:center}
 #toast.show{opacity:1;transform:translate(-50%,0)}
+#toast svg{width:16px;height:16px;vertical-align:-3px;margin-right:6px}
 #fatal{position:fixed;inset:0;display:grid;place-items:center;padding:30px;text-align:center;z-index:50;background:#0b1020}
 body:not(.ready) .panel,body:not(.ready) .top{opacity:0}
 .panel,.top{transition:opacity .5s}
@@ -308,6 +347,8 @@ body:not(.ready) .panel,body:not(.ready) .top{opacity:0}
   .top{right:auto;width:min(420px,44vw)}
   .phasebar{left:calc(8px + var(--sl));transform:none;top:auto;bottom:calc(12px + var(--sb))}
   .tools{top:calc(8px + var(--st));flex-direction:row;right:calc(10px + var(--sr))}
+  .toolmore{position:absolute;right:0;top:calc(100% + 8px);flex-direction:row;height:auto}
+  .toolmore>.tool{transform:translateY(-14px) scale(.6)}
   .top{width:min(400px,calc(100vw - 250px))}
 }
 </style>
@@ -342,19 +383,23 @@ body:not(.ready) .panel,body:not(.ready) .top{opacity:0}
   <button id="btnMoon" class="tool glass" aria-label="Regarder la Lune" title="Regarder la Lune">
     <canvas id="moonIcon" width="64" height="64"></canvas>
   </button>
-  <button id="btnClouds" class="tool glass" aria-pressed="false" aria-label="Nuages" title="Nuages" data-ic="cloud"></button>
   <button id="btnTint" class="tool glass" aria-pressed="false" aria-label="Couleurs du ciel" title="Couleurs du ciel">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6.5 15a5.5 5.5 0 0 1 11 0" fill="currentColor" fill-opacity=".35"/><path d="M2.5 15h19M5 18.5h14M8.5 21.5h7M12 5v2.2M5.3 8.3l1.5 1.5M18.7 8.3l-1.5 1.5"/></svg>
   </button>
-  <button id="btnPath" class="tool glass" aria-pressed="true" aria-label="Trajectoire du Soleil" title="Trajectoire">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="0.1 3.6"><path d="M3 19C5 9 9 5 12 5s7 4 9 14"/></svg>
-  </button>
-  <button id="btnStars" class="tool glass" aria-pressed="true" aria-label="Étoiles" title="Étoiles">
-    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.2 6.6L21 9.3l-5.4 4.1 1.9 6.8L12 16.3l-5.5 3.9 1.9-6.8L3 9.3l6.8-.7z"/></svg>
-  </button>
-  <button id="btnLines" class="tool glass" aria-pressed="true" aria-label="Constellations" title="Constellations">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 18l5-6 6 2 5-9"/><circle cx="4" cy="18" r="2" fill="currentColor"/><circle cx="9" cy="12" r="1.6" fill="currentColor"/><circle cx="15" cy="14" r="1.6" fill="currentColor"/><circle cx="20" cy="5" r="2" fill="currentColor"/></svg>
-  </button>
+  <button id="btnMore" class="tool glass" aria-expanded="false" aria-label="Plus d’options" title="Plus d’options"></button>
+  <div class="toolmore" id="toolMore">
+    <button id="btnClouds" class="tool glass" aria-pressed="false" aria-label="Nuages" title="Nuages" data-ic="cloud"></button>
+    <button id="btnPath" class="tool glass" aria-pressed="true" aria-label="Trajectoire du Soleil" title="Trajectoire">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="0.1 3.6"><path d="M3 19C5 9 9 5 12 5s7 4 9 14"/></svg>
+    </button>
+    <button id="btnStars" class="tool glass" aria-pressed="true" aria-label="Étoiles" title="Étoiles">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.2 6.6L21 9.3l-5.4 4.1 1.9 6.8L12 16.3l-5.5 3.9 1.9-6.8L3 9.3l6.8-.7z"/></svg>
+    </button>
+    <button id="btnLines" class="tool glass" aria-pressed="true" aria-label="Constellations" title="Constellations">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 18l5-6 6 2 5-9"/><circle cx="4" cy="18" r="2" fill="currentColor"/><circle cx="9" cy="12" r="1.6" fill="currentColor"/><circle cx="15" cy="14" r="1.6" fill="currentColor"/><circle cx="20" cy="5" r="2" fill="currentColor"/></svg>
+    </button>
+    <button id="btnSettings" class="tool glass" aria-label="Réglages" title="Réglages" data-ic="gear"></button>
+  </div>
 </div>
 
 <div class="panel glass">
@@ -377,7 +422,7 @@ body:not(.ready) .panel,body:not(.ready) .top{opacity:0}
       <svg class="play" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>
       <svg class="pause" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4.5" height="16" rx="1.2"/><rect x="13.5" y="4" width="4.5" height="16" rx="1.2"/></svg>
     </button>
-    <div class="clock"><div id="time">--h--</div><small><span id="clockSub">heure locale</span> <button id="btnSpeed" aria-label="Vitesse de lecture">×1</button></small></div>
+    <div class="clock"><button id="time" aria-label="Revenir à maintenant">--h--</button><small><span id="clockSub">heure locale</span><button id="nowBadge" hidden>Maintenant</button> <button id="btnSpeed" aria-label="Vitesse de lecture">×1</button></small></div>
     <div class="seg" id="seg" role="group" aria-label="Vue">
       <span class="seg-pill" id="segPill"></span>
       <button id="viewField" aria-pressed="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 18c4-3 7-3 10-1s7 2 10-1"/><circle cx="16" cy="7" r="3"/></svg><span>Champ</span></button>
@@ -427,7 +472,7 @@ body:not(.ready) .panel,body:not(.ready) .top{opacity:0}
     <section class="moononly"><h4>Phases à venir</h4><div class="tl" id="tlPhases"></div></section>
     <section class="moononly"><h4>Distance et taille</h4><div class="tl" id="tlDist"></div></section>
     <section class="moononly"><h4>Lunaison</h4><div class="tl" id="tlLun"></div></section>
-    <p class="note"><span class="sunonly">Heures calculées pour un horizon dégagé, en heure locale du lieu.<br></span><span class="moononly">Heures en heure locale du lieu, pour un horizon dégagé.<br></span>Sun Visualizer · version 11<br>Carte de la Lune : NASA / LRO</p>
+    <p class="note"><span class="sunonly">Heures calculées pour un horizon dégagé, en heure locale du lieu.<br></span><span class="moononly">Heures en heure locale du lieu, pour un horizon dégagé.<br></span>Sun Visualizer · version 12<br>Carte de la Lune : NASA / LRO</p>
   </div>
 </div>
 
@@ -465,8 +510,19 @@ body:not(.ready) .panel,body:not(.ready) .top{opacity:0}
   </div>
 </div>
 
+<div id="setSheet" class="sheetwrap" hidden>
+  <div class="sheet">
+    <div class="grab" role="button" aria-label="Fermer"></div>
+    <header><h2><i data-ic="gear"></i>Réglages</h2><button class="close" aria-label="Fermer" data-ic="close"></button></header>
+    <div class="setlist">
+      <label class="setrow"><span><b>Soleil fantôme</b><small>Montre la position du Soleil sous l’horizon pendant la nuit</small></span><input type="checkbox" class="sw" id="setGhost"></label>
+      <label class="setrow"><span><b>Trajectoire sous l’horizon</b><small>Le chemin du Soleil pendant la nuit, en pointillés, jusqu’à son lever</small></span><input type="checkbox" class="sw" id="setNightPath"></label>
+    </div>
+  </div>
+</div>
+
 <div id="fatal" hidden><div><h2><i data-ic="sun"></i> Sun Visualizer</h2><p>Ton navigateur ne prend pas en charge l'affichage 3D (WebGL 2). Essaie avec Safari ou Chrome à jour.</p></div></div>
 
-<script type="module" src="app.js?v=11"></script>
+<script type="module" src="app.js?v=12"></script>
 </body>
 </html>

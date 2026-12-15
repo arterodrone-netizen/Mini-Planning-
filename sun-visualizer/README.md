@@ -24,6 +24,13 @@ Le ciel n'est pas peint à la main : il est calculé physiquement à partir de l
 puis affiché comme le perçoit l'œil (adaptation à la lumière, vision crépusculaire). Le ciel est
 supposé parfaitement dégagé : pas de nuages ni de pollution.
 
+## Menu « + » et réglages (v12)
+
+- Colonne de droite : Soleil, Lune, puis un bouton « + » qui déplie les autres outils (nuages, trajectoire, étoiles, constellations, réglages). Un point doré signale une option active quand le menu est fermé.
+- Réglages : « Soleil fantôme » (position du Soleil sous l'horizon la nuit, avec l'heure du lever) et « Trajectoire sous l'horizon » (chemin nocturne en pointillés).
+- Toucher l'heure (ou le badge « Maintenant ») ramène à la date et l'heure actuelles.
+- En vue Lune, la courbe de hauteur du tiroir suit le jour affiché pendant le défilement et la lecture.
+
 ## Développement
 
 Les sources sont dans `src/`, le fichier `app.js` est généré :

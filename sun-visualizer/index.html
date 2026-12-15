@@ -109,7 +109,7 @@ body.searching .tools{opacity:0;pointer-events:none}
 /* coins du bas concentriques avec ceux de l'écran (iPhone) */
 body.edge .panel{--gap:4px}
 .panel-main{flex:none;padding-bottom:max(10px,calc(var(--sb) - var(--gap) - 6px))}
-.grabzone{flex:none;height:20px;margin:0 -14px;display:flex;justify-content:center;align-items:center;cursor:grab;touch-action:none}
+.grabzone{flex:none;height:24px;margin:0 -14px;display:flex;justify-content:center;align-items:center;cursor:grab;touch-action:none}
 .grabber{width:38px;height:5px;border-radius:3px;background:rgba(255,255,255,.42);transition:transform .15s,background .15s}
 .grabzone:active .grabber,.panel.dragging .grabber{transform:scaleX(1.2);background:rgba(255,255,255,.7)}
 .more{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:4px 0 calc(16px + var(--sb));opacity:0;transition:opacity .2s}
@@ -121,7 +121,7 @@ body.edge .panel{--gap:4px}
 .ticks.small{margin-top:3px}
 /* --- mode réduit : lecture, heure et barre du temps --- */
 .panel{position:fixed}
-.mini-row{position:absolute;left:14px;right:14px;top:20px;display:flex;align-items:center;gap:10px;height:40px;opacity:0;pointer-events:none}
+.mini-row{position:absolute;left:14px;right:14px;top:24px;display:flex;align-items:center;gap:10px;height:40px;opacity:0;pointer-events:none}
 .playbtn{width:38px;height:38px;border-radius:50%;flex:none;display:grid;place-items:center;background:linear-gradient(135deg,var(--sun),var(--sun2));color:#2a1500;box-shadow:0 3px 10px rgba(255,140,50,.35)}
 .playbtn .pause{display:none}
 .playbtn.playing .pause{display:block}
@@ -312,7 +312,7 @@ body:not(.ready) .panel,body:not(.ready) .top{opacity:0}
     <section><h4>🌅 Le matin</h4><div class="tl" id="tlMorning"></div></section>
     <section><h4>☀️ La journée</h4><div class="tl" id="tlDay"></div></section>
     <section><h4>🌇 Le soir</h4><div class="tl" id="tlEvening"></div></section>
-    <p class="note">Heures calculées pour un horizon dégagé, en heure locale du lieu.</p>
+    <p class="note">Heures calculées pour un horizon dégagé, en heure locale du lieu.<br>Sun Visualizer · version 7</p>
   </div>
 </div>
 
@@ -339,6 +339,6 @@ body:not(.ready) .panel,body:not(.ready) .top{opacity:0}
 
 <div id="fatal" hidden><div><h2>☀︎ Sun Visualizer</h2><p>Ton navigateur ne prend pas en charge l'affichage 3D (WebGL 2). Essaie avec Safari ou Chrome à jour.</p></div></div>
 
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js?v=7"></script>
 </body>
 </html>

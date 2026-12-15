@@ -680,5 +680,5 @@ requestAnimationFrame(frame);
 window.__sv = { state, sky, update, setView, setDate, recomputeDay, lookAtSun, choosePlace };
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
 }

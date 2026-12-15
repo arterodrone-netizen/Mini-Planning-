@@ -4,11 +4,13 @@ import {
   analyseDay, sunHorizontal, localToUtc, tzOffsetMinutes, equToHorizontal,
   phaseName, directionName, fmtMin, fmtDuration,
 } from './astro.js';
-import { initDrawer, renderDetails, updateChartDot, renderMoonDetails } from './details.js';
+import { initDrawer, renderDetails, updateChartDot, renderMoonChart, updateMoonChartDot } from './details.js';
+import { ICONS, moonPhaseSVG, fillIcons } from './icons.js';
+import { CLOUD_ALL } from './clouds.js';
 import { exposureFor, lighting, skyRadiance, skyLum, sunTransmittance, NIGHT_GLOW } from './atmosphere.js';
 import {
   moonHorizontal, eclipticPoleHorizontal, moonIrradianceRatio, surgeFactor, MOON_TINT, analyseMoon,
-  lunation, findPhase, moonPhaseName, moonEmoji, moonFrame,
+  lunation, findPhase, moonPhaseName, moonFrame,
 } from './moon.js';
 import { drawMoon, loadMoonImage } from './moondraw.js';
 import { CONST_NAMES } from './skydata.js';
@@ -27,6 +29,7 @@ const state = {
   month: 1, day: 1, minutes: 720,
   view: 'field', stars: true, lines: true, path: true,
   playing: false, speed: 0,
+  clouds: {}, cloudAmt: 0.5,
 };
 
 function nowInPlace() {
@@ -40,7 +43,7 @@ function load() {
   try {
     const s = JSON.parse(localStorage.getItem(STORE) || 'null');
     if (s && s.place && typeof s.place.lat === 'number') {
-      Object.assign(state, { place: s.place, view: s.view || 'field', stars: s.stars !== false, lines: s.lines !== false, path: s.path !== false, speed: s.speed || 0, moonTint: s.moonTint === true });
+      Object.assign(state, { place: s.place, view: s.view || 'field', stars: s.stars !== false, lines: s.lines !== false, path: s.path !== false, speed: s.speed || 0, moonTint: s.moonTint === true, clouds: s.clouds && typeof s.clouds === 'object' ? s.clouds : {}, cloudAmt: typeof s.cloudAmt === 'number' ? s.cloudAmt : 0.5 });
     }
   } catch (e) { /* rien */ }
   const n = nowInPlace();
@@ -48,7 +51,7 @@ function load() {
 }
 function save() {
   try {
-    localStorage.setItem(STORE, JSON.stringify({ place: state.place, view: state.view, stars: state.stars, lines: state.lines, path: state.path, speed: state.speed, moonTint: !!state.moonTint }));
+    localStorage.setItem(STORE, JSON.stringify({ place: state.place, view: state.view, stars: state.stars, lines: state.lines, path: state.path, speed: state.speed, moonTint: !!state.moonTint, clouds: state.clouds, cloudAmt: state.cloudAmt }));
   } catch (e) { /* rien */ }
 }
 
@@ -168,6 +171,8 @@ function update() {
     poleAlt: pole.alt, poleAz: pole.az,
   };
   sky.moonTint = !!state.moonTint;
+  const doy = Math.round((Date.UTC(YEAR, state.month - 1, state.day) - Date.UTC(YEAR, 0, 1)) / 86400000);
+  sky.setClouds(state.clouds, state.cloudAmt, doy * 1440 + state.minutes);
   sky.setSky({ sunAlt: s.alt, sunAz: s.az, lst: s.lst, lat: state.place.lat, exposure, La, light: ss.light, limMag: lim, starsOn: state.stars, linesOn: state.lines && state.stars, moon });
   sky.pathOn = state.path;
   cur = { ...s, lim, moon: mp, pole };
@@ -193,7 +198,7 @@ function updateLive() {
   $('#sliderMini').value = sv;
   const ph = phaseName(cur.geoAlt);
   if (mv) {
-    $('#phase').textContent = moonEmoji(mo.elong) + ' ' + moonPhaseName(mo.elong);
+    $('#phase').innerHTML = moonPhaseSVG(mo.elong) + moonPhaseName(mo.elong);
     $('#phaseDot').dataset.phase = 'moon';
     $('#phaseV').innerHTML = mo.alt > -0.3 ? `${Math.round(mo.illum * 100)} % · hauteur <b>${fmtDeg(mo.alt)}</b>` : `${Math.round(mo.illum * 100)} % · sous l’horizon`;
     $('#moonBit').hidden = true;
@@ -203,7 +208,7 @@ function updateLive() {
     $('#phaseV').innerHTML = `hauteur <b>${fmtDeg(cur.alt)}</b>`;
     const showMoon = mo.alt > 0 && cur.geoAlt < -0.833;
     $('#moonBit').hidden = !showMoon;
-    if (showMoon) $('#moonBitT').textContent = moonEmoji(mo.elong) + ' ' + Math.round(mo.illum * 100) + ' %';
+    if (showMoon) $('#moonBitT').innerHTML = moonPhaseSVG(mo.elong) + Math.round(mo.illum * 100) + ' %';
   }
   $('#dir').textContent = directionName(cur.az) + ' · ' + Math.round(cur.az) + '°';
   placeThumbs();
@@ -214,6 +219,7 @@ function updateLive() {
     if (mv) c = '#c9d2e3';
     if (c) { $('#thumb').style.background = c; $('#thumbMini').style.background = c; }
     updateChartDot(dayInfo, m, cur.alt);
+    if (mv) updateMoonChartDot(m, mo.alt);
   }
 }
 
@@ -244,7 +250,14 @@ function buildTrack() {
     void La;
     const z = skyRadiance(35, 90, alt, 16, 6);
     const h = skyRadiance(4, 30, alt, 16, 6);
-    const c = displayColor([0, 1, 2].map((k) => 0.5 * z[k] + 0.5 * h[k]), exposure, La);
+    let c = displayColor([0, 1, 2].map((k) => 0.5 * z[k] + 0.5 * h[k]), exposure, La);
+    // journée : dégradé doré, plus jaune et lumineux vers midi (le lever et le coucher gardent leurs couleurs)
+    if (alt > 0) {
+      const t = Math.min(1, alt / 45);
+      const gold = [1, 0.8 + 0.1 * t, 0.42 + 0.14 * t];
+      const w = Math.min(1, alt / 5) * (0.5 + 0.12 * t);
+      c = c.map((v, k) => v * (1 - w) + gold[k] * w);
+    }
     const css = `rgb(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)})`;
     trackColors.push(css);
     stops.push(`${css} ${((min / 1439) * 100).toFixed(2)}%`);
@@ -284,7 +297,7 @@ function applyTrack() {
       const d = new Date(t + off * 60000);
       return d.getUTCDate() + ' ' + MONTHS_SHORT[d.getUTCMonth()];
     };
-    const ev = [[lun.start, '🌑', 'Nouvelle Lune'], [lun.q1, '🌓', 'Premier quartier'], [lun.full, '🌕', 'Pleine Lune'], [lun.q3, '🌗', 'Dernier quartier'], [lun.end, '🌑', 'Nouvelle Lune']];
+    const ev = [[lun.start, moonPhaseSVG(0), 'Nouvelle Lune'], [lun.q1, moonPhaseSVG(90), 'Premier quartier'], [lun.full, moonPhaseSVG(180), 'Pleine Lune'], [lun.q3, moonPhaseSVG(270), 'Dernier quartier'], [lun.end, moonPhaseSVG(0), 'Nouvelle Lune']];
     for (const [t, , title] of ev) add(fr(t), 'phase', title);
     ticks.innerHTML = ev.map(([t, e]) => `<span class="pt" style="left:${(fr(t) * 100).toFixed(2)}%"><i>${e}</i>${fmtD(t)}</span>`).join('');
     ticks.classList.add('moon');
@@ -440,7 +453,7 @@ function lookAtMoon() {
   }
   if (mo.alt < 0) {
     const r = moonDay && moonDay.rise != null ? ' · lever à ' + fmtMin(moonDay.rise) : '';
-    toast('🌙 La Lune est sous l’horizon' + r);
+    toast(ICONS.moon + 'La Lune est sous l’horizon' + r);
   }
   dirty = true;
 }
@@ -460,7 +473,7 @@ function setView(v) {
   document.body.dataset.view = v;
   VIEWS.forEach((name, i) => segBtns[i].setAttribute('aria-pressed', v === name));
   setPill(VIEWS.indexOf(v), 1);
-  if (v === 'moon') { ensureLunation(); hideHint(); }
+  if (v === 'moon') { ensureLunation(); hideHint(); renderMoonPage(); }
   if (prev === 'moon' || v === 'moon') { flushDay(); applyTrack(); }
   if (prev !== v) requestAnimationFrame(resize);
   save();
@@ -775,6 +788,7 @@ function updateMoonLive() {
     const age = mo.age;
     $('#mAge').textContent = (Math.round(age * 10) / 10).toFixed(1).replace('.', ',') + ' j';
     $('#mDist').textContent = Math.round(mo.dist).toLocaleString('fr-FR') + ' km' + (mo.dist < 362000 && Math.abs(mo.elong - 180) < 25 ? ' · Super Lune' : '');
+    updateMoonPageLive();
     const note = $('#moonNote');
     if (state.moonTint && mo.alt < -0.3) {
       note.hidden = false;
@@ -803,8 +817,8 @@ function fmtUtcDate(t, withTime = true) {
 function renderMoonSection() {
   const md = moonDay;
   if (!md) return;
-  const row = (color, label, sub, time, key) =>
-    `<div class="r${key ? ' key' : ''}"><i style="background:${color}"></i><span>${label}${sub ? `<small>${sub}</small>` : ''}</span><b>${time}</b></div>`;
+  const row = (color, label, sub, time, key, cls) =>
+    `<div class="r${key ? ' key' : ''}${cls ? ' ' + cls : ''}"><i style="background:${color}"></i><span>${label}${sub ? `<small>${sub}</small>` : ''}</span><b>${time}</b></div>`;
   const dir = (az) => (az == null ? '' : `vers ${directionName(az).toLowerCase()} · ${Math.round(az)}°`);
   let h = '';
   if (md.alwaysUp) h += row('#dfe6f5', 'Lune visible toute la journée', 'Elle ne se couche pas ce jour-là', '24h/24', true);
@@ -815,15 +829,73 @@ function renderMoonSection() {
   if (md.maxAlt > 0 && md.maxMin != null) ev.push([md.maxMin, row('#b9c4dc', 'Lune au plus haut', `${fmtDeg(md.maxAlt).replace('°', '')}° au-dessus de l’horizon`, fmtMin(md.maxMin))]);
   ev.sort((a, b) => a[0] - b[0]);
   h += ev.map((e) => e[1]).join('');
-  h += row('#f3f0e0', 'Prochaine pleine Lune', '', fmtUtcDate(md.nextFull));
-  h += row('#3a4260', 'Prochaine nouvelle Lune', '', fmtUtcDate(md.nextNew));
+  h += row('#f3f0e0', 'Prochaine pleine Lune', '', fmtUtcDate(md.nextFull), false, 'sunonly');
+  h += row('#3a4260', 'Prochaine nouvelle Lune', '', fmtUtcDate(md.nextNew), false, 'sunonly');
   $('#tlMoon').innerHTML = h;
+  renderMoonPage();
   lastHero = null;
   // statistiques de la vue Lune (journée)
   $('#mRise').textContent = md.rise != null ? fmtMin(md.rise) : '—';
   $('#mSet').textContent = md.set != null ? fmtMin(md.set) : '—';
 }
-$('#moonHero').onclick = () => setView('moon');
+$('#moonHero').onclick = () => { if (state.view !== 'moon') setView('moon'); };
+
+// Page Lune du panneau déplié : uniquement des données lunaires
+const MEAN_DIAM = 31.08; // diamètre apparent moyen (minutes d'arc)
+const fr1 = (x) => (Math.round(x * 10) / 10).toFixed(1).replace('.', ',');
+function fmtDays(ms) {
+  const m = Math.round(ms / 60000);
+  return `${Math.floor(m / 1440)} j ${Math.floor((m % 1440) / 60)} h ${String(m % 60).padStart(2, '0')} min`;
+}
+function renderMoonPage() {
+  if (!moonDay) return;
+  renderMoonChart(moonDay);
+  if (!lun) ensureLunation();
+  const prow = (svgIcon, label, sub, time, key) =>
+    `<div class="r${key ? ' key' : ''}"><i class="ph">${svgIcon}</i><span>${label}${sub ? `<small>${sub}</small>` : ''}</span><b>${time}</b></div>`;
+  const row = (color, label, sub, time) =>
+    `<div class="r"><i style="background:${color}"></i><span>${label}${sub ? `<small>${sub}</small>` : ''}</span><b>${time}</b></div>`;
+  // les quatre prochaines phases
+  const t0 = curUtc();
+  const names = { 0: 'Nouvelle Lune', 90: 'Premier quartier', 180: 'Pleine Lune', 270: 'Dernier quartier' };
+  const ph = [0, 90, 180, 270].map((a) => [findPhase(t0, a, 1), a]).sort((x, y) => x[0] - y[0]);
+  $('#tlPhases').innerHTML = ph.map(([t, a], i) => {
+    const dd = moonHorizontal(t, state.place.lat, state.place.lon).dist;
+    let sub = `dans ${Math.max(0, Math.round((t - t0) / 86400000))} jours`;
+    if (a === 180 && dd < 362000) sub += ' · Super Lune';
+    else if (a === 180 && dd > 405000) sub += ' · Micro Lune';
+    return prow(moonPhaseSVG(a), names[a], sub, fmtUtcDate(t), i === 0);
+  }).join('');
+  // lunaison en cours
+  $('#tlLun').innerHTML =
+    prow(moonPhaseSVG(0), 'Début', 'Nouvelle Lune', fmtUtcDate(lun.start)) +
+    prow(moonPhaseSVG(180), 'Pleine Lune', '', fmtUtcDate(lun.full)) +
+    prow(moonPhaseSVG(0), 'Fin', 'Nouvelle Lune suivante', fmtUtcDate(lun.end)) +
+    row('#b9c4dc', 'Durée de cette lunaison', 'Moyenne : 29 j 12 h 44 min', fmtDays(lun.end - lun.start)) +
+    row('#eef1f8', 'Âge de la Lune', 'Depuis la nouvelle Lune', '<span id="lunAge">—</span>');
+  lastMoonLive = null;
+  updateMoonPageLive();
+}
+let lastMoonLive = null;
+function updateMoonPageLive() {
+  if (!cur || !cur.moon || state.view !== 'moon') return;
+  const mo = cur.moon;
+  const sig = Math.round(mo.dist / 50) + ':' + Math.round(mo.age * 20);
+  if (sig === lastMoonLive) return;
+  lastMoonLive = sig;
+  const diam = 2 * mo.semi * 60;
+  const pct = Math.round((diam / MEAN_DIAM - 1) * 100);
+  const fullD = lun ? moonHorizontal(lun.full, state.place.lat, state.place.lon).dist : null;
+  const tag = fullD == null ? '' : fullD < 362000 ? ' · Super Lune' : fullD > 405000 ? ' · Micro Lune' : '';
+  const row = (color, label, sub, time) =>
+    `<div class="r"><i style="background:${color}"></i><span>${label}${sub ? `<small>${sub}</small>` : ''}</span><b>${time}</b></div>`;
+  $('#tlDist').innerHTML =
+    row('#dfe6f5', 'Distance de la Terre', 'Moyenne : 384 400 km', Math.round(mo.dist).toLocaleString('fr-FR') + ' km') +
+    row('#b9c4dc', 'Taille apparente', pct === 0 ? 'Comme en moyenne' : `${Math.abs(pct)} % plus ${pct > 0 ? 'grande' : 'petite'} que la moyenne`, fr1(diam) + '′') +
+    (fullD == null ? '' : row('#f3f0e0', 'Pleine Lune de ce cycle', fmtUtcDate(lun.full, false) + tag, Math.round(fullD).toLocaleString('fr-FR') + ' km'));
+  const a = $('#lunAge');
+  if (a) a.textContent = fr1(mo.age) + ' j';
+}
 
 // ---------- Date ----------
 const sheet = $('#dateSheet');
@@ -843,9 +915,8 @@ function closeDate() {
   clearTimeout(closeTimer);
   closeTimer = setTimeout(() => (sheet.hidden = true), 260);
 }
-// poignée du calendrier : un appui ferme, un glissé vers le bas suit le doigt
-{
-  const sh = $('.sheet');
+// poignée d'une feuille : un appui ferme, un glissé vers le bas suit le doigt
+function attachSheetDrag(wrap, sh, handles, close) {
   let d = null;
   const startDrag = (e) => {
     if (e.button > 0 || e.target.closest('button:not(.grab)')) return;
@@ -864,7 +935,7 @@ function closeDate() {
     sh.classList.add('dragging');
     sh.style.transform = 'translate3d(0,' + off + 'px,0)';
     const k = Math.max(0, 1 - Math.max(0, off) / sh.offsetHeight);
-    sheet.style.background = 'rgba(5,8,16,' + (0.45 * k).toFixed(3) + ')';
+    wrap.style.background = 'rgba(5,8,16,' + (0.45 * k).toFixed(3) + ')';
   };
   const end = (e) => {
     if (!d || d.id !== e.pointerId) return;
@@ -873,19 +944,84 @@ function closeDate() {
     d = null;
     sh.classList.remove('dragging');
     if ((tap && grab) || off > Math.min(120, sh.offsetHeight * 0.3) || (off > 10 && v > 0.5)) {
-      closeDate();
+      close();
     } else {
       sh.style.transform = '';
-      sheet.style.background = '';
+      wrap.style.background = '';
     }
   };
-  for (const el of [$('#sheetGrab'), $('.sheet header')]) {
+  for (const el of handles) {
     el.addEventListener('pointerdown', startDrag);
     el.addEventListener('pointermove', move);
     el.addEventListener('pointerup', end);
     el.addEventListener('pointercancel', end);
   }
 }
+attachSheetDrag(sheet, $('#dateSheet .sheet'), [$('#sheetGrab'), $('#dateSheet .sheet header')], () => closeDate());
+
+// ---------- Nuages : fenêtre de choix ----------
+const cloudWrap = $('#cloudSheet'), cloudSh = $('#cloudSheet .sheet');
+let cloudCloseTimer = 0;
+function openClouds() {
+  clearTimeout(cloudCloseTimer);
+  renderCloudGrid();
+  cloudWrap.hidden = false;
+  requestAnimationFrame(() => cloudWrap.classList.add('open'));
+}
+function closeClouds() {
+  cloudSh.style.transform = '';
+  cloudWrap.classList.remove('open');
+  cloudWrap.style.background = '';
+  clearTimeout(cloudCloseTimer);
+  cloudCloseTimer = setTimeout(() => (cloudWrap.hidden = true), 260);
+}
+attachSheetDrag(cloudWrap, cloudSh, [$('#cloudSheet .grab'), $('#cloudSheet header')], closeClouds);
+$('#cloudSheet .close').onclick = closeClouds;
+cloudWrap.addEventListener('click', (e) => { if (e.target === cloudWrap) closeClouds(); });
+$('#btnClouds').onclick = openClouds;
+function cloudsOn() { return Object.keys(state.clouds || {}).some((k) => state.clouds[k]); }
+function syncCloudBtn() { $('#btnClouds').setAttribute('aria-pressed', cloudsOn()); }
+function renderCloudGrid() {
+  const g = $('#cloudGrid');
+  const none = !cloudsOn();
+  let h = `<button class="ccard clear${none ? ' on' : ''}" data-c="none">${ICONS.clear}<span class="t"><b>Ciel dégagé</b><small>Aucun nuage</small></span><span class="chk"></span></button>`;
+  for (const c of CLOUD_ALL) {
+    h += `<button class="ccard${state.clouds[c.id] ? ' on' : ''}" data-c="${c.id}" aria-pressed="${!!state.clouds[c.id]}">${CLOUD_ART[c.id]}<span class="t"><b>${c.name}</b><small>${c.sub}</small><em>${c.alt} d’altitude</em></span><span class="chk"></span></button>`;
+  }
+  g.innerHTML = h;
+  $('#cloudAmt').value = state.cloudAmt;
+}
+$('#cloudGrid').addEventListener('click', (e) => {
+  const b = e.target.closest('.ccard');
+  if (!b) return;
+  const id = b.dataset.c;
+  if (id === 'none') state.clouds = {};
+  else state.clouds = { ...state.clouds, [id]: !state.clouds[id] };
+  renderCloudGrid();
+  syncCloudBtn();
+  save();
+  update();
+});
+$('#cloudAmt').addEventListener('input', (e) => { state.cloudAmt = +e.target.value; requestUpdate(); });
+$('#cloudAmt').addEventListener('change', save);
+
+// petites illustrations des types de nuages
+const CLOUD_ART = (() => {
+  const sky = (id, top, bot) => `<defs><linearGradient id="sk${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${bot}"/></linearGradient></defs><rect width="160" height="90" fill="url(#sk${id})"/>`;
+  const puff = (x, y, s, fill = '#fff', shade = '#c9d3e6') => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-22 6a10 10 0 0 1 4-15 12 12 0 0 1 21-6 11 11 0 0 1 17 6 9 9 0 0 1 2 15z" fill="${fill}"/><path d="M-22 6h44a9 9 0 0 1-3 4h-38a10 10 0 0 1-3-4z" fill="${shade}"/></g>`;
+  const ground = '<path d="M0 82q40-6 80-2t80-1V90H0z" fill="#4d7a3c"/>';
+  const wrap = (body) => `<svg class="scene" viewBox="0 0 160 90" aria-hidden="true">${body}</svg>`;
+  return {
+    st: wrap(sky('st', '#9aa3b2', '#c3c8d0') + '<rect y="8" width="160" height="34" fill="#8c95a5" opacity=".75"/><rect y="30" width="160" height="22" fill="#a3abb8" opacity=".8"/>' + ground),
+    sc: wrap(sky('sc', '#6f9ee0', '#bcd3ef') + [[22, 30, 0.9], [62, 26, 1.1], [104, 31, 1], [142, 27, 0.9], [40, 48, 1.2], [88, 50, 1.3], [134, 49, 1.1]].map(([x, y, k]) => puff(x, y, k, '#eef1f6', '#a8b2c4')).join('') + ground),
+    cu: wrap(sky('cu', '#4f8de0', '#a9caf2') + puff(40, 32, 1) + puff(112, 22, 0.75) + puff(128, 56, 0.8) + puff(70, 60, 0.6) + ground),
+    cg: wrap(sky('cg', '#4f8de0', '#a9caf2') + '<path d="M50 74c-8 0-12-7-7-13-6-6-2-15 6-15-2-10 8-17 16-12 2-11 17-14 23-5 9-4 18 4 15 13 9 2 11 12 4 17 6 5 2 15-7 15z" fill="#fff"/><path d="M48 74h60c4 0 7-3 7-6H42c0 3 2 6 6 6z" fill="#b9c3d6"/>' + puff(136, 40, 0.7) + ground),
+    ac: wrap(sky('ac', '#5a95e2', '#b3d0f3') + Array.from({ length: 18 }, (_, i) => { const x = 12 + (i % 6) * 27 + ((i / 6) | 0) * 7, y = 18 + ((i / 6) | 0) * 15; return `<ellipse cx="${x}" cy="${y}" rx="${9 - ((i / 6) | 0) * 1.5}" ry="${4.5 - ((i / 6) | 0) * 0.6}" fill="#fff" opacity=".92"/>`; }).join('') + ground),
+    ci: wrap(sky('ci', '#3f83de', '#a7c8f1') + '<g stroke="#fff" stroke-linecap="round" fill="none" opacity=".9"><path d="M18 30c20-10 40-14 64-12" stroke-width="2.4"/><path d="M60 22c14 2 22 8 30 16" stroke-width="1.2"/><path d="M96 16c18-4 34-2 50 6" stroke-width="2"/><path d="M118 20c6 6 8 12 6 20" stroke-width="1.1"/><path d="M30 50c16-6 30-6 44 0" stroke-width="1.4"/></g>' + ground),
+    cs: wrap(sky('cs', '#7da6dc', '#c6d6ea') + '<rect width="160" height="70" fill="#fff" opacity=".35"/><circle cx="80" cy="32" r="6" fill="#fff8df"/><circle cx="80" cy="32" r="22" fill="none" stroke="#fff" stroke-width="2.4" opacity=".75"/><circle cx="80" cy="32" r="20.6" fill="none" stroke="#ffb27a" stroke-width="1" opacity=".55"/>' + ground),
+  };
+})();
+
 // bouton date : tout le bloc s'enfonce, quel que soit l'endroit touché
 {
   const box = $('.datebox');
@@ -1068,7 +1204,7 @@ function defaultOrbit() {
 let toastTimer;
 function toast(t) {
   const el = $('#toast');
-  el.textContent = t;
+  el.innerHTML = t;
   el.classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
@@ -1140,7 +1276,7 @@ function frame(now) {
   }
   if (needUpdate) { needUpdate = false; update(); }
   const starsShowing = state.stars && cur && cur.lim > -1;
-  if ((dirty || starsShowing) && now >= renderPauseUntil) {
+  if ((dirty || starsShowing || sky.resky || sky.probePending) && now >= renderPauseUntil) {
     sky.render(now / 1000);
     placeLabels();
     dirty = false;
@@ -1149,7 +1285,9 @@ function frame(now) {
 }
 
 // ---------- Démarrage ----------
+fillIcons();
 load();
+syncCloudBtn();
 syncToggles();
 syncSpeed();
 recomputeDay();

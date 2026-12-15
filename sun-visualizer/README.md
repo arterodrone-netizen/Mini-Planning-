@@ -12,6 +12,11 @@ La course du Soleil dans le ciel et les vraies couleurs du ciel, partout sur Ter
 - **Clair de Lune** calculé comme la lumière du Soleil : diffusion dans l'atmosphère, éclat selon la phase,
   paysage éclairé avec ses ombres, étoiles faibles effacées, rendu « tel que le voit l'œil ».
 
+- **Nuages** (vue Champ) : sept types au choix (stratus, stratocumulus, cumulus, cumulus bourgeonnants,
+  altocumulus, cirrus, voile d'altitude avec halo de 22°), combinables, avec une quantité réglable.
+  Nuages en volume éclairés par la vraie lumière du Soleil ou de la Lune : liseré d'argent, bases grises,
+  dessous roses après le coucher, brume au loin, ombre sur le paysage.
+
 ## Couleurs du ciel
 
 Le ciel n'est pas peint à la main : il est calculé physiquement à partir de la position réelle du Soleil
@@ -29,6 +34,7 @@ npm run build
 ```
 
 - `src/moon.js` : calculs de la Lune ; `src/moondraw.js` : dessin de la phase.
+- `src/clouds.js` : nuages volumétriques ; `src/icons.js` : petits dessins de l'interface.
 - `assets/moon.jpg` : carte de la surface lunaire (NASA, Lunar Reconnaissance Orbiter, CGI Moon Kit, domaine public).
 - `tools/msbuild.mjs` : précalcul de la diffusion multiple (`src/msdata.js`).
 - `tools/mkdata.py` : extraction des étoiles et constellations (`src/skydata.js`).

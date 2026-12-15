@@ -273,3 +273,33 @@ export function updateChartDot(d, minutes, alt) {
   dot.style.left = ((minutes / 1440) * 100).toFixed(2) + '%';
   dot.style.top = ((yOf(alt) / Hc) * 100).toFixed(2) + '%';
 }
+
+// ---------- Hauteur de la Lune au fil de la journée (vue Lune) ----------
+let mRange = { lo: -30, hi: 60 };
+const myOf = (alt) => Hc - ((alt - mRange.lo) / (mRange.hi - mRange.lo)) * Hc;
+export function renderMoonChart(md) {
+  const amax = Math.max(...md.alts), amin = Math.min(...md.alts);
+  const hi = Math.min(90, Math.max(30, Math.ceil((amax + 8) / 10) * 10));
+  const lo = Math.max(-90, Math.min(-20, Math.floor((amin - 4) / 10) * 10));
+  mRange = { lo, hi };
+  let svg = `<defs><linearGradient id="mcg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a3352"/><stop offset="1" stop-color="#151a2c"/></linearGradient></defs>`;
+  svg += `<rect x="0" y="0" width="${W}" height="${myOf(0).toFixed(1)}" fill="url(#mcg)"/>`;
+  svg += `<rect x="0" y="${myOf(0).toFixed(1)}" width="${W}" height="${(Hc - myOf(0)).toFixed(1)}" fill="#0b0e18"/>`;
+  for (let hgt = 6; hgt < 24; hgt += 6) svg += `<line x1="${(hgt / 24) * W}" y1="0" x2="${(hgt / 24) * W}" y2="${Hc}" stroke="#fff" stroke-opacity=".1" vector-effect="non-scaling-stroke"/>`;
+  svg += `<line x1="0" y1="${myOf(0)}" x2="${W}" y2="${myOf(0)}" stroke="#fff" stroke-opacity=".6" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>`;
+  const pts = [];
+  for (let i = 0; i < md.alts.length; i++) pts.push(`${((i * md.step) / 1440 * W).toFixed(1)},${myOf(Math.max(lo, md.alts[i])).toFixed(1)}`);
+  // partie visible (au-dessus de l'horizon) mise en valeur
+  svg += `<clipPath id="mup"><rect x="0" y="0" width="${W}" height="${myOf(0).toFixed(1)}"/></clipPath>`;
+  svg += `<polyline points="${pts.join(' ')}" fill="none" stroke="#8d97b3" stroke-width="1.6" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>`;
+  svg += `<polyline points="${pts.join(' ')}" fill="none" stroke="#eef1f8" stroke-width="2.4" stroke-linejoin="round" clip-path="url(#mup)" vector-effect="non-scaling-stroke"/>`;
+  document.getElementById('mchart').innerHTML = svg;
+  const lab = (alt, t) => `<span style="top:${((myOf(alt) / Hc) * 100).toFixed(1)}%">${t}</span>`;
+  document.getElementById('mchartY').innerHTML = lab(0, 'horizon') + (amax > 8 ? lab(amax, Math.round(amax) + '°') : '') + '<i id="mchartDot"></i>';
+}
+export function updateMoonChartDot(minutes, alt) {
+  const dot = document.getElementById('mchartDot');
+  if (!dot) return;
+  dot.style.left = ((minutes / 1440) * 100).toFixed(2) + '%';
+  dot.style.top = ((myOf(Math.max(mRange.lo, alt)) / Hc) * 100).toFixed(2) + '%';
+}

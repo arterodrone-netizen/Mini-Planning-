@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { GLSL_ATMOSPHERE, MS_NH, MS_NS, MS_DATA, phaseR, phaseM, NIGHT_GLOW, CD_PER_UNIT } from './atmosphere.js';
 import { STARS, CONST_LINES } from './skydata.js';
+import { CLOUD_TYPES, NOISE_SIZE, noiseFrag, cloudFrag } from './clouds.js';
 
 export const R = 200; // rayon du dôme céleste / du terrain
 const D2R = Math.PI / 180;
@@ -188,6 +189,10 @@ uniform sampler2D lutMSm;
 uniform vec3 moonDir;
 uniform float moonAz;
 uniform vec3 moonSky;
+uniform sampler2D cloudTex;
+uniform vec2 cloudInv;
+uniform vec2 cloudTexel;
+uniform float cloudOn;
 float phaseR(float mu) { return 3.0 / (16.0 * PI) * (1.0 + mu * mu); }
 float phaseM(float mu) {
   float g2 = g * g;
@@ -225,6 +230,15 @@ void main() {
   float disk = (1.0 - smoothstep(0.9, 1.0, r)) * limb;
   float halo = exp(-ang * 60.0) * 0.05 + exp(-ang * 14.0) * 0.012;
   L += sunDisk * (disk + halo) * step(-0.02, e);
+  // nuages (calculés à part, en plus basse résolution) : lumière diffusée + ce qui passe au travers
+  if (cloudOn > 0.5) {
+    // léger flou : efface le grain du calcul en basse résolution
+    vec2 cuv = gl_FragCoord.xy * cloudInv;
+    vec4 cl = texture2D(cloudTex, cuv) * 0.4
+      + (texture2D(cloudTex, cuv + vec2(0.8, 0.5) * cloudTexel) + texture2D(cloudTex, cuv + vec2(-0.5, 0.8) * cloudTexel)
+      + texture2D(cloudTex, cuv + vec2(-0.8, -0.5) * cloudTexel) + texture2D(cloudTex, cuv + vec2(0.5, -0.8) * cloudTexel)) * 0.15;
+    L = L * cl.a + cl.rgb;
+  }
   float a = opacity;
   if (domeMode > 0.5) {
     float f = 1.0 - abs(dot(d, normalize(vView)));
@@ -273,10 +287,14 @@ void main() {
 const starFrag = /* glsl */ `
 varying vec3 vCol;
 varying float vA;
+uniform sampler2D cloudTex;
+uniform vec2 cloudInv;
+uniform float cloudOn;
 void main() {
   vec2 c = gl_PointCoord - 0.5;
   float d = length(c) * 2.0;
   float a = (exp(-d * d * 5.0) + 0.25 * exp(-d * d * 1.2)) * vA;
+  if (cloudOn > 0.5) a *= texture2D(cloudTex, gl_FragCoord.xy * cloudInv).a;
   if (a < 0.004) discard;
   gl_FragColor = vec4(vCol * a * 1.7, a);
 }
@@ -332,6 +350,9 @@ uniform float esScale;
 uniform float vmax;
 uniform float glare;
 uniform float fade;
+uniform sampler2D cloudTex;
+uniform vec2 cloudInv;
+uniform float cloudOn;
 varying vec2 vUv;
 const float VT = 1.15;
 void main() {
@@ -367,6 +388,7 @@ void main() {
     L *= VT * pow(y, p) / y;
   } else L *= vmax;
   // alpha > 1 : signale à la passe finale une source vue en vision diurne
+  if (cloudOn > 0.5) { float ct = texture2D(cloudTex, gl_FragCoord.xy * cloudInv).a; L *= ct; halo *= ct; }
   // fade < 1 : Lune estompée (sous l'horizon), le fond reste visible au travers
   gl_FragColor = fade < 1.0 ? vec4(L * edge * pow(fade, 2.2), edge * fade) : vec4(L * edge + halo, 4.0 * edge);
 }
@@ -403,7 +425,14 @@ export class SkyScene {
     this.lastLutMoon = null;
     this.orbit = { az: 200, el: 24, zoom: 1 };
 
+    // nuages : texture partagée par le ciel, les étoiles et la Lune
+    const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
+    blank.needsUpdate = true;
+    this.cloudBlank = blank;
+    this.cloudU = { cloudTex: { value: blank }, cloudInv: { value: new THREE.Vector2(1, 1) }, cloudTexel: { value: new THREE.Vector2(1, 1) }, cloudOn: { value: 0 } };
+
     this._buildLut();
+    this._buildClouds();
     this._buildSky();
     this._buildStars();
     this._buildTerrain();
@@ -484,6 +513,7 @@ export class SkyScene {
         moonDir: { value: new THREE.Vector3(0, 1, 0) },
         moonAz: { value: 0 },
         moonSky: { value: new THREE.Vector3() },
+        ...this.cloudU,
       },
       vertexShader: skyVert,
       fragmentShader: skyFrag,
@@ -504,6 +534,7 @@ export class SkyScene {
     geo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(n * 3), 3));
     this.starUniforms = {
       lst: { value: 0 }, lat: { value: 0 }, limMag: { value: -5 }, pxScale: { value: 1 }, time: { value: 0 }, radius: { value: R * 0.985 },
+      ...this.cloudU,
     };
     this.stars = new THREE.Points(geo, new THREE.ShaderMaterial({
       uniforms: this.starUniforms,
@@ -770,6 +801,7 @@ export class SkyScene {
       map: { value: tex }, center: { value: new THREE.Vector3() }, axR: { value: new THREE.Vector3(1, 0, 0) }, axU: { value: new THREE.Vector3(0, 1, 0) },
       size: { value: 1 }, lightV: { value: new THREE.Vector3(0, 0, 1) }, rotN: { value: 0 }, radScale: { value: new THREE.Vector3() },
       surge: { value: 1 }, esScale: { value: 0 }, vmax: { value: 1 }, glare: { value: 0 }, fade: { value: 1 },
+      ...this.cloudU,
     };
     this.moonMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
       uniforms: this.moonUniforms,
@@ -897,8 +929,154 @@ export class SkyScene {
     this.postScene.add(q);
   }
 
+  // ---- Nuages ----
+  _buildClouds() {
+    this.cloudsActive = false;
+    this.cloudScale = 0.55; // résolution du calcul des nuages (fraction des points de l'écran)
+    this.cloudExpo = 1;
+    this.cloudVer = 0;
+    this.cloudSig = null;
+    this.probe = { T: 1, avgT: 1, avgC: [0, 0, 0], t: 0 };
+    this.cloudRT = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
+    this.probeRT = new THREE.WebGLRenderTarget(9, 1, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false });
+    this.probeBuf = new Uint8Array(9 * 4);
+    const v4 = () => [0, 1, 2, 3, 4].map(() => new THREE.Vector4());
+    this.cloudMat = new THREE.ShaderMaterial({
+      uniforms: {
+        noiseTex: { value: null }, msTex: { value: this.msTex },
+        projInv: { value: new THREE.Matrix4() }, camWorld: { value: new THREE.Matrix4() }, probe: { value: 0 },
+        lGeo: { value: v4() }, lShape: { value: v4() }, lWind: { value: v4() },
+        keyDir: { value: new THREE.Vector3(0, 1, 0) }, keyCol: { value: new THREE.Vector3() },
+        skyAmb: { value: new THREE.Vector3() }, gndAmb: { value: new THREE.Vector3() },
+        flat1: { value: new THREE.Vector4() }, flat2: { value: new THREE.Vector4() },
+      },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: cloudFrag,
+      depthTest: false,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    this.cloudScene = new THREE.Scene();
+    const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.cloudMat);
+    q.frustumCulled = false;
+    this.cloudScene.add(q);
+  }
+
+  // bruit 3D périodique, calculé une fois sur le GPU (histogramme égalisé : la couverture choisie est respectée)
+  _makeNoise() {
+    if (this.noiseRT) return;
+    const r = this.renderer, N = NOISE_SIZE;
+    const z33 = () => new Array(33).fill(0);
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { zSlice: { value: 0 }, useCdf: { value: 0 }, cdfR: { value: z33() }, cdfG: { value: z33() }, cdfB: { value: z33() }, cdfA: { value: z33() } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: noiseFrag,
+      depthTest: false,
+      depthWrite: false,
+    });
+    const sc = new THREE.Scene();
+    const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat);
+    q.frustumCulled = false;
+    sc.add(q);
+    const prev = r.getRenderTarget();
+    // 1) histogramme sur quelques tranches
+    const S = 64;
+    const test = new THREE.WebGLRenderTarget(S, S, { type: THREE.UnsignedByteType, depthBuffer: false });
+    const hist = [0, 1, 2, 3].map(() => new Float64Array(256));
+    const buf = new Uint8Array(S * S * 4);
+    for (const z of [0.07, 0.31, 0.58, 0.86]) {
+      mat.uniforms.zSlice.value = z;
+      r.setRenderTarget(test);
+      r.render(sc, this.lutCam);
+      r.readRenderTargetPixels(test, 0, 0, S, S, buf);
+      for (let i = 0; i < S * S; i++) for (let c = 0; c < 4; c++) hist[c][buf[i * 4 + c]]++;
+    }
+    test.dispose();
+    const cdfs = hist.map((h) => {
+      const tot = h.reduce((a, b) => a + b, 0);
+      const cum = new Float64Array(256);
+      let acc = 0;
+      for (let i = 0; i < 256; i++) { acc += h[i]; cum[i] = acc / tot; }
+      const out = [];
+      for (let k = 0; k <= 32; k++) out.push(cum[Math.min(255, Math.round((k / 32) * 255))]);
+      out[0] = 0;
+      return out;
+    });
+    ['cdfR', 'cdfG', 'cdfB', 'cdfA'].forEach((n, i) => { mat.uniforms[n].value = cdfs[i]; });
+    mat.uniforms.useCdf.value = 1;
+    // 2) les tranches de la texture 3D
+    const rt = new THREE.WebGL3DRenderTarget(N, N, N, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, depthBuffer: false });
+    const t = rt.texture;
+    t.minFilter = t.magFilter = THREE.LinearFilter;
+    t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping;
+    t.generateMipmaps = false;
+    for (let z = 0; z < N; z++) {
+      mat.uniforms.zSlice.value = (z + 0.5) / N;
+      r.setRenderTarget(rt, z);
+      r.render(sc, this.lutCam);
+    }
+    r.setRenderTarget(prev);
+    mat.dispose();
+    this.noiseRT = rt;
+    this.cloudMat.uniforms.noiseTex.value = t;
+  }
+
+  // sel : { st: true, cu: true, ... } ; amt : 0 à 1 ; tMin : minutes écoulées depuis le début de l'année
+  setClouds(sel, amt, tMin) {
+    const any = !!sel && Object.keys(sel).some((k) => sel[k]);
+    if (any) this._makeNoise();
+    const changed = any !== this.cloudsActive || JSON.stringify(sel) + amt !== this._cloudKey;
+    this.cloudsActive = any;
+    this._cloudKey = JSON.stringify(sel) + amt;
+    if (!any) return;
+    const u = this.cloudMat.uniforms;
+    const k = 0.35 + 1.3 * amt;
+    CLOUD_TYPES.forEach((c, i) => {
+      const on = !!sel[c.id];
+      const per = c.sc * 8; // période du motif (km) : le vent ne crée pas de saut
+      const off = (c.wind * tMin) % per;
+      u.lGeo.value[i].set(c.base, c.top, c.sc, on ? Math.min(1, c.cov * k) : 0);
+      u.lShape.value[i].set(c.shape[0], c.shape[1], c.shape[2], c.shape[3]);
+      u.lWind.value[i].set(off * 0.94, off * 0.34, (c.evolve * tMin) % 1, c.vs);
+    });
+    const p1 = 30 * 8, p2 = 60 * 8;
+    u.flat1.value.set(sel.ci ? 0.45 + 1.1 * amt : 0, (0.7 * tMin) % p1, (0.12 * tMin) % p1, 0);
+    u.flat2.value.set(sel.cs ? 0.35 + 1.2 * amt : 0, (0.5 * tMin) % p2, (0.1 * tMin) % p2, 0);
+    this.cloudVer++;
+    if (changed) this.probe.t = 0;
+  }
+
+  // sonde : lumière directe qui traverse les nuages et lumière moyenne du ciel nuageux
+  _cloudProbe() {
+    const r = this.renderer;
+    const prev = r.getRenderTarget();
+    const u = this.cloudMat.uniforms;
+    u.probe.value = 1;
+    r.setRenderTarget(this.probeRT);
+    r.render(this.cloudScene, this.lutCam);
+    r.readRenderTargetPixels(this.probeRT, 0, 0, 9, 1, this.probeBuf);
+    r.setRenderTarget(prev);
+    u.probe.value = 0;
+    const b = this.probeBuf;
+    const dec = (v) => { const x = Math.min(v / 255, 0.995); return x / (1 - x); };
+    const w = [0, 1, 0.75, 0.75, 0.75, 0.45, 0.45, 0.45, 0.45];
+    let ws = 0, T = 0;
+    const C = [0, 0, 0];
+    for (let i = 1; i < 9; i++) {
+      ws += w[i];
+      T += (b[i * 4 + 3] / 255) * w[i];
+      for (let k = 0; k < 3; k++) C[k] += dec(b[i * 4 + k]) * w[i];
+    }
+    this.probe = { T: b[3] / 255, avgT: T / ws, avgC: C.map((c) => c / ws), t: performance.now() };
+  }
+
   // ---- Mise à jour à partir de l'état astronomique ----
-  setSky({ sunAlt, sunAz, lst, lat, exposure, La, light, limMag, starsOn, linesOn, moon }) {
+  setSky(args) {
+    this._lastArgs = args;
+    let { sunAlt, sunAz, lst, lat, exposure, La, light, limMag, starsOn, linesOn, moon } = args;
+    // ciel nuageux (vue champ) : l'œil s'adapte à une lumière plus faible
+    const cloudField = this.cloudsActive && this.view === 'field';
+    if (cloudField) exposure *= this.cloudExpo;
     this.moon = moon || null;
     this.sun.alt = sunAlt;
     this.sun.az = sunAz;
@@ -962,14 +1140,47 @@ export class SkyScene {
       this.sunLight.castShadow = mo.alt > 0.5;
     }
     const sky = [0, 1, 2].map((k) => light.sky[k] + (ml ? ml.sky[k] * mk[k] : 0));
+    const direct = [0, 1, 2].map((k) => T[k] * light.sinE + (ml ? Tm[k] * ml.sinE * mk[k] : 0));
+    const hz = [0, 1, 2].map((k) => (light.horizonSun[k] + light.horizonAnti[k] * 2) / 3 + (ml ? (ml.horizonSun[k] + ml.horizonAnti[k] * 2) / 3 * mk[k] : 0));
+    let kT = 1, skyE = sky, hzE = hz;
+    this.cloudU.cloudOn.value = cloudField ? 1 : 0;
+    if (cloudField) {
+      // lumière qui éclaire les nuages : le Soleil (jusqu'au crépuscule), puis la Lune
+      const cu = this.cloudMat.uniforms;
+      if (sunAlt > -7 || !mo || mo.alt < -2) {
+        cu.keyDir.value.copy(sd);
+        cu.keyCol.value.setScalar(sunAlt > -7 ? exposure : 0);
+      } else {
+        cu.keyDir.value.copy(dirFromAltAz(mo.alt, mo.az));
+        cu.keyCol.value.set(mo.irr * mo.tint[0] * exposure, mo.irr * mo.tint[1] * exposure, mo.irr * mo.tint[2] * exposure);
+      }
+      cu.skyAmb.value.set(sky[0] * exposure, sky[1] * exposure, sky[2] * exposure);
+      // lumière renvoyée par le sol : seulement ce qui traverse les nuages (sonde précédente)
+      const P0 = this.probe;
+      const g = [0, 1, 2].map((k) => 0.2 * exposure * (direct[k] * P0.T + Math.PI * (sky[k] * P0.avgT + P0.avgC[k] / exposure)) / Math.PI);
+      cu.gndAmb.value.set(g[0], g[1], g[2]);
+      this.cloudVer++;
+      const now = performance.now();
+      if (now - this.probe.t > 90) { this._cloudProbe(); this.probePending = false; } else this.probePending = true;
+      const P = this.probe;
+      kT = P.T;
+      skyE = sky.map((v, k) => v * P.avgT + P.avgC[k] / exposure);
+      hzE = hz.map((v, k) => v * P.avgT + P.avgC[k] / exposure);
+      // adaptation de l'œil : on récupère une partie de la lumière perdue sous les nuages
+      const lum = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+      const clear = lum(direct) + Math.PI * lum(sky);
+      const cloudy = lum(direct) * kT + Math.PI * lum(skyE);
+      const target = Math.max(1, Math.min(1.3, Math.pow(clear / Math.max(cloudy, 1e-12), 0.25)));
+      if (Math.abs(target / this.cloudExpo - 1) > 0.02) { this.cloudExpo = target; this.resky = true; }
+    } else if (this.cloudExpo !== 1 && !this.cloudsActive) this.cloudExpo = 1;
+    this.sunLight.intensity *= kT;
     const E = exposure * Math.PI;
-    this.hemi.color.setRGB(sky[0] * E, sky[1] * E, sky[2] * E);
-    const groundIrr = [0, 1, 2].map((k) => 0.22 * exposure * (T[k] * light.sinE + (ml ? Tm[k] * ml.sinE * mk[k] : 0) + sky[k] * Math.PI));
+    this.hemi.color.setRGB(skyE[0] * E, skyE[1] * E, skyE[2] * E);
+    const groundIrr = [0, 1, 2].map((k) => 0.22 * exposure * (direct[k] * kT + skyE[k] * Math.PI));
     this.hemi.groundColor.setRGB(groundIrr[0], groundIrr[1], groundIrr[2]);
 
     // brume (perspective aérienne)
-    const hz = [0, 1, 2].map((k) => (light.horizonSun[k] + light.horizonAnti[k] * 2) / 3 + (ml ? (ml.horizonSun[k] + ml.horizonAnti[k] * 2) / 3 * mk[k] : 0));
-    this.fog.color.setRGB(hz[0] * exposure, hz[1] * exposure, hz[2] * exposure);
+    this.fog.color.setRGB(hzE[0] * exposure, hzE[1] * exposure, hzE[2] * exposure);
 
     // éclat du disque lunaire
     if (mo) {
@@ -1221,9 +1432,48 @@ export class SkyScene {
     return { x: v.x * 0.5 + 0.5, y: -v.y * 0.5 + 0.5, visible: front && Math.abs(v.x) < 1.2 && Math.abs(v.y) < 1.2 };
   }
 
+  // nuages : recalculés seulement si la vue, l'heure ou le réglage changent
+  _renderClouds() {
+    const on = this.cloudsActive && this.view === 'field' && this.noiseRT;
+    this.cloudU.cloudOn.value = on ? 1 : 0;
+    if (!on) { this.cloudU.cloudTex.value = this.cloudBlank; return; }
+    const r = this.renderer;
+    if ((this.resky || (this.probePending && performance.now() - this.probe.t > 90)) && this._lastArgs) {
+      this.resky = false;
+      this.setSky(this._lastArgs);
+    }
+    const W = this.canvas.clientWidth, H = this.canvas.clientHeight;
+    const cw = Math.max(16, Math.round(W * this.cloudScale)), ch = Math.max(16, Math.round(H * this.cloudScale));
+    if (this.cloudRT.width !== cw || this.cloudRT.height !== ch) { this.cloudRT.setSize(cw, ch); this.cloudSig = null; }
+    const cam = this.camera;
+    const sig = cam.matrixWorld.elements.join(',') + cam.projectionMatrix.elements.join(',') + this.cloudVer;
+    this.cloudU.cloudTex.value = this.cloudRT.texture;
+    this.cloudU.cloudInv.value.set(1 / this.rt.width, 1 / this.rt.height);
+    this.cloudU.cloudTexel.value.set(1 / cw, 1 / ch);
+    if (sig === this.cloudSig) return;
+    this.cloudSig = sig;
+    const u = this.cloudMat.uniforms;
+    u.projInv.value.copy(cam.projectionMatrixInverse);
+    u.camWorld.value.copy(cam.matrixWorld);
+    const prev = r.getRenderTarget();
+    r.setRenderTarget(this.cloudRT);
+    r.render(this.cloudScene, this.lutCam);
+    r.setRenderTarget(prev);
+    // qualité adaptée à la vitesse de l'appareil
+    const now = performance.now();
+    if (this._cloudLast && now - this._cloudLast < 200) {
+      const dt = now - this._cloudLast;
+      this._cloudDt = this._cloudDt ? this._cloudDt * 0.85 + dt * 0.15 : dt;
+      if (this._cloudDt > 40 && this.cloudScale > 0.34) { this.cloudScale = Math.max(0.34, this.cloudScale * 0.9); this._cloudDt = 25; }
+      else if (this._cloudDt < 14 && this.cloudScale < 0.6) this.cloudScale = Math.min(0.6, this.cloudScale * 1.05);
+    }
+    this._cloudLast = now;
+  }
+
   render(t) {
     this.starUniforms.time.value = t;
     this.updateCamera();
+    this._renderClouds();
     const r = this.renderer;
     // ombres : recalculées seulement quand la lumière bouge nettement (économise le GPU)
     const L = this.sunLight;

@@ -142,6 +142,7 @@ body.edge .panel{--gap:4px}
 .panel-main{transition:none}
 
 #chartDot{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:#ffd27a;border:2px solid #fff;box-shadow:0 0 10px rgba(255,210,122,.9)}
+#mchartDot{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:#eef1f8;border:2px solid #a9c4ff;box-shadow:0 0 10px rgba(200,215,255,.9)}
 .more section{margin-top:14px}
 .more h4{margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--dim);font-weight:650}
 .tl{border-radius:14px;background:rgba(255,255,255,.06);border:1px solid var(--line);overflow:hidden}
@@ -222,8 +223,47 @@ body[data-view=moon] #time{font-size:26px;white-space:nowrap}
 .moonhero small{display:block;font-size:11.5px;color:#ffd27a;margin-top:6px}
 
 /* ---- feuille de date ---- */
-#dateSheet{position:fixed;inset:0;z-index:20;background:rgba(5,8,16,0);transition:background .25s;display:flex;align-items:flex-end;justify-content:center}
-#dateSheet.open{background:rgba(5,8,16,.45)}
+#dateSheet,.sheetwrap{position:fixed;inset:0;z-index:20;background:rgba(5,8,16,0);transition:background .25s;display:flex;align-items:flex-end;justify-content:center}
+#dateSheet.open,.sheetwrap.open{background:rgba(5,8,16,.45)}
+.sheetwrap.open .sheet{transform:none}
+.sheet .close{width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.1);display:grid;place-items:center}
+.sheet .close .ic,#sheetClose .ic{width:16px;height:16px}
+.sheet h2 .ic{width:24px;height:24px;vertical-align:-4px;margin-right:8px}
+.sheetsub{margin:-4px 0 12px;font-size:13px;color:var(--soft)}
+#cloudGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ccard{position:relative;display:flex;flex-direction:column;align-items:stretch;text-align:left;padding:0;border-radius:16px;overflow:hidden;background:rgba(255,255,255,.06);border:1.5px solid var(--line);transition:transform .15s,border-color .2s,background .2s}
+.ccard:active{transform:scale(.96)}
+.ccard svg.scene{display:block;width:100%;height:auto;aspect-ratio:16/9}
+.ccard .t{padding:8px 10px 10px}
+.ccard b{display:block;font-size:14px}
+.ccard small{display:block;font-size:11px;color:var(--soft);line-height:1.3;margin-top:2px}
+.ccard em{display:block;font-style:normal;font-size:10.5px;color:var(--dim);margin-top:3px}
+.ccard .chk{position:absolute;top:7px;right:7px;width:22px;height:22px;border-radius:50%;border:1.5px solid rgba(255,255,255,.7);background:rgba(10,14,28,.35);display:grid;place-items:center}
+.ccard.on{border-color:#ffd27a;background:rgba(255,210,122,.12)}
+.ccard.on .chk{background:#ffd27a;border-color:#ffd27a}
+.ccard.on .chk::after{content:'';width:9px;height:5px;border:2.2px solid #2a1800;border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg)}
+.ccard.clear{grid-column:span 2;flex-direction:row;align-items:center;gap:10px;padding:10px 12px}
+.ccard.clear .ic{width:26px;height:26px;flex:none}
+.ccard.clear .t{padding:0}
+.amt{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--soft)}
+.amt input{flex:1;accent-color:#ffd27a}
+#btnClouds{display:none}
+body[data-view=field] #btnClouds{display:grid}
+#btnClouds .ic,#btnTint svg{width:24px;height:24px}
+.ic{display:inline-block;vertical-align:middle}
+.stat small .ic{width:15px;height:15px;margin:-2px 3px 0 -1px}
+.more h4 .ic{width:17px;height:17px;margin:-2px 6px 0 0}
+.moonhero small .ic{width:12px;height:12px;margin-left:2px}
+#hint .ic{width:20px;height:20px;margin:-2px 7px 0 0}
+.datebox .arrow .ic{width:16px;height:16px}
+#fatal h2 .ic{width:26px;height:26px}
+#phase .ic,#moonBitT .ic{width:14px;height:14px;margin:-2px 5px 0 0}
+.ticks.moon .pt i .ic{width:13px;height:13px}
+.tl .r i.ph{width:18px;height:18px;background:none!important}
+.tl .r i.ph .ic{width:18px;height:18px}
+body[data-view=moon] .sunonly,body:not([data-view=moon]) .moononly{display:none}
+body[data-view=moon] .moonhero small{display:none}
+body[data-view=moon] #tlMoon .sunonly{display:none}
 .sheet{width:100%;max-width:560px;border-radius:26px 26px 0 0;padding:14px 16px calc(16px + var(--sb));background:rgba(20,25,44,.9);border:1px solid var(--line);border-bottom:0;
   -webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);transform:translateY(100%);transition:transform .25s cubic-bezier(.2,.8,.2,1);max-height:88vh;overflow-y:auto}
 #dateSheet.open .sheet{transform:none}
@@ -287,9 +327,9 @@ body:not(.ready) .panel,body:not(.ready) .top{opacity:0}
     <div id="results" class="glass" hidden></div>
   </label>
   <div class="datebox glass">
-    <button id="prevDay" class="arrow" aria-label="Jour précédent">‹</button>
+    <button id="prevDay" class="arrow" aria-label="Jour précédent" data-ic="chevL"></button>
     <button id="btnDate" aria-label="Choisir la date"><span id="dateLabel">—</span><small>changer</small></button>
-    <button id="nextDay" class="arrow" aria-label="Jour suivant">›</button>
+    <button id="nextDay" class="arrow" aria-label="Jour suivant" data-ic="chevR"></button>
   </div>
 </div>
 
@@ -302,6 +342,7 @@ body:not(.ready) .panel,body:not(.ready) .top{opacity:0}
   <button id="btnMoon" class="tool glass" aria-label="Regarder la Lune" title="Regarder la Lune">
     <canvas id="moonIcon" width="64" height="64"></canvas>
   </button>
+  <button id="btnClouds" class="tool glass" aria-pressed="false" aria-label="Nuages" title="Nuages" data-ic="cloud"></button>
   <button id="btnTint" class="tool glass" aria-pressed="false" aria-label="Couleurs du ciel" title="Couleurs du ciel">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6.5 15a5.5 5.5 0 0 1 11 0" fill="currentColor" fill-opacity=".35"/><path d="M2.5 15h19M5 18.5h14M8.5 21.5h7M12 5v2.2M5.3 8.3l1.5 1.5M18.7 8.3l-1.5 1.5"/></svg>
   </button>
@@ -354,42 +395,51 @@ body:not(.ready) .panel,body:not(.ready) .top{opacity:0}
   <div class="stats moonstats">
     <div class="stat" style="grid-column:span 2"><small>Phase</small><b id="mPhase">—</b></div>
     <div class="stat"><small>Éclairée</small><b id="mIllum">—</b></div>
-    <div class="stat"><small>🌙↑ Lever</small><b id="mRise">—</b></div>
-    <div class="stat"><small>🌙↓ Coucher</small><b id="mSet">—</b></div>
+    <div class="stat"><small><i data-ic="moonRise"></i>Lever</small><b id="mRise">—</b></div>
+    <div class="stat"><small><i data-ic="moonSet"></i>Coucher</small><b id="mSet">—</b></div>
     <div class="stat"><small>Âge</small><b id="mAge">—</b></div>
     <div class="stat" style="grid-column:span 3"><small>Distance de la Terre</small><b id="mDist">—</b></div>
   </div>
   <div class="stats sunstats">
-    <div class="stat"><small>☀︎↑ Lever</small><b id="rise">—</b></div>
-    <div class="stat"><small>☀︎↓ Coucher</small><b id="set">—</b></div>
+    <div class="stat"><small><i data-ic="sunUp"></i>Lever</small><b id="rise">—</b></div>
+    <div class="stat"><small><i data-ic="sunDown"></i>Coucher</small><b id="set">—</b></div>
     <div class="stat"><small>Durée du jour</small><b id="len">—</b></div>
     <div class="stat" style="grid-column:span 2"><small>Direction du Soleil</small><b id="dir">—</b></div>
     <div class="stat"><small>Midi solaire</small><b id="noon">—</b></div>
   </div>
   </div>
   <div class="more" id="more">
-    <div class="chart"><svg id="chart" viewBox="0 0 340 150" preserveAspectRatio="none"></svg><div class="chart-y" id="chartY"></div></div>
-    <div class="ticks small"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>24h</span></div>
-    <section><h4>🌅 Le matin</h4><div class="tl" id="tlMorning"></div></section>
-    <section><h4>☀️ La journée</h4><div class="tl" id="tlDay"></div></section>
-    <section><h4>🌇 Le soir</h4><div class="tl" id="tlEvening"></div></section>
-    <section><h4>🌙 La Lune</h4>
-      <button class="moonhero" id="moonHero" aria-label="Voir la Lune en grand"><canvas id="moonBig" width="180" height="180"></canvas><span><b id="mhName">—</b><span id="mhSub"></span><small>Touche pour la voir en grand ›</small></span></button>
+    <div class="moononly">
+      <div class="chart"><svg id="mchart" viewBox="0 0 340 150" preserveAspectRatio="none"></svg><div class="chart-y" id="mchartY"></div></div>
+      <div class="ticks small"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>24h</span></div>
+    </div>
+    <div class="sunonly">
+      <div class="chart"><svg id="chart" viewBox="0 0 340 150" preserveAspectRatio="none"></svg><div class="chart-y" id="chartY"></div></div>
+      <div class="ticks small"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>24h</span></div>
+      <section><h4><i data-ic="sunrise"></i>Le matin</h4><div class="tl" id="tlMorning"></div></section>
+      <section><h4><i data-ic="sun"></i>La journée</h4><div class="tl" id="tlDay"></div></section>
+      <section><h4><i data-ic="sunset"></i>Le soir</h4><div class="tl" id="tlEvening"></div></section>
+    </div>
+    <section><h4><i data-ic="moon"></i>La Lune</h4>
+      <button class="moonhero" id="moonHero" aria-label="Voir la Lune en grand"><canvas id="moonBig" width="180" height="180"></canvas><span><b id="mhName">—</b><span id="mhSub"></span><small>Touche pour la voir en grand<i data-ic="more"></i></small></span></button>
       <div class="tl" id="tlMoon"></div>
     </section>
-    <p class="note">Heures calculées pour un horizon dégagé, en heure locale du lieu.<br>Sun Visualizer · version 10<br>Carte de la Lune : NASA / LRO</p>
+    <section class="moononly"><h4>Phases à venir</h4><div class="tl" id="tlPhases"></div></section>
+    <section class="moononly"><h4>Distance et taille</h4><div class="tl" id="tlDist"></div></section>
+    <section class="moononly"><h4>Lunaison</h4><div class="tl" id="tlLun"></div></section>
+    <p class="note"><span class="sunonly">Heures calculées pour un horizon dégagé, en heure locale du lieu.<br></span><span class="moononly">Heures en heure locale du lieu, pour un horizon dégagé.<br></span>Sun Visualizer · version 11<br>Carte de la Lune : NASA / LRO</p>
   </div>
 </div>
 
 <div id="moonNote" class="glass" hidden></div>
-<div id="hint" class="glass">👆 Glisse pour regarder autour de toi</div>
+<div id="hint" class="glass"><i data-ic="finger"></i>Glisse pour regarder autour de toi</div>
 <div id="toast" class="glass"></div>
 <div id="scrubTip" class="glass"><span id="scrubTime">12h00</span><small id="scrubFine"></small></div>
 
 <div id="dateSheet" hidden>
   <div class="sheet">
     <div class="grab" id="sheetGrab" role="button" aria-label="Fermer"></div>
-    <header><h2 id="sheetTitle">Date</h2><button id="sheetClose" aria-label="Fermer">✕</button></header>
+    <header><h2 id="sheetTitle">Date</h2><button id="sheetClose" aria-label="Fermer" data-ic="close"></button></header>
     <div class="quick">
       <button class="now" id="btnNow">Maintenant<small style="color:#5a3500">date et heure réelles</small></button>
       <button data-date="3-20">Équinoxe<small>20 mars</small></button>
@@ -404,8 +454,19 @@ body:not(.ready) .panel,body:not(.ready) .top{opacity:0}
   </div>
 </div>
 
-<div id="fatal" hidden><div><h2>☀︎ Sun Visualizer</h2><p>Ton navigateur ne prend pas en charge l'affichage 3D (WebGL 2). Essaie avec Safari ou Chrome à jour.</p></div></div>
+<div id="cloudSheet" class="sheetwrap" hidden>
+  <div class="sheet">
+    <div class="grab" role="button" aria-label="Fermer"></div>
+    <header><h2><i data-ic="cloud"></i>Nuages</h2><button class="close" aria-label="Fermer" data-ic="close"></button></header>
+    <p class="sheetsub">Choisis les nuages à afficher dans le ciel. Tu peux en combiner plusieurs.</p>
+    <div id="cloudGrid"></div>
+    <h3>Quantité</h3>
+    <div class="amt"><span>Peu</span><input id="cloudAmt" type="range" min="0" max="1" step="0.01" value="0.5" aria-label="Quantité de nuages"><span>Beaucoup</span></div>
+  </div>
+</div>
 
-<script type="module" src="app.js?v=10"></script>
+<div id="fatal" hidden><div><h2><i data-ic="sun"></i> Sun Visualizer</h2><p>Ton navigateur ne prend pas en charge l'affichage 3D (WebGL 2). Essaie avec Safari ou Chrome à jour.</p></div></div>
+
+<script type="module" src="app.js?v=11"></script>
 </body>
 </html>

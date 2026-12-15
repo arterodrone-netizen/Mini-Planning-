@@ -44,8 +44,14 @@ function nowInPlace() {
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(STORE) || 'null');
-    if (s && s.place && typeof s.place.lat === 'number') {
-      Object.assign(state, { place: s.place, view: s.view || 'field', stars: s.stars !== false, lines: s.lines !== false, path: s.path !== false, speed: s.speed || 0, moonTint: s.moonTint === true, clouds: s.clouds && typeof s.clouds === 'object' ? s.clouds : {}, cloudAmt: typeof s.cloudAmt === 'number' ? s.cloudAmt : 0.5, ghost: s.ghost !== false, nightPath: s.nightPath !== false, biomeOn: s.biomeOn === true, cloudQ: ['eco', 'normal', 'high'].includes(s.cloudQ) ? s.cloudQ : 'normal' });
+    if (s && s.place && Number.isFinite(s.place.lat) && Number.isFinite(s.place.lon)) {
+      // données enregistrées vérifiées une à une : une valeur abîmée ne doit jamais bloquer l'app
+      let tz = typeof s.place.tz === 'string' ? s.place.tz : null;
+      if (tz) try { new Intl.DateTimeFormat('fr-FR', { timeZone: tz }); } catch (e) { tz = null; }
+      const place = { name: String(s.place.name || 'Lieu'), detail: String(s.place.detail || ''), lat: Math.max(-90, Math.min(90, s.place.lat)), lon: ((s.place.lon + 180) % 360 + 360) % 360 - 180, tz };
+      const clouds = {};
+      if (s.clouds && typeof s.clouds === 'object' && !Array.isArray(s.clouds)) for (const c of CLOUD_ALL) if (s.clouds[c.id] === true) clouds[c.id] = true;
+      Object.assign(state, { place, view: ['field', 'dome', 'moon'].includes(s.view) ? s.view : 'field', stars: s.stars !== false, lines: s.lines !== false, path: s.path !== false, speed: Number.isInteger(s.speed) && s.speed >= 0 && s.speed < SPEEDS.length ? s.speed : 0, moonTint: s.moonTint === true, clouds, cloudAmt: Number.isFinite(s.cloudAmt) ? Math.max(0, Math.min(1, s.cloudAmt)) : 0.5, ghost: s.ghost !== false, nightPath: s.nightPath !== false, biomeOn: s.biomeOn === true, cloudQ: ['eco', 'normal', 'high'].includes(s.cloudQ) ? s.cloudQ : 'normal' });
     }
   } catch (e) { /* rien */ }
   const n = nowInPlace();
@@ -752,9 +758,10 @@ function tweenTo(target, ms = 260) {
 }
 function stepTween(now) {
   if (!tween) return;
-  const k = Math.min(1, (now - tween.t0) / tween.ms);
+  // l'horodatage de l'image peut précéder la création de l'animation : progression bornée à [0, 1]
+  const k = Math.max(0, Math.min(1, (now - tween.t0) / tween.ms));
   const e = 1 - Math.pow(1 - k, 3);
-  tween.D.set(tween.from + (tween.target - tween.from) * e);
+  tween.D.set(clampD(tween.D, tween.from + (tween.target - tween.from) * e));
   needUpdate = true;
   if (k >= 1) {
     tween.D.set(Math.round(tween.target));
@@ -936,7 +943,26 @@ function goNow() {
 }
 $('#time').onclick = goNow;
 $('#nowBadge').onclick = goNow;
-setInterval(updateNowBadge, 15000);
+// tant qu'on regarde « maintenant », l'app suit l'horloge (aussi au retour dans l'app)
+function snapNow() {
+  if (new Date().getFullYear() !== YEAR) { location.reload(); return; }
+  const n = nowInPlace();
+  const dayChanged = n.month !== state.month || n.day !== state.day;
+  state.month = n.month; state.day = n.day; state.minutes = n.minutes;
+  if (dayChanged) recomputeDay();
+  if (state.view === 'moon') { ensureLunation(); applyTrack(); }
+  needUpdate = true;
+}
+setInterval(() => {
+  if (!state.playing && !scrub && !tween && isNow()) snapNow();
+  updateNowBadge();
+}, 15000);
+let liveAtHide = false;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { liveAtHide = isNow(); if (state.playing) togglePlay(false); return; }
+  if (liveAtHide && !scrub) snapNow();
+  updateNowBadge();
+});
 
 function flushDay() {
   clearTimeout(dayTimer);
@@ -1470,8 +1496,9 @@ const drawer = initDrawer($('.panel'), $('#grab'), $('#panelMain'), $('#more'), 
 
 let lastT = performance.now();
 let renderPauseUntil = 0;
+let lastRender = 0;
 function frame(now) {
-  const dt = Math.min(0.1, (now - lastT) / 1000);
+  const dt = Math.max(0, Math.min(0.1, (now - lastT) / 1000));
   lastT = now;
   stepTween(now);
   if (state.playing) {
@@ -1483,8 +1510,10 @@ function frame(now) {
     needUpdate = true;
   }
   if (needUpdate) { needUpdate = false; update(); }
-  const starsShowing = state.stars && cur && cur.lim > -1;
+  // étoiles visibles : le scintillement demande de redessiner, mais 30 images/s suffisent (économie de batterie)
+  const starsShowing = state.stars && cur && cur.lim > -1 && state.view !== 'moon' && now - lastRender > 32;
   if ((dirty || starsShowing || sky.resky || sky.probePending || sky.refining) && now >= renderPauseUntil) {
+    lastRender = now;
     sky.render(now / 1000);
     placeLabels();
     dirty = false;

@@ -38,6 +38,12 @@ supposé parfaitement dégagé : pas de nuages ni de pollution.
 - Le curseur du temps s'allume en jaune au midi solaire et en argenté au minuit solaire, avec une petite vibration quand on le fait glisser au doigt (iOS 18 et plus).
 - Vue Lune : sans les boutons Soleil et Lune ; le badge « Maintenant » au-dessus de la date. Vues Champ et Dôme : le tiroir ne montre que les données du Soleil.
 
+## Version 14 (campagne de tests)
+
+- Testée par des utilisateurs virtuels automatisés (touriste, photographe, astronome, cas extrêmes, appuis au hasard en portrait et paysage, usage intensif, données enregistrées abîmées) et par un contrôle de cohérence des données (lever, coucher, durée du jour, phases de lumière sur 7 lieux × 6 dates).
+- Corrigé : plantage au démarrage avec des réglages enregistrés abîmés (toutes les valeurs sont maintenant vérifiées) ; heure brièvement hors de la journée (négative ou au-delà de 24 h) lors des animations du curseur ; l'heure ne suivait pas l'horloge quand l'app restait ouverte ou revenait au premier plan.
+- Optimisé : la nuit, le scintillement des étoiles est redessiné à 30 images/s au lieu de 60, et plus du tout en vue Lune ; la lecture se met en pause quand l'app passe en arrière-plan.
+
 ## Développement
 
 Les sources sont dans `src/`, le fichier `app.js` est généré :

@@ -5,7 +5,8 @@ import {
   phaseName, directionName, fmtMin, fmtDuration,
 } from './astro.js';
 import { initDrawer, renderDetails, updateChartDot, renderMoonChart, updateMoonChartDot } from './details.js';
-import { biomeAt, BIOMES } from './biome.js';
+import { biomeAt } from './biome.js';
+import { ENV_LIST, ENV_NAMES } from './envs.js';
 import { ICONS, moonPhaseSVG, fillIcons } from './icons.js';
 import { CLOUD_ALL } from './clouds.js';
 import { exposureFor, lighting, skyRadiance, skyLum, sunTransmittance, NIGHT_GLOW } from './atmosphere.js';
@@ -37,7 +38,7 @@ const state = {
   view: 'field', stars: true, lines: true, path: true, planets: true, sats: false, wx: false, sunOff: false,
   playing: false, speed: 0,
   clouds: {}, cloudAmt: 0.5,
-  ghost: true, nightPath: true, biomeOn: false, cloudQ: 'normal',
+  ghost: true, nightPath: true, env: 'auto', cloudQ: 'normal',
 };
 
 function nowInPlace() {
@@ -57,7 +58,7 @@ function load() {
       const place = { name: String(s.place.name || 'Lieu'), detail: String(s.place.detail || ''), lat: Math.max(-90, Math.min(90, s.place.lat)), lon: ((s.place.lon + 180) % 360 + 360) % 360 - 180, tz };
       const clouds = {};
       if (s.clouds && typeof s.clouds === 'object' && !Array.isArray(s.clouds)) for (const c of CLOUD_ALL) if (s.clouds[c.id] === true) clouds[c.id] = true;
-      Object.assign(state, { place, view: ['field', 'dome', 'moon'].includes(s.view) ? s.view : 'field', stars: s.stars !== false, lines: s.lines !== false, path: s.path !== false, speed: Number.isInteger(s.speed) && s.speed >= 0 && s.speed < SPEEDS.length ? s.speed : 0, clouds, cloudAmt: Number.isFinite(s.cloudAmt) ? Math.max(0, Math.min(1, s.cloudAmt)) : 0.5, ghost: s.ghost !== false, nightPath: s.nightPath !== false, biomeOn: s.biomeOn === true, planets: s.planets !== false, sats: s.sats === true, wx: s.wx === true, cloudQ: ['eco', 'normal', 'high'].includes(s.cloudQ) ? s.cloudQ : 'normal' });
+      Object.assign(state, { place, view: ['field', 'dome', 'moon'].includes(s.view) ? s.view : 'field', stars: s.stars !== false, lines: s.lines !== false, path: s.path !== false, speed: Number.isInteger(s.speed) && s.speed >= 0 && s.speed < SPEEDS.length ? s.speed : 0, clouds, cloudAmt: Number.isFinite(s.cloudAmt) ? Math.max(0, Math.min(1, s.cloudAmt)) : 0.5, ghost: s.ghost !== false, nightPath: s.nightPath !== false, env: ENV_NAMES[s.env] || s.env === 'auto' ? s.env : s.biomeOn === false ? 'M' : 'auto', planets: s.planets !== false, sats: s.sats === true, wx: s.wx === true, cloudQ: ['eco', 'normal', 'high'].includes(s.cloudQ) ? s.cloudQ : 'normal' });
     }
   } catch (e) { /* rien */ }
   const n = nowInPlace();
@@ -65,7 +66,7 @@ function load() {
 }
 function save() {
   try {
-    localStorage.setItem(STORE, JSON.stringify({ place: state.place, view: state.view, stars: state.stars, lines: state.lines, path: state.path, speed: state.speed, clouds: state.clouds, cloudAmt: state.cloudAmt, ghost: state.ghost, nightPath: state.nightPath, biomeOn: state.biomeOn, cloudQ: state.cloudQ, planets: state.planets, sats: !!state.sats, wx: !!state.wx }));
+    localStorage.setItem(STORE, JSON.stringify({ place: state.place, view: state.view, stars: state.stars, lines: state.lines, path: state.path, speed: state.speed, clouds: state.clouds, cloudAmt: state.cloudAmt, ghost: state.ghost, nightPath: state.nightPath, env: state.env, cloudQ: state.cloudQ, planets: state.planets, sats: !!state.sats, wx: !!state.wx }));
   } catch (e) { /* rien */ }
 }
 
@@ -1304,7 +1305,6 @@ const setWrap = $('#setSheet'), setSh = $('#setSheet .sheet');
 function openSettings() {
   $('#setGhost').checked = state.ghost;
   $('#setNightPath').checked = state.nightPath;
-  $('#setBiome').checked = state.biomeOn;
   syncSettings();
   showSheet(setWrap);
 }
@@ -1314,7 +1314,6 @@ $('#setSheet .close').onclick = closeSettings;
 setWrap.addEventListener('click', (e) => { if (e.target === setWrap) closeSettings(); });
 $('#setGhost').onchange = (e) => { state.ghost = e.target.checked; save(); syncMoreDot(); update(); };
 $('#setNightPath').onchange = (e) => { state.nightPath = e.target.checked; save(); syncMoreDot(); update(); };
-$('#setBiome').onchange = (e) => { state.biomeOn = e.target.checked; save(); applyBiome(); syncSettings(); };
 $('#cloudQ').onclick = (e) => {
   const q = e.target.closest('button')?.dataset.q;
   if (!q || q === state.cloudQ) return;
@@ -1324,13 +1323,57 @@ const CQ_SUB = { eco: 'Nuages plus simples, pour économiser la batterie', norma
 function syncSettings() {
   $('#cloudQ').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.q === state.cloudQ)));
   $('#cqSub').textContent = CQ_SUB[state.cloudQ];
-  const b = biomeAt(state.place.lat, state.place.lon);
-  $('#biomeSub').textContent = state.biomeOn ? 'Ici : ' + BIOMES[b].name.toLowerCase() + ' (' + state.place.name + ')' : 'Désert, glace, savane, forêt du Nord… d’après le climat du lieu choisi';
+  const auto = biomeAt(state.place.lat, state.place.lon);
+  $('#envSub').textContent = state.env === 'auto' ? 'Automatique · ici : ' + ENV_NAMES[auto].toLowerCase() : ENV_NAMES[state.env];
+  $('#envThumb').src = envThumb(envKey());
 }
+// ---------- Environnement (décor du mode Champ et du Dôme) ----------
+const envKey = () => (state.env === 'auto' ? biomeAt(state.place.lat, state.place.lon) : state.env);
+const envThumb = (k) => 'assets/env/' + k + '.jpg';
+const SEA_ENVS = ['PLG', 'PRV'];
 function applyBiome() {
-  sky.setBiome(state.biomeOn ? biomeAt(state.place.lat, state.place.lon) : 'M');
+  sky.setBiome(envKey());
   dirty = true;
 }
+const envWrap = $('#envSheet'), envSh = $('#envSheet .sheet');
+function renderEnv() {
+  const auto = biomeAt(state.place.lat, state.place.lon);
+  const card = (k, name, sub, img) => `<button data-e="${k}" class="${state.env === k ? 'on' : ''}"><img src="${img}" alt="" loading="lazy"><span>${name}${sub ? `<small>${sub}</small>` : ''}</span></button>`;
+  let h = card('auto', 'Automatique', 'Selon le lieu · ici : ' + ENV_NAMES[auto].toLowerCase(), envThumb(auto));
+  h += '<div class="sec">Lieux</div>';
+  h += ['ALP', 'PLG', 'PRV', 'NRD'].map((k) => card(k, ENV_NAMES[k], '', envThumb(k))).join('');
+  h += '<div class="sec">Paysages du monde</div>';
+  h += ENV_LIST.filter(([k]) => k.length === 1).map(([k, n]) => card(k, n, '', envThumb(k))).join('');
+  $('#envGrid').innerHTML = h;
+}
+// la vue se tourne doucement vers la mer (au sud)
+function faceSouth() {
+  if (state.view !== 'field' || sky.sensorMode || PM) return;
+  const L = sky.look, from = L.yaw, dy = ((180 - from + 540) % 360) - 180, p0 = L.pitch, t0 = performance.now();
+  if (Math.abs(dy) < 1) return;
+  const step = (now) => {
+    const k = Math.min(1, (now - t0) / 600), e = 1 - Math.pow(1 - k, 3);
+    L.yaw = (from + dy * e + 360) % 360; L.pitch = p0 + (Math.min(p0, 8) - p0) * e; dirty = true;
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+$('#setEnv').onclick = () => { renderEnv(); showSheet(envWrap); envSh.querySelector('.envgrid').scrollTop = 0; };
+$('#envSheet .close').onclick = () => hideSheet(envWrap, envSh);
+attachSheetDrag(envWrap, envSh, [$('#envSheet .grab'), $('#envSheet header')], () => hideSheet(envWrap, envSh));
+envWrap.addEventListener('click', (e) => { if (e.target === envWrap) hideSheet(envWrap, envSh); });
+$('#envGrid').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-e]');
+  if (!b) return;
+  state.env = b.dataset.e;
+  save();
+  renderEnv();
+  applyBiome();
+  syncSettings();
+  if (SEA_ENVS.includes(envKey())) faceSouth();
+  // on referme pour voir tout de suite le nouveau décor
+  setTimeout(() => { hideSheet(envWrap, envSh); closeSettings(); }, 180);
+});
 
 $('#btnTint').onclick = () => { state.moonTint = !state.moonTint; syncToggles(); save(); update(); };
 
@@ -2163,7 +2206,8 @@ function frame(now) {
   if (needUpdate) { needUpdate = false; update(); }
   // étoiles visibles : le scintillement demande de redessiner, mais 30 images/s suffisent (économie de batterie)
   const starsShowing = state.stars && cur && cur.lim > -1 && state.view !== 'moon' && now - lastRender > 32;
-  if ((dirty || starsShowing || sky.resky || sky.probePending || sky.refineReady()) && now >= renderPauseUntil) {
+  const animShowing = sky.animating && now - lastRender > 66;
+  if ((dirty || starsShowing || animShowing || sky.resky || sky.probePending || sky.refineReady()) && now >= renderPauseUntil) {
     lastRender = now;
     sky.render(now / 1000);
     placeLabels();
@@ -2192,7 +2236,7 @@ setTimeout(resize, 300);
 setTimeout(() => setPill(Math.max(0, VIEWS.indexOf(state.view)), 1), 50);
 update();
 // à l'ouverture : face au sud (face au nord dans l'hémisphère sud), là où passe le Soleil
-sky.look.yaw = state.place.lat >= 0 ? 180 : 0;
+sky.look.yaw = state.place.lat >= 0 || SEA_ENVS.includes(envKey()) ? 180 : 0;
 sky.look.pitch = 12;
 if (state.wx) loadWeather();
 if (state.sats) loadSats();

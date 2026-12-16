@@ -50,6 +50,17 @@ supposé parfaitement dégagé : pas de nuages ni de pollution.
 - Flèches de date : la date et le ciel suivent immédiatement ; le calcul complet de la journée attend la fin des appuis. Décalages horaires mémorisés (Intl est lent sur Safari).
 - Nuages : recalculés seulement si le ciel change vraiment ; l'affinage à l'arrêt attend qu'on ne touche plus l'écran et se fait par petites images (1/9 ou 1/16 des points) recopiées dans l'image finale, au lieu d'un motif en damier qui coûtait une image entière à chaque passe ; calcul léger pendant le mouvement.
 
+## Version 22 (environnements)
+
+- Réglages : une ligne **Environnement** ouvre une galerie avec aperçu de chaque décor. « Automatique » (selon le climat du lieu) reste le choix par défaut.
+- Quatre nouveaux lieux, en style minimaliste :
+  - **Sommet des Alpes** : on est sur une cime avec une croix de sommet, une vallée de sapins en contrebas et deux chaînes enneigées tout autour.
+  - **Plage** : la mer au sud, avec ses vagues, des reflets du Soleil et de la Lune et un voilier ; un parasol, des ganivelles sur les dunes et des pins maritimes.
+  - **Sud de la France** : une colline de garrigue au-dessus de la Méditerranée, avec des falaises calcaires, des îles, un mas aux tuiles orange et volets bleus, des pins parasols, des cyprès et un champ de lavande.
+  - **Nord de la France** : une plaine de champs cultivés (blé, colza, labours), des haies, des peupliers, des bottes de paille, un clocher de village, une ferme en briques et des éoliennes qui tournent.
+- Les fenêtres des maisons s'allument à la tombée de la nuit.
+- Le décor s'applique aussi à la vue Dôme ; pour la plage et le sud de la France, la vue s'oriente face à la mer (au sud).
+
 ## Version 21 (passage de l'ISS, calendrier, Lune nette)
 
 - **Mode « Passage de l'ISS »** : après « Voir » dans la liste des passages, un écran épuré : l'heure à la seconde, la hauteur, la direction et l'éclat en direct, une barre du lever au coucher (partie visible et entrée dans l'ombre marquées), ⏮ pour rejouer, vitesse ×1 / ×5 / ×20 et « Suivre » pour garder l'ISS au centre. La croix ramène exactement à la vue d'avant.

@@ -23,6 +23,7 @@ import { initOrientation } from './orient.js';
 import { initWeather, wxClouds, wxEffects, wxText } from './weather.js';
 import { initWxFx } from './wxfx.js';
 import { initSats, ISS } from './sats.js';
+import { initWelcome } from './welcome.js';
 
 const $ = (s) => document.querySelector(s);
 const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -116,6 +117,10 @@ function updateWxUI(w, useWx) {
     $('#wxIc').textContent = a; $('#wxT').textContent = b; $('#wxD').textContent = c;
   }
 }
+
+// ---------- Écran d'accueil (au démarrage, avant de préparer la 3D) ----------
+load();
+try { initWelcome(() => state.place); } catch (e) { const w = $('#welcome'); if (w) w.remove(); }
 
 // ---------- Scène ----------
 const canvas = $('#scene');

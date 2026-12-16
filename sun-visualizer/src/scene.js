@@ -1763,7 +1763,8 @@ export class SkyScene {
       mu.radScale.value.set(base * Tr[0] * mo.tint[0], base * Tr[1] * mo.tint[1], base * Tr[2] * mo.tint[2]);
       mu.surge.value = mo.surge;
       const a = mo.phaseAngle * D2R;
-      mu.esScale.value = 1.0e-4 * Math.pow((1 - Math.cos(a)) / 2, 1.5);
+      // lumière cendrée : en vue Lune, seulement avec « Couleurs réalistes » (sinon la face sombre reste noire, sans voile)
+      mu.esScale.value = portrait && !this.moonTint ? 0 : 1.0e-4 * Math.pow((1 - Math.cos(a)) / 2, 1.5);
       mu.fade.value = portrait && this.moonTint && mo.alt < -0.3 ? 0.3 : 1;
       const lumS = 0.2126 * mu.radScale.value.x + 0.7152 * mu.radScale.value.y + 0.0722 * mu.radScale.value.z;
       mu.vmax.value = Math.max(1e-9, lumS * 1.3 * mo.surge * (1 + 0.5 * Math.sin(a)) + lumS * mu.esScale.value);

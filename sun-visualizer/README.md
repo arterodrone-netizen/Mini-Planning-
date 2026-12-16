@@ -50,6 +50,15 @@ supposé parfaitement dégagé : pas de nuages ni de pollution.
 - Flèches de date : la date et le ciel suivent immédiatement ; le calcul complet de la journée attend la fin des appuis. Décalages horaires mémorisés (Intl est lent sur Safari).
 - Nuages : recalculés seulement si le ciel change vraiment ; l'affinage à l'arrêt attend qu'on ne touche plus l'écran et se fait par petites images (1/9 ou 1/16 des points) recopiées dans l'image finale, au lieu d'un motif en damier qui coûtait une image entière à chaque passe ; calcul léger pendant le mouvement.
 
+## Version 21 (passage de l'ISS, calendrier, Lune nette)
+
+- **Mode « Passage de l'ISS »** : après « Voir » dans la liste des passages, un écran épuré : l'heure à la seconde, la hauteur, la direction et l'éclat en direct, une barre du lever au coucher (partie visible et entrée dans l'ombre marquées), ⏮ pour rejouer, vitesse ×1 / ×5 / ×20 et « Suivre » pour garder l'ISS au centre. La croix ramène exactement à la vue d'avant.
+- Les noms des satellites visibles s'affichent à côté d'eux (ISS, Tiangong, Hubble et les 6 plus brillants).
+- « Suivi réaliste » passe dans le menu, en tête des options.
+- Le menu s'ouvre depuis son bouton (☰ devient ✕, les lignes apparaissent en cascade).
+- Système solaire : un calendrier à côté de la date pour choisir un jour précis.
+- Vue Lune : plus de voile par défaut ; « Couleurs réalistes » ajoute la teinte et la lumière cendrée.
+
 ## Version 20 (menu, météo, satellites)
 
 - Nouveau rangement : à droite seulement Soleil, Système solaire et Menu ☰. Le menu est une liste claire (Viser / Afficher / Réglages) avec des interrupteurs, et ne montre que les options utiles à la vue en cours.

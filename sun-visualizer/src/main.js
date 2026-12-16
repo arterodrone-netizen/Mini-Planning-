@@ -57,7 +57,7 @@ function load() {
       const place = { name: String(s.place.name || 'Lieu'), detail: String(s.place.detail || ''), lat: Math.max(-90, Math.min(90, s.place.lat)), lon: ((s.place.lon + 180) % 360 + 360) % 360 - 180, tz };
       const clouds = {};
       if (s.clouds && typeof s.clouds === 'object' && !Array.isArray(s.clouds)) for (const c of CLOUD_ALL) if (s.clouds[c.id] === true) clouds[c.id] = true;
-      Object.assign(state, { place, view: ['field', 'dome', 'moon'].includes(s.view) ? s.view : 'field', stars: s.stars !== false, lines: s.lines !== false, path: s.path !== false, speed: Number.isInteger(s.speed) && s.speed >= 0 && s.speed < SPEEDS.length ? s.speed : 0, moonTint: s.moonTint === true, clouds, cloudAmt: Number.isFinite(s.cloudAmt) ? Math.max(0, Math.min(1, s.cloudAmt)) : 0.5, ghost: s.ghost !== false, nightPath: s.nightPath !== false, biomeOn: s.biomeOn === true, planets: s.planets !== false, sats: s.sats === true, wx: s.wx === true, cloudQ: ['eco', 'normal', 'high'].includes(s.cloudQ) ? s.cloudQ : 'normal' });
+      Object.assign(state, { place, view: ['field', 'dome', 'moon'].includes(s.view) ? s.view : 'field', stars: s.stars !== false, lines: s.lines !== false, path: s.path !== false, speed: Number.isInteger(s.speed) && s.speed >= 0 && s.speed < SPEEDS.length ? s.speed : 0, clouds, cloudAmt: Number.isFinite(s.cloudAmt) ? Math.max(0, Math.min(1, s.cloudAmt)) : 0.5, ghost: s.ghost !== false, nightPath: s.nightPath !== false, biomeOn: s.biomeOn === true, planets: s.planets !== false, sats: s.sats === true, wx: s.wx === true, cloudQ: ['eco', 'normal', 'high'].includes(s.cloudQ) ? s.cloudQ : 'normal' });
     }
   } catch (e) { /* rien */ }
   const n = nowInPlace();
@@ -65,7 +65,7 @@ function load() {
 }
 function save() {
   try {
-    localStorage.setItem(STORE, JSON.stringify({ place: state.place, view: state.view, stars: state.stars, lines: state.lines, path: state.path, speed: state.speed, moonTint: !!state.moonTint, clouds: state.clouds, cloudAmt: state.cloudAmt, ghost: state.ghost, nightPath: state.nightPath, biomeOn: state.biomeOn, cloudQ: state.cloudQ, planets: state.planets, sats: !!state.sats, wx: !!state.wx }));
+    localStorage.setItem(STORE, JSON.stringify({ place: state.place, view: state.view, stars: state.stars, lines: state.lines, path: state.path, speed: state.speed, clouds: state.clouds, cloudAmt: state.cloudAmt, ghost: state.ghost, nightPath: state.nightPath, biomeOn: state.biomeOn, cloudQ: state.cloudQ, planets: state.planets, sats: !!state.sats, wx: !!state.wx }));
   } catch (e) { /* rien */ }
 }
 
@@ -87,7 +87,7 @@ function syncWxRow() {
   const el = $('#wxSub');
   if (!el) return;
   let t = '';
-  if (!state.wx) t = 'Nuages, pluie et neige du lieu';
+  if (!state.wx) t = 'Le temps qu’il fait ici';
   else if (wxLoading && !weather.hasFor(state.place.lat, state.place.lon)) t = 'Chargement…';
   else if (!weather.hasFor(state.place.lat, state.place.lon)) t = 'Hors connexion';
   else if (cur && cur.wx && cur.wx.outside) t = 'Pas de prévision pour cette date';
@@ -511,10 +511,19 @@ function placeLabels() {
   }
   // satellites nommés (ISS, Tiangong, Hubble)
   if (cur && cur.satLabels && state.view !== 'moon') {
+    let minor = 0;
     for (const q of cur.satLabels) {
+      if (q.minor && minor >= 6) continue;
       const p = sky.skyPointScreen(q.alt, q.az, 0.98);
-      if (p.visible && p.x > 0.02 && p.x < 0.98 && p.y > 0.03 && p.y < 1) put(p.x, p.y - 14 / Math.max(1, canvas.clientHeight), q.off ? q.name + ' · ' + q.why : q.name, q.off ? 'sat off' : 'sat');
+      if (!(p.visible && p.x > 0.02 && p.x < 0.98 && p.y > 0.03 && p.y < 1)) continue;
+      if (q.minor) minor++;
+      put(p.x, p.y - (q.minor ? 11 : 14) / Math.max(1, canvas.clientHeight), q.off ? q.name + ' · ' + q.why : q.name, q.off ? 'sat off' : q.minor ? 'sat minor' : 'sat');
     }
+  }
+  // mode passage : l'endroit où l'ISS entre dans l'ombre de la Terre
+  if (PM && PM.shadow && PM.shadow.alt > 0.5) {
+    const p = sky.skyPointScreen(PM.shadow.alt, PM.shadow.az, 0.98);
+    if (p.visible && p.x > 0.02 && p.x < 0.98 && p.y > 0.03 && p.y < 1) put(p.x, p.y, '<i></i><span>' + (PM.shadow.enter ? 'entre dans l’ombre' : 'sort de l’ombre') + '</span>', 'pmshadow', true);
   }
   // Soleil éteint : un petit disque doré marque sa vraie place
   if (cur && cur.sunOff && cur.alt > -1) {
@@ -558,7 +567,7 @@ canvas.addEventListener('pointermove', (e) => {
     const [a, b] = [...pointers.values()];
     const d = Math.hypot(a.x - b.x, a.y - b.y);
     const k = pinchStart.d / Math.max(d, 1);
-    if (sky.view === 'field') sky.look.fov = Math.max(25, Math.min(100, pinchStart.fov * k));
+    if (sky.view === 'field') sky.look.fov = Math.max(25, Math.min(PM ? 120 : 100, pinchStart.fov * k));
     else if (sky.view === 'moon') sky.moonZoom = Math.max(0.6, Math.min(4, pinchStart.mz / k));
     else sky.orbit.zoom = Math.max(0.45, Math.min(1.6, pinchStart.zoom * k));
   } else if (pointers.size === 1) {
@@ -593,7 +602,7 @@ canvas.addEventListener('pointercancel', endPointer);
 canvas.addEventListener('wheel', (e) => {
   e.preventDefault();
   const k = Math.exp(e.deltaY * 0.001);
-  if (sky.view === 'field') sky.look.fov = Math.max(25, Math.min(100, sky.look.fov * k));
+  if (sky.view === 'field') sky.look.fov = Math.max(25, Math.min(PM ? 120 : 100, sky.look.fov * k));
   else if (sky.view === 'moon') sky.moonZoom = Math.max(0.6, Math.min(4, sky.moonZoom / k));
   else sky.orbit.zoom = Math.max(0.45, Math.min(1.6, sky.orbit.zoom * k));
   dirty = true;
@@ -667,6 +676,7 @@ function setView(v) {
   document.body.dataset.view = v;
   VIEWS.forEach((name, i) => segBtns[i].setAttribute('aria-pressed', v === name));
   setPill(VIEWS.indexOf(v), 1);
+  if (v === 'moon' && prev !== 'moon') { state.moonTint = false; syncToggles(); } // la Lune nette, sans voile, à chaque arrivée
   if (v === 'moon') { ensureLunation(); hideHint(); renderMoonPage(); }
   if (prev === 'moon' || v === 'moon') { flushDay(); applyTrack(); }
   if (prev !== v) requestAnimationFrame(resize);
@@ -749,6 +759,7 @@ function syncToggles() {
   $('#btnTint').setAttribute('aria-pressed', !!state.moonTint);
   $('#btnLines').disabled = !state.stars;
   $('#btnSats').setAttribute('aria-pressed', !!state.sats);
+  $('#btnOrient').setAttribute('aria-pressed', !!state.orient);
   $('#btnSunOff').setAttribute('aria-pressed', !!state.sunOff);
   $('#orientSun').setAttribute('aria-pressed', !!state.sunOff);
   $('#btnWx').setAttribute('aria-pressed', !!state.wx);
@@ -776,9 +787,16 @@ $('#btnWx').onclick = () => {
 $('#orientSun').onclick = () => setSunOff(!state.sunOff);
 // ---------- Menu « + » de la colonne de droite ----------
 const toolsEl = $('.tools'), btnMore = $('#btnMore');
-btnMore.innerHTML = ICONS.menu + '<span class="dot"></span>';
+btnMore.innerHTML = '<span class="hb"><i></i><i></i><i></i></span><span class="dot"></span>';
 function setMenu(open) {
-  if (open) { syncMenu(); $('#menuCard').scrollTop = 0; }
+  if (open) {
+    syncMenu();
+    $('#menuCard').scrollTop = 0;
+    toolsEl.style.setProperty('--mt', btnMore.offsetTop + 'px'); // la carte part du bouton ☰
+    // cascade : chaque ligne visible apparaît un peu après la précédente
+    let i = 0;
+    for (const el of $('#menuCard').children) if (el.offsetParent !== null || el.getClientRects().length) el.style.setProperty('--i', i++);
+  }
   toolsEl.classList.toggle('open', open);
   btnMore.setAttribute('aria-expanded', open);
   btnMore.setAttribute('aria-label', open ? 'Fermer le menu' : 'Menu');
@@ -871,18 +889,17 @@ function applyOrientUI() {
 function stopOrient() {
   state.orient = false;
   orient.stop();
-  $('#setOrient').checked = false;
+  $('#btnOrient').setAttribute('aria-pressed', 'false');
   applyOrientUI();
 }
 let orientBusy = false;
-$('#setOrient').onchange = async (e) => {
-  if (!e.target.checked) { stopOrient(); return; }
+$('#btnOrient').onclick = async () => {
+  if (state.orient) { stopOrient(); return; }
   if (orientBusy) return;
   orientBusy = true;
-  const r = await orient.start();
+  const r = await orient.start(); // l'iPhone demande l'autorisation ici (il faut un appui)
   orientBusy = false;
   if (r !== 'ok') {
-    e.target.checked = false;
     toast(r === 'denied' ? 'Accès aux capteurs refusé : autorise « Mouvement et orientation » pour Safari' : 'Ce téléphone ne donne pas son orientation');
     return;
   }
@@ -890,8 +907,9 @@ $('#setOrient').onchange = async (e) => {
   togglePlay(false);
   snapNow();
   if (state.view !== 'field') setView('field');
+  $('#btnOrient').setAttribute('aria-pressed', 'true');
   applyOrientUI();
-  closeSettings();
+  setMenu(false);
   toast('Pointe ton téléphone vers le ciel');
   setTimeout(() => { if (state.orient && !orient.fresh) toast('Aucun capteur ne répond sur cet appareil'); }, 2500);
 };
@@ -915,6 +933,7 @@ $('#orientCal').onclick = () => {
 const sats = initSats({ onData: () => { satKey = ''; syncSatRow(); } });
 let satKey = '', satNext = 0, satShown = false, satPathCache = null, satLoading = false, satVisible = 0;
 function satUtcNow() {
+  if (PM) return PM.t;
   const u = curUtc();
   // en direct : à la seconde près (l'ISS parcourt 4° par seconde quand elle passe haut)
   return !state.playing && !scrub && !tween && Math.abs(u - Date.now()) < 90000 ? Date.now() : u;
@@ -957,22 +976,26 @@ function satTick(now) {
   let iss = null, nv = 0;
   for (const r of list) {
     const vis = r.lit && dark && r.alt > 0.5 && r.mag <= cur.lim + (r.named ? 1 : 0.3);
-    if (vis) { draw.push(r); nv++; if (r.named) labels.push(r); }
+    if (vis) { draw.push(r); nv++; labels.push(r.named ? r : { ...r, minor: true }); }
     else if (r.id === ISS && r.alt > 0) {
       // l'ISS reste repérable même quand on ne peut pas la voir
       draw.push({ alt: r.alt, az: r.az, mag: 0, show: 'ghost' });
-      labels.push({ ...r, off: true, why: !r.lit ? 'dans l’ombre' : 'invisible de jour' });
+      labels.push({ ...r, off: true, why: !r.lit ? 'dans l’ombre' : !dark ? 'invisible de jour' : 'encore trop pâle' });
     }
     if (r.id === ISS) iss = r;
   }
   sky.setSats(draw);
   // trace du passage de l'ISS
-  if (iss && iss.alt > 0) {
+  if (PM) {
+    if (satPathCache !== PM.path) { satPathCache = PM.path; sky.setSatPath(PM.path.pts); }
+  } else if (iss && iss.alt > 0) {
     if (!satPathCache || utc < satPathCache.t0 - 20000 || utc > satPathCache.t1 + 20000) {
       satPathCache = sats.passPath(ISS, utc, place);
       sky.setSatPath(satPathCache && satPathCache.pts);
     }
   } else if (satPathCache) { satPathCache = null; sky.setSatPath(null); }
+  // les noms des autres satellites : les plus brillants d'abord (6 au plus à l'écran)
+  labels.sort((a, b) => (a.minor ? 1 : 0) - (b.minor ? 1 : 0) || a.mag - b.mag);
   cur.satLabels = labels;
   const k = draw.length ? 'on' : '';
   if (draw.length || satShown) dirty = true;
@@ -1041,21 +1064,240 @@ $('#passList').addEventListener('click', (e) => {
   const p = passData[+b.dataset.i];
   if (!p) return;
   closePasses();
-  // l'heure du passage, la vue tournée vers le point le plus haut
-  const t = localParts(p.start + 30000);
+  enterPass(p);
+});
+
+// ---------- Mode « Passage de l'ISS » : un écran épuré pour regarder un passage à la seconde près ----------
+let PM = null;
+const PM_SPEEDS = [1, 5, 20];
+const pmEl = $('#passMode');
+const D2R = Math.PI / 180;
+const pad2 = (n) => String(n).padStart(2, '0');
+// unités ENU : est, nord, haut
+const enu = (alt, az) => { const a = alt * D2R, z = az * D2R; return [Math.cos(a) * Math.sin(z), Math.cos(a) * Math.cos(z), Math.sin(a)]; };
+const cross3 = (u, v) => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+const dot3 = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+const norm3 = (u) => { const l = Math.hypot(u[0], u[1], u[2]) || 1; return [u[0] / l, u[1] / l, u[2] / l]; };
+// cadrage large : la direction moyenne de l'arc visible, et le plus petit champ où il tient
+function pmFrame() {
+  const P = PM.pass;
+  const pts = PM.path.pts.filter((q) => q.alt > 3);
+  if (!pts.length) return { yaw: P.maxAz, pitch: 20, fov: 100 };
+  // la partie visible à l'œil nu compte double
+  const W8 = pts.map((q) => (q.t >= P.start && q.t <= P.end ? 2 : 1));
+  // le moment où elle devient visible doit être dans le cadre
+  let i0 = 0;
+  pts.forEach((q, i) => { if (Math.abs(q.t - P.start) < Math.abs(pts[i0].t - P.start)) i0 = i; });
+  W8[i0] += 40;
+  const V = pts.map((q) => enu(q.alt, q.az));
+  let m = [0, 0, 0];
+  V.forEach((v, i) => { m = [m[0] + v[0] * W8[i], m[1] + v[1] * W8[i], m[2] + v[2] * W8[i]]; });
+  m = norm3(m);
+  const yaw0 = (Math.atan2(m[0], m[1]) / D2R + 360) % 360;
+  const W = canvas.clientWidth, H = canvas.clientHeight, asp = W / Math.max(1, H);
+  // place utile : sous l'étiquette du haut et au-dessus des commandes
+  const useV = Math.max(0.35, (H - (sky.topInset || 0) - (sky.bottomInset || 0)) / H);
+  let best = null;
+  for (let fov = 60; fov <= 120; fov += 10) {
+    const tv = Math.tan((fov * D2R) / 2), th = tv * asp;
+    for (let dy = -60; dy <= 60; dy += 10) {
+      const yaw = (yaw0 + dy + 360) % 360;
+      for (let pitch = 6; pitch <= 72; pitch += 6) {
+        const f = enu(pitch, yaw), r = norm3(cross3(f, [0, 0, 1])), u = cross3(r, f);
+        let sc = 0;
+        V.forEach((d, i) => {
+          const z = dot3(d, f), mg = i === i0 ? 0.7 : 0.88;
+          if (z > 0.1 && Math.abs(dot3(d, r) / z) < th * mg && Math.abs(dot3(d, u) / z) < tv * useV * mg) sc += W8[i];
+        });
+        // à couverture égale : le champ le plus serré, puis le moins de rotation
+        const key = sc * 1000 - fov * 2 - Math.abs(dy) * 0.1;
+        if (!best || key > best.key) best = { key, yaw, pitch, fov };
+      }
+    }
+  }
+  return best;
+}
+// l'heure du passage devient l'heure de l'appli (à la seconde près)
+function pmApplyTime() {
+  const t = localParts(PM.t);
+  const min = t.min + (t.sec + (PM.t % 1000) / 1000) / 60;
+  if (t.m !== state.month || t.d !== state.day) { state.minutes = min; setDate(t.m, t.d, true); }
+  else { state.minutes = min; needUpdate = true; }
+  satNext = 0;
+}
+function pmLabelTime(t) { const p = localParts(t); return pad2(Math.floor(p.min / 60)) + ':' + pad2(p.min % 60) + ':' + pad2(p.sec); }
+function pmSync() {
+  if (!PM) return;
+  const { t0, t1 } = PM.path;
+  const k = Math.max(0, Math.min(1, (PM.t - t0) / (t1 - t0)));
+  $('#pmThumb').style.left = (k * 100) + '%';
+  $('#pmFill').style.width = (k * 100) + '%';
+  $('#pmTime').textContent = pmLabelTime(PM.t);
+  const r = sats.at(ISS, PM.t, state.place);
+  if (r) {
+    PM.cur = r;
+    $('#pmAlt').textContent = r.alt > 0 ? Math.round(r.alt) + '°' : 'sous l’horizon';
+    $('#pmDir').textContent = dirShort(r.az);
+    const dark = cur && (cur.alt < -6 || cur.sunOff);
+    const vis = r.lit && dark && r.alt > 0.5 && cur && r.mag <= cur.lim + 1;
+    const mg = r.mag.toFixed(1).replace('.', ',').replace('-', '−');
+    $('#pmMagL').textContent = r.alt > 0 && r.lit ? 'éclat ' + mg : 'éclat';
+    $('#pmMag').textContent = r.alt <= 0 ? '—' : !r.lit ? 'dans l’ombre' : !dark ? 'ciel clair' : !vis ? 'trop pâle' : brightWord(r.mag);
+  }
+  $('#pmPlay').textContent = PM.playing ? '⏸' : '▶';
+  $('#pmPlay').setAttribute('aria-label', PM.playing ? 'Pause' : 'Lecture');
+}
+function enterPass(p) {
+  if (PM) exitPass();
+  const t = localParts(p.start);
   if (t.y !== YEAR) { toast('Ce passage tombe l’an prochain'); return; }
+  const path = sats.passPath(ISS, p.maxT, state.place);
+  if (!path) { toast('Passage introuvable'); return; }
+  if (sky.sensorMode) stopOrient();
+  setMenu(false);
+  PM = {
+    pass: p, path, t: path.t0, playing: false, speed: 1, follow: false, cur: null, last: 0,
+    prev: { month: state.month, day: state.day, minutes: state.minutes, view: state.view, look: { ...sky.look }, playing: state.playing, sats: state.sats },
+  };
+  // où l'ISS entre dans l'ombre de la Terre (ou en sort), à la seconde près
+  PM.shadow = null;
+  const pts = path.pts;
+  for (let i = 1; i < pts.length; i++) {
+    if (pts[i - 1].lit !== pts[i].lit && pts[i].alt > 0) {
+      let lo = pts[i - 1].t, hi = pts[i].t;
+      const litA = pts[i - 1].lit;
+      while (hi - lo > 1000) { const m = (lo + hi) / 2; const q = sats.at(ISS, m, state.place); if (q && q.lit === litA) lo = m; else hi = m; }
+      const q = sats.at(ISS, hi, state.place);
+      if (q) PM.shadow = { t: hi, alt: q.alt, az: q.az, enter: litA };
+      break;
+    }
+  }
   if (state.playing) togglePlay(false);
   if (!state.sats) { state.sats = true; save(); syncToggles(); }
   if (state.view !== 'field') setView('field');
-  state.minutes = t.min;
-  setDate(t.m, t.d, true);
-  sky.look.yaw = p.from;
-  sky.look.pitch = 15;
-  if (sky.look.fov < 70) sky.look.fov = 70;
+  document.body.classList.add('passmode');
+  pmEl.hidden = false;
+  const a = localParts(p.start);
+  $('#pmWhen').textContent = dayLabel(a, localParts(Date.now())).toLowerCase() + ' · ' + fmtMin(a.min) + ' · ' + brightWord(p.mag);
+  $('#pmT0').textContent = 'lever ' + pmLabelTime(path.t0).slice(0, 5);
+  $('#pmT1').textContent = 'coucher ' + pmLabelTime(path.t1).slice(0, 5);
+  // partie visible à l'œil nu sur la barre
+  const span = path.t1 - path.t0;
+  const lit = $('#pmLit');
+  lit.style.left = ((p.start - path.t0) / span * 100) + '%';
+  lit.style.width = ((p.end - p.start) / span * 100) + '%';
+  const sh = $('#pmShadow');
+  sh.hidden = !PM.shadow;
+  if (PM.shadow) { sh.style.left = ((PM.shadow.t - path.t0) / span * 100) + '%'; sh.setAttribute('data-k', PM.shadow.enter ? 'in' : 'out'); }
+  $('#pmSpeed').textContent = '×' + PM_SPEEDS[PM.speed];
+  $('#pmFollow').setAttribute('aria-pressed', 'false');
+  resize();
+  const F = pmFrame();
+  sky.look.yaw = F.yaw; sky.look.pitch = F.pitch; sky.look.fov = F.fov; sky.look.roll = 0;
+  PM.wide = F;
   satKey = ''; satNext = 0; satPathCache = null;
+  pmApplyTime();
+  pmSync();
   dirty = true;
-  toast('L’ISS arrive ' + fromW(p.from) + ' : appuie sur ▶ pour la voir passer');
-});
+}
+function exitPass() {
+  if (!PM) return;
+  const P = PM.prev;
+  PM = null;
+  document.body.classList.remove('passmode');
+  pmEl.hidden = true;
+  state.sats = P.sats; save(); syncToggles(); syncSatRow();
+  if (!state.sats) clearSats();
+  state.minutes = P.minutes;
+  setDate(P.month, P.day, true);
+  if (state.view !== P.view) setView(P.view);
+  Object.assign(sky.look, P.look);
+  satKey = ''; satNext = 0; satPathCache = null;
+  resize();
+  if (P.playing) togglePlay(true);
+  needUpdate = true; dirty = true;
+}
+function pmSetT(t) {
+  PM.t = Math.max(PM.path.t0, Math.min(PM.path.t1, t));
+  pmApplyTime(); pmSync();
+}
+function pmPlay(on) {
+  if (!PM) return;
+  PM.playing = on;
+  if (on && PM.t >= PM.path.t1 - 500) pmSetT(PM.path.t0);
+  pmSync();
+}
+// une image du mode passage (appelée par la boucle principale)
+function pmFrameStep(dt) {
+  if (!PM) return;
+  if (PM.playing) {
+    const t = PM.t + dt * 1000 * PM_SPEEDS[PM.speed];
+    if (t >= PM.path.t1) { pmSetT(PM.path.t1); PM.playing = false; pmSync(); }
+    else { PM.t = t; pmApplyTime(); if (performance.now() - PM.last > 90) { PM.last = performance.now(); pmSync(); } }
+  }
+  // vue large : si l'ISS va sortir du cadre, la vue la rattrape doucement
+  if (!PM.follow && PM.playing && PM.cur && PM.cur.alt > 0 && performance.now() - sky.lastInput > 2500) {
+    const L = sky.look, H = canvas.clientHeight, W = canvas.clientWidth;
+    const f = enu(L.pitch, L.yaw), r = norm3(cross3(f, [0, 0, 1])), u = cross3(r, f), d = enu(PM.cur.alt, PM.cur.az);
+    const z = dot3(d, f), tv = Math.tan((L.fov * D2R) / 2), useV = Math.max(0.35, (H - (sky.topInset || 0) - (sky.bottomInset || 0)) / H);
+    const x = z > 0 ? dot3(d, r) / z / (tv * W / H) : 9, y = z > 0 ? dot3(d, u) / z / (tv * useV) : 9;
+    const out = Math.max(Math.abs(x), Math.abs(y));
+    if (out > 0.82) PM.chase = true; else if (out < 0.55) PM.chase = false;
+    if (PM.chase) {
+      const k = 1 - Math.exp(-dt * 2.2);
+      const dy = ((PM.cur.az - L.yaw + 540) % 360) - 180;
+      L.yaw = (L.yaw + dy * k + 360) % 360; L.pitch += (Math.max(6, Math.min(72, PM.cur.alt)) - L.pitch) * k;
+      dirty = true;
+    }
+  }
+  // « Suivre » : la vue glisse doucement pour garder l'ISS au centre
+  if (PM.follow && PM.cur && PM.cur.alt > -2) {
+    const L = sky.look, k = 1 - Math.exp(-dt * 6);
+    const dy = ((PM.cur.az - L.yaw + 540) % 360) - 180;
+    const tp = Math.max(4, Math.min(80, PM.cur.alt));
+    if (Math.abs(dy) > 0.01 || Math.abs(tp - L.pitch) > 0.01) {
+      L.yaw = (L.yaw + dy * k + 360) % 360; L.pitch += (tp - L.pitch) * k;
+      if (L.fov > 60) L.fov += (60 - L.fov) * k;
+      dirty = true;
+    }
+  }
+}
+$('#pmClose').onclick = exitPass;
+$('#pmPlay').onclick = () => pmPlay(!PM.playing);
+$('#pmRestart').onclick = () => { if (!PM) return; pmSetT(PM.path.t0); };
+$('#pmSpeed').onclick = () => { if (!PM) return; PM.speed = (PM.speed + 1) % PM_SPEEDS.length; $('#pmSpeed').textContent = '×' + PM_SPEEDS[PM.speed]; };
+$('#pmFollow').onclick = () => {
+  if (!PM) return;
+  PM.follow = !PM.follow;
+  $('#pmFollow').setAttribute('aria-pressed', String(PM.follow));
+  if (!PM.follow && PM.wide) { tweenLook(PM.wide); }
+  satNext = 0; pmSync();
+};
+// retour au cadrage large, en douceur
+function tweenLook(to) {
+  const L = sky.look, from = { yaw: L.yaw, pitch: L.pitch, fov: L.fov }, t0 = performance.now();
+  const dy = ((to.yaw - from.yaw + 540) % 360) - 180;
+  const step = (now) => {
+    if (!PM || PM.follow) return;
+    const k = Math.min(1, (now - t0) / 450), e = 1 - Math.pow(1 - k, 3);
+    L.yaw = (from.yaw + dy * e + 360) % 360; L.pitch = from.pitch + (to.pitch - from.pitch) * e; L.fov = from.fov + (to.fov - from.fov) * e;
+    dirty = true;
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+// barre du passage : glisser pour aller où l'on veut, à la seconde
+{
+  const tr = $('#pmTrack');
+  let drag = false, wasPlaying = false;
+  const at = (e) => { const r = tr.getBoundingClientRect(); const k = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); pmSetT(PM.path.t0 + k * (PM.path.t1 - PM.path.t0)); };
+  tr.addEventListener('pointerdown', (e) => { if (!PM) return; drag = true; wasPlaying = PM.playing; PM.playing = false; tr.setPointerCapture(e.pointerId); at(e); });
+  tr.addEventListener('pointermove', (e) => { if (drag && PM) at(e); });
+  const up = () => { if (!drag) return; drag = false; if (PM && wasPlaying) pmPlay(true); };
+  tr.addEventListener('pointerup', up); tr.addEventListener('pointercancel', up);
+}
+// toucher le ciel pour regarder ailleurs arrête le suivi
+canvas.addEventListener('pointerdown', () => { if (PM && PM.follow) { PM.follow = false; $('#pmFollow').setAttribute('aria-pressed', 'false'); } });
 
 // ---------- Réglages ----------
 const setWrap = $('#setSheet'), setSh = $('#setSheet .sheet');
@@ -1063,7 +1305,6 @@ function openSettings() {
   $('#setGhost').checked = state.ghost;
   $('#setNightPath').checked = state.nightPath;
   $('#setBiome').checked = state.biomeOn;
-  $('#setOrient').checked = !!state.orient;
   syncSettings();
   showSheet(setWrap);
 }
@@ -1850,6 +2091,12 @@ function resize() {
   if (!portrait) sky.bottomInset = 0;
   else sky.bottomInset = Math.min(ph, drawer.normalHeight()) + drawer.gap() + 6;
   sky.topInset = portrait ? phase.bottom + 6 : 0;
+  if (PM) {
+    // mode passage : seules l'étiquette du haut et les commandes du bas occupent l'écran
+    const pb = $('.pm-bar').getBoundingClientRect(), pt = $('.pm-top').getBoundingClientRect();
+    sky.bottomInset = portrait ? h - pb.top + 6 : 0;
+    sky.topInset = portrait ? pt.bottom + 6 : 0;
+  }
   sky.resize(w, h);
   solar.resize();
   dirty = true;
@@ -1895,6 +2142,7 @@ function frame(now) {
   lastT = now;
   if (solar.on) { solar.frame(dt); requestAnimationFrame(frame); return; } // la vue 3D est en pause
   stepTween(now);
+  pmFrameStep(dt);
   if (sky.sensorMode) {
     const r = orient.read();
     if (r) {

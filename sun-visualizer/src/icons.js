@@ -48,6 +48,9 @@ export const ICONS = {
   gear: svg(`<path d="M10.3 3.2h3.4l.5 2.3 1.6.9 2.2-.8 1.7 2.9-1.7 1.6v1.8l1.7 1.6-1.7 2.9-2.2-.8-1.6.9-.5 2.3h-3.4l-.5-2.3-1.6-.9-2.2.8-1.7-2.9 1.7-1.6v-1.8L4.1 8.5l1.7-2.9 2.2.8 1.6-.9z"/><circle cx="12" cy="12" r="2.6" fill="${GOLD}" stroke="none"/>`),
   down: svg(`<path d="M12 4v15M6.5 13.5L12 19l5.5-5.5" stroke-width="2.2"/>`),
   clear: svg(`<circle cx="12" cy="12" r="4.2"/><circle cx="12" cy="12" r="2.2" fill="${GOLD}" stroke="none"/>${rays(12, 12, 6.8, 9.6)}`),
+  // téléphone qui pivote
+  phone: svg(`<rect x="7.5" y="3" width="9" height="18" rx="2.2"/><path d="M10.8 18.2h2.4"/><path d="M3.2 9.5a9 9 0 0 1 2.2-4.6M20.8 14.5a9 9 0 0 1-2.2 4.6" stroke="${GOLD}"/><path d="M5.6 3.6l-.2 1.6 1.6.2M18.4 20.4l.2-1.6-1.6-.2" stroke="${GOLD}"/>`),
+  calendar: svg(`<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 9.8h17M8 3v4M16 3v4"/><rect x="13.2" y="13" width="3.6" height="3.6" rx=".8" fill="${GOLD}" stroke="none"/>`),
   menu: svg(`<path d="M4.5 7h15M4.5 12h15M4.5 17h15" stroke-width="2.1"/>`),
   // Soleil éteint : soleil barré
   sunoff: svg(`<circle cx="12" cy="12" r="4.2" stroke-opacity=".6"/>${rays(12, 12, 6.8, 9.6).replace('<path', '<path stroke-opacity=".5"')}<path d="M4 4l16 16" stroke="${GOLD}" stroke-width="2"/>`),

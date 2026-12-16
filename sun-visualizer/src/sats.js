@@ -26,6 +26,16 @@ function tleEpoch(l1) {
   return Date.UTC(y, 0, 1) + (day - 1) * 86400000;
 }
 
+// noms officiels → noms lisibles (« SL-16 R/B » → « Étage de fusée SL-16 », « COSMOS 2251 » → « Cosmos 2251 »)
+export function niceName(raw) {
+  let n = String(raw || '').replace(/\s+/g, ' ').trim();
+  let pre = '';
+  if (/\bR\/B\b/.test(n)) { pre = 'Étage de fusée '; n = n.replace(/\s*\bR\/B\b\s*/, ' ').trim(); }
+  else if (/\bDEB\b/.test(n)) { pre = 'Débris '; n = n.replace(/\s*\bDEB\b\s*/, ' ').trim(); }
+  n = n.replace(/\b([A-Z][A-Z]{3,})\b/g, (w) => w.charAt(0) + w.slice(1).toLowerCase());
+  return (pre + n).trim();
+}
+
 export function parseTLE(text) {
   const out = [];
   const lines = String(text).split(/\r?\n/).map((l) => l.trimEnd()).filter(Boolean);
@@ -40,7 +50,7 @@ export function parseTLE(text) {
       if (rec.error) continue;
       const id = parseInt(l1.slice(2, 7), 10);
       const named = NAMED[id];
-      out.push({ id, name: named ? named.name : (name || 'Satellite ' + id), named: !!named, mag0: named ? named.mag : DEFAULT_MAG, rec, epoch: tleEpoch(l1) });
+      out.push({ id, name: named ? named.name : niceName(name || 'Satellite ' + id), named: !!named, mag0: named ? named.mag : DEFAULT_MAG, rec, epoch: tleEpoch(l1) });
     } catch (e) { /* ligne abîmée */ }
   }
   return out;
@@ -148,7 +158,7 @@ export function initSats({ onData }) {
     for (let k = 0; k < 120; k++) { const r = at(t0 - 10000); if (!r || r.alt < 0) break; t0 -= 10000; }
     for (let k = 0; k < 120; k++) { const r = at(t1 + 10000); if (!r || r.alt < 0) break; t1 += 10000; }
     const pts = [];
-    for (let t = t0 - 10000; t <= t1 + 10000; t += 10000) { const r = at(t); if (r) pts.push(r); }
+    for (let t = t0 - 10000; t <= t1 + 10000; t += 10000) { const r = at(t); if (r) { r.t = t; pts.push(r); } }
     return { t0, t1, pts };
   }
 
@@ -189,6 +199,8 @@ export function initSats({ onData }) {
 
   return {
     load, observe, passPath, passes,
+    // position d'un satellite à un instant précis (même sous l'horizon)
+    at(id, utc, place) { const s = byId(id); return s ? look(s, frameAt(utc, place), 90) : null; },
     get count() { return list.length; },
     get fetched() { return fetched; },
     get error() { return lastError; },

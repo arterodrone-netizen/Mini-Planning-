@@ -93,12 +93,56 @@ export function initSolar({ getPlace, onExit }) {
     if (!p) { S.visT = 0; S.dirty = true; }
   }
   playBtn.onclick = () => {
+    if (!cal.hidden) closeCal();
     if (!S.playing && S.t >= t1 - DAY) setT(t0); // au bout : on repart du début
     setPlaying(!S.playing);
   };
   speedBtn.onclick = () => { S.speed = (S.speed + 1) % SPEEDS.length; speedBtn.textContent = SPEEDS[S.speed].label; };
   speedBtn.textContent = SPEEDS[S.speed].label;
-  $('#sysDate').onclick = () => { setPlaying(false); setT(Date.now()); };
+  // ---- calendrier : choisir précisément un jour ----
+  const cal = $('#sysCal');
+  const C = { y: nowY, m: 1 };
+  const yMin = nowY - 6, yMax = nowY + 5;
+  const WD = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+  const MONTHS_CAP = ['Janv.', 'Févr.', 'Mars', 'Avr.', 'Mai', 'Juin', 'Juil.', 'Août', 'Sept.', 'Oct.', 'Nov.', 'Déc.'];
+  function renderCal() {
+    const sel = localDate(S.t), today = localDate(Date.now());
+    $('#calYear').textContent = C.y;
+    $('#calPrevY').disabled = C.y <= yMin;
+    $('#calNextY').disabled = C.y >= yMax;
+    $('#calMonths').innerHTML = MONTHS_CAP.map((n, i) => `<button data-m="${i + 1}" class="${i + 1 === C.m ? 'on' : ''}">${n}</button>`).join('');
+    const first = (new Date(Date.UTC(C.y, C.m - 1, 1)).getUTCDay() + 6) % 7; // lundi = 0
+    const n = new Date(Date.UTC(C.y, C.m, 0)).getUTCDate();
+    let h = WD.map((d) => `<span>${d}</span>`).join('') + '<span></span>'.repeat(first);
+    for (let d = 1; d <= n; d++) {
+      const on = sel.y === C.y && sel.m === C.m && sel.d === d, td = today.y === C.y && today.m === C.m && today.d === d;
+      h += `<button data-d="${d}" class="${on ? 'on' : ''}${td ? ' today' : ''}">${d}</button>`;
+    }
+    $('#calDays').innerHTML = h;
+  }
+  function openCal() {
+    setPlaying(false);
+    const ld = localDate(S.t);
+    C.y = Math.max(yMin, Math.min(yMax, ld.y)); C.m = ld.m;
+    renderCal();
+    if (innerWidth <= innerHeight) cal.style.bottom = (innerHeight - panel.offsetTop + 10) + 'px';
+    else cal.style.bottom = '';
+    cal.hidden = false;
+    requestAnimationFrame(() => cal.classList.add('show'));
+  }
+  function closeCal() {
+    cal.classList.remove('show');
+    setTimeout(() => { if (!cal.classList.contains('show')) cal.hidden = true; }, 220);
+  }
+  // le jour choisi, à midi heure locale
+  const pick = (y, m, d) => { const u = Date.UTC(y, m - 1, d, 12); setT(u - offMin(u) * 60000); };
+  $('#sysDate').onclick = () => (cal.hidden || !cal.classList.contains('show') ? openCal() : closeCal());
+  $('#calClose').onclick = closeCal;
+  $('#calPrevY').onclick = () => { if (C.y > yMin) { C.y--; renderCal(); } };
+  $('#calNextY').onclick = () => { if (C.y < yMax) { C.y++; renderCal(); } };
+  $('#calMonths').onclick = (e) => { const b = e.target.closest('button'); if (b) { C.m = +b.dataset.m; renderCal(); } };
+  $('#calDays').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; pick(C.y, C.m, +b.dataset.d); renderCal(); setTimeout(closeCal, 120); };
+  $('#calToday').onclick = () => { setT(Date.now()); closeCal(); };
   $('#sysClose').onclick = () => onExit();
   // réglage fin : un appui = un jour ; en restant appuyé, les jours défilent doucement puis un peu plus vite
   for (const [id, dir] of [['#sysPrev', -1], ['#sysNext', 1]]) {
@@ -277,7 +321,7 @@ export function initSolar({ getPlace, onExit }) {
     const ld = localDate(S.t);
     $('#sysDateT').textContent = `${ld.d} ${MONTHS_SHORT[ld.m - 1]} ${ld.y}`;
     const today = localDate(Date.now());
-    $('#sysDateS').textContent = ld.y === today.y && ld.m === today.m && ld.d === today.d ? 'Aujourd’hui' : 'Touche pour revenir à aujourd’hui';
+    $('#sysDateS').textContent = ld.y === today.y && ld.m === today.m && ld.d === today.d ? 'Aujourd’hui · touche pour choisir un jour' : 'Touche pour choisir un jour';
     placeThumb();
   }
 
@@ -298,6 +342,7 @@ export function initSolar({ getPlace, onExit }) {
     },
     exit() {
       S.on = false;
+      cal.hidden = true; cal.classList.remove('show');
       setPlaying(false);
       view.hidden = true;
     },

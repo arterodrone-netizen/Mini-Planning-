@@ -263,10 +263,20 @@ body[data-view=moon] #time{font-size:26px;white-space:nowrap}
 .amt{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--soft)}
 .amt input{flex:1;accent-color:#ffd27a}
 /* menu ☰ : carte en liste */
-.mcard{position:absolute;right:54px;top:0;width:252px;max-height:calc(100dvh - 124px - var(--st) - var(--sb));overflow-y:auto;overscroll-behavior:contain;border-radius:20px;padding:6px 0;opacity:0;transform:translateX(6px) scale(.97);transform-origin:top right;pointer-events:none;visibility:hidden;transition:opacity .16s,transform .2s cubic-bezier(.3,1.3,.5,1),visibility 0s .2s;-webkit-overflow-scrolling:touch}
+.mcard{position:absolute;right:54px;top:var(--mt,104px);width:252px;max-height:calc(100dvh - 124px - var(--mt,104px) - var(--st) - var(--sb));overflow-y:auto;overscroll-behavior:contain;border-radius:20px;padding:6px 0;opacity:0;transform:translate(18px,-4px) scale(.3);transform-origin:calc(100% + 32px) 22px;pointer-events:none;visibility:hidden;transition:opacity .15s .05s,transform .22s cubic-bezier(.45,0,.75,.3),visibility 0s .27s;-webkit-overflow-scrolling:touch;will-change:transform,opacity}
 .tools.open{z-index:8}
 .mcard.glass{background:rgba(22,26,42,.72);box-shadow:0 12px 40px rgba(0,0,0,.35)}
-.tools.open .mcard{opacity:1;transform:none;pointer-events:auto;visibility:visible;transition:opacity .16s,transform .22s cubic-bezier(.3,1.3,.5,1),visibility 0s}
+.tools.open .mcard{opacity:1;transform:none;pointer-events:auto;visibility:visible;transition:opacity .14s,transform .36s cubic-bezier(.2,1.22,.36,1),visibility 0s}
+@keyframes mrowIn{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:none}}
+.tools.open .mcard>*{animation:mrowIn .26s cubic-bezier(.2,.9,.3,1) both;animation-delay:calc(60ms + var(--i,0) * 16ms)}
+/* ☰ qui devient ✕ */
+#btnMore .hb{position:relative;width:19px;height:14px;display:block}
+#btnMore .hb i{position:absolute;left:0;right:0;height:2.2px;border-radius:2px;background:currentColor;transition:transform .32s cubic-bezier(.3,1.35,.5,1),opacity .18s}
+#btnMore .hb i:nth-child(1){top:0}#btnMore .hb i:nth-child(2){top:5.9px}#btnMore .hb i:nth-child(3){top:11.8px}
+.tools.open #btnMore .hb i:nth-child(1){transform:translateY(5.9px) rotate(45deg)}
+.tools.open #btnMore .hb i:nth-child(2){opacity:0;transform:scaleX(.2)}
+.tools.open #btnMore .hb i:nth-child(3){transform:translateY(-5.9px) rotate(-45deg)}
+#btnMore{transition:background .2s,border-color .2s,transform .15s}#btnMore:active{transform:scale(.92)}
 .mhead{font-size:10.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--soft);opacity:.8;padding:9px 16px 3px}
 .msep{border-top:1px solid rgba(255,255,255,.1);margin:6px 0}
 .mrow{display:flex;align-items:center;gap:12px;width:100%;min-height:42px;padding:6px 14px 6px 16px;font:inherit;font-size:15px;font-weight:550;color:#fff;text-align:left;background:none;border:0;border-radius:0;-webkit-tap-highlight-color:transparent;transition:background .12s}
@@ -303,6 +313,7 @@ body[data-view=moon] .no-moon,body:not([data-view=moon]) .only-moon,body:not([da
 .passempty{padding:18px 6px;text-align:center;color:var(--soft);font-size:14px}
 .passnote{margin:12px 2px 2px;font-size:11.5px;color:var(--soft);opacity:.8;line-height:1.4}
 .lbl.sat{font-size:11.5px;font-weight:650;color:#e8f0ff;text-shadow:0 1px 3px rgba(0,0,0,.85)}
+.lbl.sat.minor{font-size:10px;font-weight:550;color:rgba(225,233,250,.72)}
 .lbl.sat.off{color:rgba(220,230,250,.6);font-weight:550}
 /* réglages */
 .setlist{border-radius:14px;background:rgba(255,255,255,.06);border:1px solid var(--line);overflow:hidden}
@@ -394,11 +405,35 @@ body:not(.ready) .panel,body:not(.ready) .top{opacity:0}
   .phasebar{left:calc(8px + var(--sl));transform:none;top:auto;bottom:calc(12px + var(--sb))}
   .tools{top:calc(8px + var(--st));flex-direction:row;right:calc(10px + var(--sr))}
   #wxPill{left:calc(8px + var(--sl));transform:none;top:auto;bottom:calc(54px + var(--sb))}
-  .mcard{right:0;top:52px;max-height:calc(100dvh - 72px - var(--st) - var(--sb));transform-origin:top right}
+  .mcard{right:0;top:52px;max-height:calc(100dvh - 72px - var(--st) - var(--sb));transform-origin:calc(100% - 22px) -30px;transform:translate(0,-10px) scale(.3)}
   .top{width:min(400px,calc(100vw - 250px))}
 }
 
 /* ---- vue Système solaire ---- */
+.sysdate b{display:flex;align-items:center;gap:8px}
+.sysdate .calic{display:grid;place-items:center;width:30px;height:30px;border-radius:10px;background:rgba(255,255,255,.1);border:1px solid var(--line)}
+.sysdate .calic .ic{width:18px;height:18px}
+.syscal{position:absolute;left:50%;bottom:calc(150px + var(--sb));transform:translateX(-50%);width:min(340px,calc(100vw - 20px));border-radius:22px;padding:12px 12px 12px;z-index:2;opacity:0;transform-origin:50% 100%;transition:opacity .16s,transform .22s cubic-bezier(.2,1.2,.35,1)}
+.syscal.show{opacity:1;transform:translateX(-50%) translateY(0) scale(1)}
+.syscal:not(.show){transform:translateX(-50%) translateY(10px) scale(.96)}
+.syscal[hidden]{display:none}
+.cal-head{display:flex;align-items:center;gap:6px;margin-bottom:10px}
+.cal-head b{flex:1;text-align:center;font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
+.cal-y,.cal-x{width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.1);display:grid;place-items:center}
+.cal-y .ic{width:16px;height:16px}.cal-x .ic{width:14px;height:14px}
+.cal-y:disabled{opacity:.25}
+.cal-x{margin-left:4px}
+.cal-months{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin-bottom:10px}
+.cal-months button{height:30px;border-radius:9px;font-size:12.5px;font-weight:600;color:var(--soft);background:rgba(255,255,255,.06)}
+.cal-months button.on{background:#fff;color:#14182a}
+.cal-days{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.cal-days span{font-size:10.5px;font-weight:700;color:var(--soft);text-align:center;padding:2px 0 4px;opacity:.8}
+.cal-days button{height:36px;border-radius:10px;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.cal-days button:active{background:rgba(255,255,255,.12)}
+.cal-days button.today{box-shadow:inset 0 0 0 1.5px rgba(255,210,122,.6)}
+.cal-days button.on{background:linear-gradient(135deg,var(--sun),var(--sun2));color:#2a1500}
+.cal-today{display:block;width:100%;margin-top:10px;height:38px;border-radius:12px;background:rgba(255,255,255,.1);font-weight:650;font-size:14px}
+
 #sysView{position:fixed;inset:0;z-index:3;background:#03050b;touch-action:none;-webkit-user-select:none;user-select:none}
 #sysView[hidden]{display:none}
 #sysCanvas{position:absolute;inset:0;width:100%;height:100%}
@@ -440,6 +475,9 @@ body.sys .tools{display:none}
 @media (orientation:landscape) and (max-height:560px){
   .sys-top{right:auto;width:min(380px,46vw);padding:8px 12px 9px}
   .sys-top ul{margin-top:5px;gap:3px}
+  .syscal{left:auto;right:calc(64px + var(--sr));top:calc(8px + var(--st));bottom:auto;max-height:calc(100vh - 16px);overflow-y:auto;transform-origin:50% 0}
+  .syscal.show{transform:none}.syscal:not(.show){transform:translateY(-8px) scale(.96)}
+  .cal-days button{height:30px}
   .sys-panel{right:auto;left:calc(8px + var(--sl));width:min(400px,46vw);margin:0;padding:10px 12px max(10px,calc(var(--sb) - 6px))}
   .sysdate b{font-size:21px}
   .sys-track{margin-top:10px}
@@ -459,6 +497,40 @@ body.sys .tools{display:none}
 #aim::after{content:'';position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:rgba(255,255,255,.8)}
 #aim[hidden]{display:none}
 body.sys #orientBar,body.sys #aim{display:none}
+
+/* ---- mode « Passage de l'ISS » ---- */
+body.passmode .top,body.passmode .panel,body.passmode .tools,body.passmode .phasebar,body.passmode #wxPill,body.passmode #orientBar,body.passmode #aim,body.passmode #nowBadge{visibility:hidden!important;pointer-events:none!important}
+body.passmode .lbl.sat.minor,body.passmode .lbl.hour{display:none!important}
+#passMode[hidden]{display:none}
+.pm-top{position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + var(--st));z-index:9;display:flex;align-items:center;gap:10px;padding:7px 7px 7px 16px;border-radius:999px;max-width:calc(100vw - 20px);white-space:nowrap;animation:pmIn .3s ease-out}
+.pm-tt{display:flex;flex-direction:column;line-height:1.15}.pm-tt b{font-size:14.5px}.pm-tt small{font-size:12px;color:var(--soft)}
+#pmClose{width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:#fff;font-size:16px}
+.pm-bar{position:fixed;left:calc(8px + var(--sl));right:calc(8px + var(--sr));bottom:calc(8px + var(--sb));z-index:9;border-radius:24px;padding:12px 16px 12px;max-width:560px;margin:0 auto;animation:pmIn .3s ease-out}
+@keyframes pmIn{from{opacity:0}to{opacity:1}}
+.pm-info{display:flex;align-items:flex-end;justify-content:space-between;gap:8px}
+.pm-info>b{font-size:23px;font-weight:750;font-variant-numeric:tabular-nums;letter-spacing:-.3px}
+.pm-info span{display:flex;flex-direction:column;align-items:flex-end;line-height:1.15}
+.pm-info small{white-space:nowrap;font-size:10.5px;color:var(--soft);text-transform:uppercase;letter-spacing:.4px}
+.pm-info em{font-style:normal;font-size:14px;white-space:nowrap;font-weight:650;font-variant-numeric:tabular-nums}
+.pm-track{position:relative;height:34px;margin:6px 2px 0;touch-action:none;cursor:pointer}
+.pm-rail{position:absolute;left:0;right:0;top:15px;height:5px;border-radius:3px;background:rgba(255,255,255,.14);overflow:hidden}
+.pm-rail i{position:absolute;top:0;bottom:0;left:0}
+#pmLit{background:rgba(140,190,255,.35)}
+#pmFill{background:linear-gradient(90deg,#8fc0ff,#e8f2ff);width:0}
+#pmShadow{position:absolute;top:9px;width:2px;height:17px;margin-left:-1px;background:#ff9d6b;border-radius:1px}
+#pmShadow::after{content:"ombre";position:absolute;top:-12px;left:50%;transform:translateX(-50%);font-size:9.5px;color:#ffb58f;font-style:normal}
+#pmThumb{position:absolute;top:6px;width:22px;height:22px;margin-left:-11px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.5);left:0}
+.pm-ends{display:flex;justify-content:space-between;font-size:11px;color:var(--soft);margin:-2px 2px 6px;font-variant-numeric:tabular-nums}
+.pm-ctl{display:flex;align-items:center;justify-content:center;gap:12px}
+.pm-ctl button{height:42px;min-width:52px;padding:0 14px;border-radius:21px;border:0;background:rgba(255,255,255,.12);color:#fff;font-size:15px;font-weight:650}
+.pm-ctl .pm-play{width:54px;height:54px;min-width:0;padding:0;border-radius:50%;background:linear-gradient(180deg,#ffd36b,#f5a524);color:#1a1205;font-size:20px}
+#pmFollow[aria-pressed="true"]{background:#e8f2ff;color:#0b1424}
+.lbl.pmshadow{font-size:10.5px;font-weight:650;color:#ffb58f;text-shadow:0 1px 3px rgba(0,0,0,.9);display:flex;align-items:center;gap:5px}
+.lbl.pmshadow i{width:8px;height:8px;border-radius:50%;border:1.5px solid #ff9d6b}
+@media (orientation:landscape) and (max-height:500px){
+  .pm-bar{left:auto;right:calc(8px + var(--sr));width:min(400px,52vw);padding:10px 14px}
+  .pm-info>b{font-size:20px}
+}
 </style>
 </head>
 <body data-view="field">
@@ -490,6 +562,15 @@ body.sys #orientBar,body.sys #aim{display:none}
 <div id="orientBar" class="glass" hidden><span class="dotlive"></span><span id="orientTxt">Suivi réaliste</span><button id="orientSun" aria-pressed="false" aria-label="Éteindre le Soleil" title="Éteindre le Soleil" data-ic="sunoff"></button><button id="orientCal">Caler</button><button id="orientOff" aria-label="Arrêter le suivi réaliste" data-ic="close"></button></div>
 <div id="aim" hidden></div>
 
+<div id="passMode" hidden>
+  <div class="pm-top glass"><div class="pm-tt"><b>Passage de l’ISS</b><small id="pmWhen"></small></div><button id="pmClose" aria-label="Quitter le passage">✕</button></div>
+  <div class="pm-bar glass">
+    <div class="pm-info"><b id="pmTime">—</b><span><small>hauteur</small><em id="pmAlt">—</em></span><span><small>direction</small><em id="pmDir">—</em></span><span><small id="pmMagL">éclat</small><em id="pmMag">—</em></span></div>
+    <div class="pm-track" id="pmTrack"><div class="pm-rail"><i id="pmLit"></i><i id="pmFill"></i></div><i id="pmShadow" hidden></i><b id="pmThumb"></b></div>
+    <div class="pm-ends"><span id="pmT0"></span><span id="pmT1"></span></div>
+    <div class="pm-ctl"><button id="pmRestart" aria-label="Revenir au début">⏮</button><button id="pmPlay" class="pm-play" aria-label="Lecture">▶</button><button id="pmSpeed">×5</button><button id="pmFollow" aria-pressed="false">Suivre</button></div>
+  </div>
+</div>
 <div class="tools">
   <button id="btnSun" class="tool glass" aria-label="Regarder le Soleil" title="Regarder le Soleil">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7" r="3.1" fill="currentColor"/><path d="M12 .9v1.3M12 11.8v1.3M5.9 7h1.3M16.8 7h1.3M7.7 2.7l.9.9M15.4 10.4l.9.9M7.7 11.3l.9-.9M15.4 3.6l.9-.9"/><path d="M12 23v-7M8.6 19.2L12 15.8l3.4 3.4" stroke-width="2.3"/></svg>
@@ -501,6 +582,7 @@ body.sys #orientBar,body.sys #aim{display:none}
     <button class="mrow no-moon" id="mSun"><i data-ic="sun"></i><span class="t">Soleil</span></button>
     <button class="mrow no-moon" id="btnMoon"><canvas id="moonIcon" width="64" height="64"></canvas><span class="t">Lune</span></button>
     <div class="mhead">Afficher</div>
+    <button class="mrow tog only-field" id="btnOrient" aria-pressed="false"><i data-ic="phone"></i><span class="t">Suivi réaliste<small>Le ciel suit le téléphone</small></span><i class="tg"></i></button>
     <button class="mrow tog only-field" id="btnWx" aria-pressed="false"><i data-ic="weather"></i><span class="t">Météo réaliste<small id="wxSub"></small></span><i class="tg"></i></button>
     <button class="mrow nav only-field no-wx" id="btnClouds"><i data-ic="cloud"></i><span class="t">Nuages<small id="cloudSub"></small></span><i class="chev" data-ic="more"></i></button>
     <button class="mrow tog no-moon" id="btnPath" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="0.1 3.6"><path d="M3 19C5 9 9 5 12 5s7 4 9 14"/></svg><span class="t">Trajet du Soleil</span><i class="tg"></i></button>
@@ -509,7 +591,7 @@ body.sys #orientBar,body.sys #aim{display:none}
     <button class="mrow tog no-moon" id="btnPlanets" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="5" fill="currentColor" fill-opacity=".35"/><ellipse cx="12" cy="12" rx="10.5" ry="3.6" transform="rotate(-20 12 12)"/></svg><span class="t">Planètes</span><i class="tg"></i></button>
     <button class="mrow tog no-moon" id="btnSats" aria-pressed="false"><i data-ic="sat"></i><span class="t">Satellites<small id="satSub"></small></span><i class="tg"></i></button>
     <button class="mrow tog only-field" id="btnSunOff" aria-pressed="false"><i data-ic="sunoff"></i><span class="t">Éteindre le Soleil<small>Étoiles en plein jour</small></span><i class="tg"></i></button>
-    <button class="mrow tog only-moon" id="btnTint" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6.5 15a5.5 5.5 0 0 1 11 0" fill="currentColor" fill-opacity=".35"/><path d="M2.5 15h19M5 18.5h14M8.5 21.5h7M12 5v2.2M5.3 8.3l1.5 1.5M18.7 8.3l-1.5 1.5"/></svg><span class="t">Couleurs du ciel</span><i class="tg"></i></button>
+    <button class="mrow tog only-moon" id="btnTint" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6.5 15a5.5 5.5 0 0 1 11 0" fill="currentColor" fill-opacity=".35"/><path d="M2.5 15h19M5 18.5h14M8.5 21.5h7M12 5v2.2M5.3 8.3l1.5 1.5M18.7 8.3l-1.5 1.5"/></svg><span class="t">Couleurs réalistes<small>Atmosphère, lumière cendrée</small></span><i class="tg"></i></button>
     <div class="msep"></div>
     <button class="mrow nav no-moon" id="btnPasses"><i data-ic="pass"></i><span class="t">Passages de l’ISS</span><i class="chev" data-ic="more"></i></button>
     <button class="mrow nav " id="btnSettings"><i data-ic="gear"></i><span class="t">Réglages</span><i class="chev" data-ic="more"></i></button>
@@ -520,13 +602,19 @@ body.sys #orientBar,body.sys #aim{display:none}
   <canvas id="sysCanvas" aria-label="Système solaire vu du dessus"></canvas>
   <button id="sysClose" class="sysclose glass" aria-label="Quitter le système solaire" title="Quitter" data-ic="close"></button>
   <div class="sys-top glass" id="sysTop"><h3>Planètes visibles</h3><small id="sysWhere"></small><ul id="sysList"></ul></div>
+  <div class="syscal glass" id="sysCal" hidden>
+    <div class="cal-head"><button class="cal-y" id="calPrevY" data-ic="chevL" aria-label="Année précédente"></button><b id="calYear">2026</b><button class="cal-y" id="calNextY" data-ic="chevR" aria-label="Année suivante"></button><button class="cal-x" id="calClose" data-ic="close" aria-label="Fermer"></button></div>
+    <div class="cal-months" id="calMonths"></div>
+    <div class="cal-days" id="calDays"></div>
+    <button class="cal-today" id="calToday">Aujourd’hui</button>
+  </div>
   <div class="sys-panel glass" id="sysPanel">
     <div class="sys-row">
       <button id="sysPlay" class="sysplay" aria-label="Lecture">
         <svg class="play" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>
         <svg class="pause" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4.5" height="16" rx="1.2"/><rect x="13.5" y="4" width="4.5" height="16" rx="1.2"/></svg>
       </button>
-      <button id="sysDate" class="sysdate" aria-label="Revenir à aujourd’hui"><b id="sysDateT">—</b><small id="sysDateS"></small></button>
+      <button id="sysDate" class="sysdate" aria-label="Choisir un jour"><b><span id="sysDateT">—</span><i class="calic" data-ic="calendar"></i></b><small id="sysDateS"></small></button>
       <button id="sysSpeed" class="sysspeed" aria-label="Vitesse de lecture">1 mois/s</button>
     </div>
     <div class="sys-scrub">
@@ -610,7 +698,7 @@ body.sys #orientBar,body.sys #aim{display:none}
     <section class="moononly"><h4>Phases à venir</h4><div class="tl" id="tlPhases"></div></section>
     <section class="moononly"><h4>Distance et taille</h4><div class="tl" id="tlDist"></div></section>
     <section class="moononly"><h4>Lunaison</h4><div class="tl" id="tlLun"></div></section>
-    <p class="note"><span class="sunonly">Heures calculées pour un horizon dégagé, en heure locale du lieu.<br></span><span class="moononly">Heures en heure locale du lieu, pour un horizon dégagé.<br></span>Sun Visualizer · version 20<br>Carte de la Lune : NASA / LRO</p>
+    <p class="note"><span class="sunonly">Heures calculées pour un horizon dégagé, en heure locale du lieu.<br></span><span class="moononly">Heures en heure locale du lieu, pour un horizon dégagé.<br></span>Sun Visualizer · version 21<br>Carte de la Lune : NASA / LRO</p>
   </div>
 </div>
 
@@ -663,7 +751,6 @@ body.sys #orientBar,body.sys #aim{display:none}
     <div class="setlist">
       <label class="setrow"><span><b>Soleil fantôme</b><small>Montre la position du Soleil sous l’horizon pendant la nuit</small></span><input type="checkbox" class="sw" id="setGhost"></label>
       <label class="setrow"><span><b>Trajectoire sous l’horizon</b><small>Le chemin du Soleil pendant la nuit, en pointillés, jusqu’à son lever</small></span><input type="checkbox" class="sw" id="setNightPath"></label>
-      <label class="setrow"><span><b>Suivi réaliste</b><small>Vue Champ : le ciel suit ton téléphone. Pointe-le vers le ciel pour voir ce qui s’y trouve en ce moment</small></span><input type="checkbox" class="sw" id="setOrient"></label>
       <label class="setrow"><span><b>Paysage selon le lieu</b><small id="biomeSub">Désert, glace, savane, forêt du Nord… d’après le climat du lieu choisi</small></span><input type="checkbox" class="sw" id="setBiome"></label>
       <div class="setrow col"><span><b>Qualité des nuages</b><small id="cqSub">Équilibre entre beauté et batterie</small></span>
         <div class="qseg" id="cloudQ" role="group" aria-label="Qualité des nuages"><button data-q="eco">Économie</button><button data-q="normal">Normale</button><button data-q="high">Haute</button></div></div>
@@ -673,6 +760,6 @@ body.sys #orientBar,body.sys #aim{display:none}
 
 <div id="fatal" hidden><div><h2><i data-ic="sun"></i> Sun Visualizer</h2><p>Ton navigateur ne prend pas en charge l'affichage 3D (WebGL 2). Essaie avec Safari ou Chrome à jour.</p></div></div>
 
-<script type="module" src="app.js?v=20"></script>
+<script type="module" src="app.js?v=21"></script>
 </body>
 </html>

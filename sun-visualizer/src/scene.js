@@ -4,7 +4,7 @@ import { GLSL_ATMOSPHERE, MS_NH, MS_NS, MS_DATA, phaseR, phaseM, NIGHT_GLOW, CD_
 import { STARS, CONST_LINES } from './skydata.js';
 import { CLOUD_TYPES, NOISE_SIZE, noiseFrag, cloudFrag } from './clouds.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { HEIGHT, ENV_SEA, shapeOf, groundColor, beachCoast, provCoast, parcel } from './envs.js';
+import { HEIGHT, ENV_SEA, shapeOf, groundColor, beachCoast, provCoast, parcel, tdcSeaAt, tdcDist, tdcScene, tdcReal, tdcGeo, TOWNS, MONACO, TDC_K, TDC_H } from './envs.js';
 
 export const R = 200; // rayon du dôme céleste / du terrain
 const D2R = Math.PI / 180;
@@ -729,8 +729,23 @@ export class SkyScene {
 
   // ---- Mer : reflets du ciel, du Soleil et de la Lune ----
   _buildSea() {
-    const geo = new THREE.CircleGeometry(2500, 180).rotateX(-Math.PI / 2);
+    // grille polaire (anneaux) : la surface peut suivre la perspective d'un point de vue élevé
+    const NRs = 70, NTs = 180, sp = [0, 0, 0], si = [];
+    this._seaR = [0];
+    for (let i = 1; i <= NRs; i++) {
+      const r = 2500 * Math.pow(i / NRs, 1.8);
+      for (let j = 0; j < NTs; j++) { const a = (j / NTs) * Math.PI * 2; sp.push(Math.cos(a) * r, 0, Math.sin(a) * r); this._seaR.push(r); }
+    }
+    for (let j = 0; j < NTs; j++) si.push(0, 1 + ((j + 1) % NTs), 1 + j);
+    for (let i = 1; i < NRs; i++) {
+      const a = 1 + (i - 1) * NTs, b = 1 + i * NTs;
+      for (let j = 0; j < NTs; j++) { const j1 = (j + 1) % NTs; si.push(a + j, a + j1, b + j, a + j1, b + j1, b + j); }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
+    geo.setIndex(si);
     const U = this.seaU = {
+      fogD: { value: 0 },
       hzCol: { value: new THREE.Color() }, zenCol: { value: new THREE.Color() }, deepCol: { value: new THREE.Color() },
       sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color(0, 0, 0) },
       moonDir: { value: new THREE.Vector3(0, 1, 0) }, moonCol: { value: new THREE.Color(0, 0, 0) },
@@ -740,7 +755,7 @@ export class SkyScene {
       uniforms: U,
       vertexShader: `varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
       fragmentShader: `
-        uniform vec3 hzCol, zenCol, deepCol, sunDir, sunCol, moonDir, moonCol; uniform float time;
+        uniform vec3 hzCol, zenCol, deepCol, sunDir, sunCol, moonDir, moonCol; uniform float time, fogD;
         varying vec3 vW;
         float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -764,6 +779,8 @@ export class SkyScene {
           float s = max(0.0, dot(Rf, sunDir)), m = max(0.0, dot(Rf, moonDir));
           col += sunCol * (pow(s, 1500.0) * 40.0 + pow(s, 90.0) * 0.2);
           col += moonCol * (pow(m, 1500.0) * 40.0 + pow(m, 90.0) * 0.35);
+          float fd = fogD * length(vW - cameraPosition);
+          col = mix(col, hzCol, 1.0 - exp(-fd * fd));
           gl_FragColor = vec4(col, 1.0);
         }`,
     });
@@ -780,9 +797,18 @@ export class SkyScene {
     this.sea.visible = on && this.view !== 'moon';
     if (!on) return;
     this.sea.position.y = this.seaLevel;
-    // vue dôme : la mer s'arrête au bord de la maquette
-    const k = this.view === 'dome' ? (R * 0.998) / 2500 : 1;
-    this.sea.scale.set(k, 1, k);
+    // vue dôme : la mer s'arrête au bord de la maquette (et reste plate)
+    const dome = this.view === 'dome';
+    const k = dome ? (R * 0.998) / 2500 : 1;
+    this.sea.scale.set(k, dome ? 0 : 1, k);
+    this.seaU.fogD.value = dome ? 0 : this.fog.density;
+  }
+  // relief de la mer (vue élevée : la mer « monte » vers l'horizon comme dans la réalité)
+  _warpSea(fn) {
+    const pos = this.sea.geometry.attributes.position, R0 = this._seaR;
+    for (let i = 0; i < pos.count; i++) pos.setY(i, fn ? fn(R0[i]) : 0);
+    pos.needsUpdate = true;
+    this.sea.geometry.computeBoundingSphere();
   }
   get animating() { return this.view !== 'moon' && (this.seaOn || (this._spin && this._spin.length > 0)); }
 
@@ -973,7 +999,7 @@ export class SkyScene {
       put(block(1.0), 28, 2, 1, 0.3);
       for (let k = 0; k < 6; k++) put(block(1.2), 45 + rand() * 30, 170 + rand() * 60, 1 + rand(), 0.3);
       for (let k = 0; k < 14; k++) put(block(2 + rand() * 2), 100 + rand() * 70, rand() * 360, 1.5 + rand(), 0.5);
-    } else if (b === 'ALP' || b === 'PLG' || b === 'PRV' || b === 'NRD') {
+    } else if (b === 'ALP' || b === 'PLG' || b === 'PRV' || b === 'NRD' || b === 'TDC') {
       this._envProps(b, { rand, L, put, mesh, rock, conifer, bush, G, out });
     }
     this.vegSets[b] = out;
@@ -1036,19 +1062,65 @@ export class SkyScene {
       const sm = new THREE.Mesh(sail, new THREE.MeshLambertMaterial({ color: '#f4f2ec', side: THREE.DoubleSide })); g.add(sm);
       return g;
     };
+    // pin parasol : tronc nu qui se divise en grosses branches, couronne en parapluie faite de plateaux
     const pinParasol = (crownMats, trunkMat) => {
       const g = new THREE.Group();
-      const lean = (rand() - 0.5) * 0.3;
-      const t = mesh(G.thin, trunkMat); t.scale.set(1, 1.9, 1); t.rotation.z = lean; g.add(t);
-      const top = 4.8, cx = -Math.sin(lean) * top;
+      const lean = (rand() - 0.5) * 0.25;
+      const t = mesh(G.thin, trunkMat); t.scale.set(1.15, 1.45, 1.15); t.rotation.z = lean; g.add(t);
+      const top = 3.6, cx = -Math.sin(lean) * top;
       const m = crownMats[Math.floor(rand() * crownMats.length)];
-      for (let k = 0; k < 3; k++) {
+      const nb = 3 + Math.floor(rand() * 2);
+      for (let k = 0; k < nb; k++) {
+        const a = (k / nb) * 6.28 + rand() * 0.6, sp = 1.3 + rand() * 0.8;
+        const br = mesh(G.thin, trunkMat); br.scale.set(0.6, 0.62, 0.6);
+        br.position.set(cx, top - 0.2, 0); br.rotation.set(Math.sin(a) * 0.75, 0, -Math.cos(a) * 0.75); g.add(br);
         const c = mesh(G.ico, m);
-        c.scale.set(1.5 + rand() * 0.5, 0.42, 1.4 + rand() * 0.5);
-        c.position.set(cx + (rand() - 0.5) * 1.6, top + rand() * 0.4, (rand() - 0.5) * 1.6);
+        c.scale.set(1.25 + rand() * 0.4, 0.3, 1.2 + rand() * 0.4);
+        c.position.set(cx + Math.cos(a) * sp, top + 1.15 + rand() * 0.35, Math.sin(a) * sp);
         c.rotation.y = rand() * 6; g.add(c);
       }
+      const c0 = mesh(G.ico, m); c0.scale.set(1.5, 0.34, 1.5); c0.position.set(cx, top + 1.6, 0); g.add(c0);
       return g;
+    };
+    // pin d'Alep : tronc tordu et penché, touffes claires irrégulières
+    const pinAlep = (mats, trunkMat) => {
+      const g = new THREE.Group();
+      let x = 0, y = 0, ang = (rand() - 0.5) * 0.5;
+      for (let i = 0; i < 3; i++) {
+        const sgm = mesh(G.seg, trunkMat); sgm.scale.set(0.9 - i * 0.15, 1.5, 0.9 - i * 0.15); sgm.position.set(x, y, 0); sgm.rotation.z = ang; g.add(sgm);
+        x -= Math.sin(ang) * 1.6; y += Math.cos(ang) * 1.6; ang += (rand() - 0.5) * 0.6;
+      }
+      const m = mats[Math.floor(rand() * mats.length)];
+      for (let k = 0; k < 6; k++) {
+        const c = mesh(G.ico, m); const w = 0.55 + rand() * 0.45;
+        c.scale.set(w, w * 0.55, w);
+        c.position.set(x + (rand() - 0.5) * 2.4, y - 1.2 + rand() * 1.8, (rand() - 0.5) * 2.4); c.rotation.y = rand() * 6; g.add(c);
+      }
+      return g;
+    };
+    // olivier : tronc court et noueux, feuillage gris-vert argenté
+    const olive = (mats, trunkMat) => {
+      const g = new THREE.Group();
+      for (const [rz, rx] of [[0.25, 0.1], [-0.3, -0.15]]) { const t = mesh(G.seg, trunkMat); t.scale.set(1.5, 1.3, 1.5); t.rotation.set(rx, 0, rz); g.add(t); }
+      const m = mats[Math.floor(rand() * mats.length)];
+      for (let k = 0; k < 4; k++) { const c = mesh(G.ico, m); const w = 0.75 + rand() * 0.35; c.scale.set(w, w * 0.65, w); c.position.set((rand() - 0.5) * 1.6, 1.7 + rand() * 0.5, (rand() - 0.5) * 1.6); c.rotation.y = rand() * 6; g.add(c); }
+      return g;
+    };
+    // chêne vert : arbre rond et dense, vert sombre
+    const holmOak = (mats, trunkMat) => {
+      const g = new THREE.Group();
+      const t = mesh(G.trunk, trunkMat); t.scale.set(1, 0.8, 1); g.add(t);
+      const m = mats[Math.floor(rand() * mats.length)];
+      const c = mesh(G.ico, m); c.scale.set(1.15, 0.95, 1.1); c.position.y = 2.5; c.rotation.y = rand() * 6; g.add(c);
+      const c2 = mesh(G.ico, m); c2.scale.set(0.8, 0.7, 0.8); c2.position.set(0.7, 2.1, 0.4); g.add(c2);
+      return g;
+    };
+    const southTree = (kind) => {
+      const k = kind || ['par', 'par', 'alep', 'alep', 'oak', 'olive'][Math.floor(rand() * 6)];
+      if (k === 'par') return pinParasol([L('#3f6330'), L('#4a6d36'), L('#365a2b')], L('#7a5a40'));
+      if (k === 'alep') return pinAlep([L('#6a8a45'), L('#5f7f3e'), L('#74924c')], L('#6e5a48'));
+      if (k === 'olive') return olive([L('#8a9a6c'), L('#97a67a'), L('#7f8f64')], L('#6c6152'));
+      return holmOak([L('#3a5230'), L('#42592f')], L('#5c4a38'));
     };
     const cypress = (mat, trunkMat) => {
       const g = new THREE.Group();
@@ -1133,13 +1205,13 @@ export class SkyScene {
     } else if (b === 'PRV') {
       const pm = [L('#456a34'), L('#4f7339'), L('#3f6230')], ptr = L('#7a5a40'), cy = L('#2c4626');
       // pins parasols autour de la colline
-      for (const [dd, az, sc] of [[11, 112, 1.25], [14, 246, 1.35], [9, 302, 1.1], [19, 62, 1.3], [23, 158, 1.2], [26, 212, 1.15]]) {
-        const [x, z] = polar(dd, az); putAt(pinParasol(pm, ptr), x, z, rand() * 6, sc);
+      for (const [dd, az, sc, kind] of [[11, 112, 1.25, 'par'], [14, 246, 1.35, 'par'], [9, 302, 1.1, 'alep'], [19, 62, 1.3, 'par'], [23, 158, 1.2, 'alep'], [26, 212, 1.15, 'par'], [13, 20, 1.1, 'oak']]) {
+        const [x, z] = polar(dd, az); putAt(southTree(kind), x, z, rand() * 6, sc);
       }
-      for (let k = 0, n = 0; k < 400 && n < 40; k++) {
+      for (let k = 0, n = 0; k < 500 && n < 48; k++) {
         const d = 28 + rand() * 150, az = rand() * 360, [x, z] = polar(d, az);
         if (d > 190 || provCoast(x) - z < 10) continue;
-        putAt(pinParasol(pm, ptr), x, z, rand() * 6, 1.2 + rand() * 0.5); n++;
+        putAt(southTree(), x, z, rand() * 6, 1.15 + rand() * 0.45); n++;
       }
       // le mas : murs clairs, tuiles orange, volets bleu lavande
       const [mx, mz] = polar(31, 78);
@@ -1147,6 +1219,8 @@ export class SkyScene {
       putAt(mas, mx, mz, -0.15, 1, 1.3, 0.3);
       const annex = house(4.5, 4.6, 2.8, 1.1, '#dcc394', '#bb6136', [[0.8, 1.4, 1]], '#7f9fb2');
       putAt(annex, mx + Math.cos(0.15) * 6.6, mz + Math.sin(0.15) * 6.6 - 0.4, -0.15, 1, 1.3, 0.3);
+      // oliviers devant le mas
+      for (let k = 0; k < 9; k++) putAt(southTree('olive'), mx - 4 + (k % 3) * 4.2 + (rand() - 0.5), mz + 9 + Math.floor(k / 3) * 4.2, rand() * 6, 0.95 + rand() * 0.2);
       // cyprès près du mas
       for (const [dx, dz] of [[-6.5, -3], [-7.6, 0.5], [9.5, -3.4]]) putAt(cypress(cy, ptr), mx + dx, mz + dz, 0, 1.1, 1.6);
       for (let k = 0; k < 5; k++) { const [x, z] = polar(60 + rand() * 80, 290 + rand() * 120); if (provCoast(x) - z > 10) putAt(cypress(cy, ptr), x, z, 0, 1 + rand() * 0.3, 1.6); }
@@ -1171,6 +1245,81 @@ export class SkyScene {
       // voilier sur la Méditerranée
       const sb = sailboat('#f2f2ee'); putAt(sb, 35, 118, -0.6, 1.4, 1.2, 0); sb.position.y = ENV_SEA.PRV;
       const sb2 = sailboat('#e8e4da'); putAt(sb2, -110, 170, 0.9, 1.2, 1.2, 0); sb2.position.y = ENV_SEA.PRV;
+    } else if (b === 'TDC') {
+      const toScene = (xr, yr) => { const D = Math.hypot(xr, yr), sc = tdcScene(D), k = D > 1e-6 ? sc / D : 1 / TDC_K; return [xr * k, -yr * k, k]; };
+      // Monaco : immeubles serrés (couleurs pastel, quelques tours à Monte-Carlo)
+      const M = MONACO, list = [];
+      for (let k = 0; k < 12000 && list.length < 720; k++) {
+        const la = M.lat0 + rand() * (M.lat1 - M.lat0), lo = M.lon0 + rand() * (M.lon1 - M.lon0);
+        const [xr, yr] = tdcGeo(la, lo), r = tdcReal(xr, yr);
+        if (!r.land || r.d < 25 || r.h > 210) continue;
+        const tall = la > 43.737 && rand() < 0.05;
+        list.push([xr, yr, tall ? 55 + rand() * 70 : 9 + rand() * 22, 16 + rand() * 22, 14 + rand() * 18]);
+      }
+      const ib = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), new THREE.MeshLambertMaterial(), list.length);
+      const pal = ['#efe6d6', '#e6c9a2', '#f0e9df', '#e2b98f', '#d9c7b0', '#eccdb4', '#d3b48e', '#e8c1a3', '#c9a07a'].map((c) => new THREE.Color(c));
+      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), vp = new THREE.Vector3(), vs = new THREE.Vector3();
+      list.forEach(([xr, yr, h, w, d], i) => {
+        const [x, z, k] = toScene(xr, yr);
+        vp.set(x, this.heightAt(x, z) - 0.3, z);
+        q.setFromEuler(e.set(0, 0.35 + Math.floor(rand() * 3) * 0.5, 0));
+        m4.compose(vp, q, vs.set(w * k, h * k + 0.3, d * k));
+        ib.setMatrixAt(i, m4);
+        ib.setColorAt(i, pal[Math.floor(rand() * pal.length)]);
+      });
+      ib.castShadow = ib.receiveShadow = true;
+      const ig = new THREE.Group(); ig.add(ib); ig.userData = { base: 1, domeK: 1 }; out.push(ig);
+      // port Hercule : digues et yachts
+      const port = [], boats = [];
+      for (const [la0, lo0, la1, lo1] of [[43.7337, 7.4268, 43.7345, 7.4288], [43.7368, 7.4282, 43.7352, 7.4292]]) {
+        const [x0, z0] = toScene(...tdcGeo(la0, lo0)), [x1, z1] = toScene(...tdcGeo(la1, lo1));
+        port.push(part(box, (x0 + x1) / 2, ENV_SEA.TDC + 0.4, (z0 + z1) / 2, Math.hypot(x1 - x0, z1 - z0), 0.9, 0.9, 0, -Math.atan2(z1 - z0, x1 - x0), 0));
+      }
+      for (let k = 0; k < 40; k++) {
+        const [xr, yr] = tdcGeo(43.7346 + rand() * 0.0017, 7.4232 + rand() * 0.0045);
+        if (tdcReal(xr, yr).land) continue;
+        const [x, z] = toScene(xr, yr);
+        boats.push(part(box, x, ENV_SEA.TDC + 0.15, z, 0.5 + rand() * 0.9, 0.35, 0.22 + rand() * 0.2, 0, 0.3, 0));
+      }
+      for (let k = 0; k < 14; k++) { // bateaux au large
+        const [xr, yr] = tdcGeo(43.70 + rand() * 0.03, 7.39 + rand() * 0.06);
+        if (tdcReal(xr, yr).land) continue;
+        const [x, z, kk] = toScene(xr, yr);
+        boats.push(part(box, x, -TDC_H * kk + 0.1, z, 30 * kk, 6 * kk, 8 * kk, 0, rand() * 3, 0));
+      }
+      out.push(Object.assign(merged(port, L('#cfc8b8')), { userData: { base: 1, domeK: 1 } }));
+      if (boats.length) out.push(Object.assign(merged(boats, L('#f4f3ef')), { userData: { base: 1, domeK: 1 } }));
+      // le Trophée d'Auguste, au-dessus de La Turbie
+      { const [x, z, k] = toScene(...tdcGeo(43.7426, 7.4006)); const tg = new THREE.Group(), st = L('#d8d0bd');
+        const base = mesh(box, st); base.scale.set(32, 12, 32); base.position.y = 6; tg.add(base);
+        const drum = mesh(new THREE.CylinderGeometry(13, 13, 14, 20), st); drum.position.y = 19; tg.add(drum);
+        for (let i = 0; i < 16; i++) { const c = mesh(new THREE.CylinderGeometry(0.9, 0.9, 12, 6), L('#e6dfcf')); const a = (i / 16) * 6.28; c.position.set(Math.cos(a) * 14.5, 19, Math.sin(a) * 14.5); tg.add(c); }
+        const top = mesh(new THREE.ConeGeometry(11, 9, 16), st); top.position.y = 30.5; tg.add(top);
+        putAt(tg, x, z, 0, k, 1, 0.5); }
+      // La Turbie : maisons derrière
+      for (let i = 0; i < 26; i++) {
+        const [xr, yr] = tdcGeo(43.7435 + (rand() - 0.5) * 0.008, 7.400 + (rand() - 0.5) * 0.01), [x, z, k] = toScene(xr, yr);
+        putAt(house(12, 10, 8, 4, rand() > 0.5 ? '#e5d3b3' : '#dcc49c', '#b9643a', [], null), x, z, rand() * 3, k, 1, 0.3);
+      }
+      // le rocher : pierres calcaires, garrigue, pins d'Alep et chênes verts
+      const lime = [L('#cdc6b4'), L('#b9b19e'), L('#a8a08d')];
+      for (let k = 0; k < 14; k++) { const d = 2.5 + rand() * 10, az = rand() * 360; if (az > 100 && az < 250 && d > 4) continue; put(rock(lime[k % 3], 0.5 + rand() * 0.7), d, az, 1, 0.25); }
+      const gb = [];
+      for (let k = 0; k < 60; k++) {
+        const d = 3 + rand() * 22, az = -80 + rand() * 170, [x, z] = polar(d, az);
+        const w = 0.45 + rand() * 0.6;
+        gb.push(part(G.ico, x, this.heightAt(x, z) + 0.2 * w, z, 0.55 * w, 0.38 * w, 0.55 * w, 0, rand() * 6, 0));
+      }
+      out.push(Object.assign(merged(gb, L('#56632f')), { userData: { base: 1, domeK: 1 } }));
+      for (let k = 0; k < 9; k++) { const [x, z] = polar(9 + rand() * 18, -70 + rand() * 150); putAt(southTree(['alep', 'oak', 'alep', 'par'][k % 4]), x, z, rand() * 6, 0.55 + rand() * 0.2); }
+      // pentes boisées sous la falaise
+      for (let k = 0, n = 0; k < 2000 && n < 220; k++) {
+        const [x, z] = polar(18 + rand() * 170, rand() * 360), h = this.heightAt(x, z);
+        if (h < ENV_SEA.TDC + 4 || h > -4) continue;
+        const D = tdcDist(Math.hypot(x, z)), xr = x * D / Math.hypot(x, z), yr = -z * D / Math.hypot(x, z);
+        if (xr > 700 && xr < 3400 && yr > -1300 && yr < 2000 && tdcReal(xr, yr).h < 200) continue; // pas dans Monaco
+        putAt(southTree(rand() > 0.5 ? 'alep' : 'oak'), x, z, rand() * 6, 0.45 + rand() * 0.2, 1); n++;
+      }
     } else if (b === 'NRD') {
       const tr = L('#5a4330');
       // clocher du village (briques, flèche d'ardoise)
@@ -1236,17 +1385,97 @@ export class SkyScene {
     }
   }
 
+  // ---- Tête de Chien : la côte au loin (au-delà du décor) et les lumières des villes ----
+  _buildFarLand() {
+    if (this.farLand) return;
+    const NR = 110, NT = 360, S1 = 2450;
+    const pos = [], col = [], idx = [];
+    for (let i = 0; i <= NR; i++) {
+      const s = 199 + (S1 - 199) * Math.pow(i / NR, 1.45);
+      for (let j = 0; j < NT; j++) {
+        const a = (j / NT) * Math.PI * 2, x = Math.cos(a) * s, z = Math.sin(a) * s;
+        pos.push(x, this.heightAt(x, z), z);
+      }
+    }
+    for (let i = 0; i < NR; i++) {
+      const a = i * NT, b = (i + 1) * NT;
+      for (let j = 0; j < NT; j++) { const j1 = (j + 1) % NT; idx.push(a + j, a + j1, b + j, a + j1, b + j1, b + j); }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    const nor = geo.attributes.normal;
+    for (let v = 0; v < pos.length / 3; v++) {
+      const x = pos[v * 3], y = pos[v * 3 + 1], z = pos[v * 3 + 2];
+      const c = groundColor('tdc', x, z, y, Math.hypot(x, z), noise2(x * 0.06, z * 0.06), noise2(x * 0.21 + 9, z * 0.21 - 4), nor.getY(v));
+      col.push(c[0], c[1], c[2]);
+    }
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    this.farLand = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+    this.farLand.frustumCulled = false;
+    this.scene.add(this.farLand);
+    // lumières des villes (visibles la nuit)
+    const P = [], rand = rng(4242);
+    const toScene = (xr, yr, lift = 0) => {
+      const D = Math.hypot(xr, yr), sc = tdcScene(D), k = D > 1e-6 ? sc / D : 1 / TDC_K;
+      const x = xr * k, z = -yr * k;
+      return [x, this.heightAt(x, z) + lift * k, z];
+    };
+    for (const [tx, ty, tr, w] of TOWNS) {
+      const n = Math.round(260 * w);
+      for (let k = 0, got = 0; k < n * 4 && got < n; k++) {
+        const a = rand() * Math.PI * 2, q = Math.sqrt(rand()) * tr, xr = tx + Math.cos(a) * q, yr = ty + Math.sin(a) * q;
+        const r = tdcReal(xr, yr);
+        if (!r.land || r.h > 420) continue;
+        P.push(...toScene(xr, yr, 6)); got++;
+      }
+    }
+    // Monaco : très dense
+    const M = MONACO;
+    for (let k = 0, got = 0; k < 9000 && got < 1700; k++) {
+      const [xr, yr] = tdcGeo(M.lat0 + rand() * (M.lat1 - M.lat0), M.lon0 + rand() * (M.lon1 - M.lon0));
+      const r = tdcReal(xr, yr);
+      if (!r.land || r.h > 230) continue;
+      P.push(...toScene(xr, yr, 4 + rand() * 60)); got++;
+    }
+    const lg = new THREE.BufferGeometry();
+    lg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    const seed = new Float32Array(P.length / 3);
+    for (let i = 0; i < seed.length; i++) seed[i] = rand();
+    lg.setAttribute('seed', new THREE.BufferAttribute(seed, 1));
+    this.lightU = { night: { value: 0 }, px: this.satPx, fogD: { value: 0.0006 } };
+    this.cityLights = new THREE.Points(lg, new THREE.ShaderMaterial({
+      uniforms: this.lightU,
+      vertexShader: `attribute float seed; uniform float px, fogD; varying float vA; varying vec3 vC;
+        void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); float d = -mv.z;
+          vA = exp(-pow(d * fogD * 0.55, 2.0)) * (0.55 + 0.45 * seed);
+          vC = mix(vec3(1.0, 0.72, 0.38), vec3(0.95, 0.93, 0.85), step(0.78, seed));
+          gl_Position = projectionMatrix * mv; gl_PointSize = px * (d < 300.0 ? 2.6 : 1.9); }`,
+      fragmentShader: `uniform float night; varying float vA; varying vec3 vC;
+        void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float a = smoothstep(1.0, 0.1, dot(q, q)) * vA * night; if (a < 0.01) discard; gl_FragColor = vec4(vC * a * 1.4, a); }`,
+      transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending,
+    }));
+    this.cityLights.frustumCulled = false;
+    this.cityLights.renderOrder = 4;
+    this.scene.add(this.cityLights);
+  }
+
   setBiome(b) {
     if (!b || b === this.biome) return;
     this.biome = b;
     const shape = shapeOf(b), sea = ENV_SEA[b] ?? null;
     // air plus limpide en montagne et au bord de la mer
-    this.fog.density = { ALP: 0.0014, PLG: 0.0024, PRV: 0.0022 }[b] ?? 0.0032;
+    this.fog.density = { ALP: 0.0014, PLG: 0.0024, PRV: 0.0022, TDC: 0.00058 }[b] ?? 0.0032;
     if (shape !== (this.shape || 'plain') || sea !== this.seaLevel) {
       this.shape = shape;
       this.seaLevel = sea;
       this._reshapeTerrain();
+      this._warpSea(shape === 'tdc' ? tdcSeaAt : null);
       this._syncSea();
+      if (shape === 'tdc') this._buildFarLand();
+      if (this.farLand) this.farLand.visible = shape === 'tdc' && this.view === 'field';
+      if (this.cityLights) this.cityLights.visible = shape === 'tdc' && this.view !== 'moon';
     }
     const P = {
       M: ['#5f7f36', '#46692b', '#878a42', '#3b5e2d', '#6b4a32', 0.2],
@@ -1260,6 +1489,7 @@ export class SkyScene {
       PLG: ['#e6d3a3', '#e6d3a3', '#e6d3a3', '#e6d3a3', '#a08560', 0.3],
       PRV: ['#6e7a42', '#6e7a42', '#6e7a42', '#6e7a42', '#b9ae98', 0.22],
       NRD: ['#6c8c39', '#6c8c39', '#6c8c39', '#6c8c39', '#6b4a32', 0.2],
+      TDC: ['#55683b', '#55683b', '#55683b', '#55683b', '#b9ae98', 0.2],
     }[b];
     const c1 = new THREE.Color(P[0]), c2 = new THREE.Color(P[1]), c3 = new THREE.Color(P[2]), cH = new THREE.Color(P[3]), earth = new THREE.Color(P[4]);
     this.groundAlb = P[5];
@@ -1296,9 +1526,10 @@ export class SkyScene {
       PLG: [1, 1.5, ['#a9a462', '#bdb172', '#8f9354', '#c8bd84']],
       PRV: [0.45, 0.6, ['#6f7a40', '#86884e', '#5d6a38', '#8f8a5a']],
       NRD: [1, 1.1, ['#b8a455', '#a6994c', '#7a9640', '#c9b462']],
+      TDC: [0.5, 0.55, ['#6f7a40', '#86884e', '#5d6a38', '#8f8a5a']],
     }[b];
     // herbes seulement là où elles poussent (pas dans l'eau ni sur le sable mouillé)
-    const grassOk = (x, z) => (shape === 'beach' ? beachCoast(x) - z > 17 : shape === 'prov' ? provCoast(x) - z > 8 : true);
+    const grassOk = (x, z) => (shape === 'beach' ? beachCoast(x) - z > 17 : shape === 'prov' ? provCoast(x) - z > 8 : shape === 'tdc' ? this.heightAt(x, z) > -3 : true);
     const gc = GR[2].map((c) => new THREE.Color(c));
     const m = new THREE.Matrix4(), sc = new THREE.Vector3(), c = new THREE.Color();
     this._grassParam.forEach((g, i) => {
@@ -2127,6 +2358,7 @@ export class SkyScene {
       } else su.moonCol.value.setRGB(0, 0, 0);
     }
     // fenêtres éclairées à la tombée de la nuit
+    if (this.lightU) this.lightU.night.value = smooth(-1, -7, sunAlt);
     if (this.winMat) {
       const f = smooth(-2, -8, sunAlt);
       this.winMat.emissive.setRGB(1.0 * f * 0.85, 0.62 * f * 0.85, 0.28 * f * 0.85);
@@ -2368,6 +2600,8 @@ export class SkyScene {
     this.grass.visible = this.view === 'field';
     this.trees.visible = !mv;
     this.sea.visible = !!this.seaOn && !mv;
+    if (this.farLand) this.farLand.visible = this.shape === 'tdc' && this.view === 'field';
+    if (this.cityLights) this.cityLights.visible = this.shape === 'tdc' && !mv;
     this.sky.visible = !mv;
     this.stars.visible = !mv;
     this.constLines.visible = !mv;

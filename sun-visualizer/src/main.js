@@ -1330,7 +1330,9 @@ function syncSettings() {
 // ---------- Environnement (décor du mode Champ et du Dôme) ----------
 const envKey = () => (state.env === 'auto' ? biomeAt(state.place.lat, state.place.lon) : state.env);
 const envThumb = (k) => 'assets/env/' + k + '.jpg';
-const SEA_ENVS = ['PLG', 'PRV'];
+// décors marins : la vue se tourne vers la mer (Tête de Chien : Monaco en bas à gauche)
+const ENV_FACE = { PLG: [180, 8], PRV: [180, 8], TDC: [112, -8] };
+const SEA_ENVS = Object.keys(ENV_FACE);
 function applyBiome() {
   sky.setBiome(envKey());
   dirty = true;
@@ -1341,7 +1343,7 @@ function renderEnv() {
   const card = (k, name, sub, img) => `<button data-e="${k}" class="${state.env === k ? 'on' : ''}"><img src="${img}" alt="" loading="lazy"><span>${name}${sub ? `<small>${sub}</small>` : ''}</span></button>`;
   let h = card('auto', 'Automatique', 'Selon le lieu · ici : ' + ENV_NAMES[auto].toLowerCase(), envThumb(auto));
   h += '<div class="sec">Lieux</div>';
-  h += ['ALP', 'PLG', 'PRV', 'NRD'].map((k) => card(k, ENV_NAMES[k], '', envThumb(k))).join('');
+  h += ['ALP', 'PLG', 'PRV', 'TDC', 'NRD'].map((k) => card(k, ENV_NAMES[k], '', envThumb(k))).join('');
   h += '<div class="sec">Paysages du monde</div>';
   h += ENV_LIST.filter(([k]) => k.length === 1).map(([k, n]) => card(k, n, '', envThumb(k))).join('');
   $('#envGrid').innerHTML = h;
@@ -1349,11 +1351,11 @@ function renderEnv() {
 // la vue se tourne doucement vers la mer (au sud)
 function faceSouth() {
   if (state.view !== 'field' || sky.sensorMode || PM) return;
-  const L = sky.look, from = L.yaw, dy = ((180 - from + 540) % 360) - 180, p0 = L.pitch, t0 = performance.now();
-  if (Math.abs(dy) < 1) return;
+  const [ty, tp] = ENV_FACE[envKey()] || [180, 8];
+  const L = sky.look, from = L.yaw, dy = ((ty - from + 540) % 360) - 180, p0 = L.pitch, t0 = performance.now();
   const step = (now) => {
     const k = Math.min(1, (now - t0) / 600), e = 1 - Math.pow(1 - k, 3);
-    L.yaw = (from + dy * e + 360) % 360; L.pitch = p0 + (Math.min(p0, 8) - p0) * e; dirty = true;
+    L.yaw = (from + dy * e + 360) % 360; L.pitch = p0 + (tp - p0) * e; dirty = true;
     if (k < 1) requestAnimationFrame(step);
   };
   requestAnimationFrame(step);
@@ -2236,8 +2238,8 @@ setTimeout(resize, 300);
 setTimeout(() => setPill(Math.max(0, VIEWS.indexOf(state.view)), 1), 50);
 update();
 // à l'ouverture : face au sud (face au nord dans l'hémisphère sud), là où passe le Soleil
-sky.look.yaw = state.place.lat >= 0 || SEA_ENVS.includes(envKey()) ? 180 : 0;
-sky.look.pitch = 12;
+sky.look.yaw = ENV_FACE[envKey()] ? ENV_FACE[envKey()][0] : state.place.lat >= 0 ? 180 : 0;
+sky.look.pitch = ENV_FACE[envKey()] ? ENV_FACE[envKey()][1] : 12;
 if (state.wx) loadWeather();
 if (state.sats) loadSats();
 setInterval(() => { if (state.wx && !document.hidden) loadWeather(); }, 20 * 60000);

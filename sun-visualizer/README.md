@@ -50,6 +50,11 @@ supposé parfaitement dégagé : pas de nuages ni de pollution.
 - Flèches de date : la date et le ciel suivent immédiatement ; le calcul complet de la journée attend la fin des appuis. Décalages horaires mémorisés (Intl est lent sur Safari).
 - Nuages : recalculés seulement si le ciel change vraiment ; l'affinage à l'arrêt attend qu'on ne touche plus l'écran et se fait par petites images (1/9 ou 1/16 des points) recopiées dans l'image finale, au lieu d'un motif en damier qui coûtait une image entière à chaque passe ; calcul léger pendant le mouvement.
 
+## Version 23 (Tête de Chien, arbres du Sud)
+
+- Nouvel environnement **Tête de Chien** : la vue depuis le rocher au-dessus de Monaco (550 m). En contrebas, Monaco avec ses immeubles, le port Hercule et ses yachts, et Cap-d'Ail ; à gauche, Roquebrune, le Cap Martin, Menton et la côte italienne jusqu'à Sanremo ; à droite, le Cap Ferrat, Beaulieu, Nice, le Var, le Cap d'Antibes, Cannes et l'Esterel ; derrière, La Turbie et le Trophée d'Auguste. Les lieux sont placés d'après leurs vraies coordonnées (directions et hauteurs apparentes respectées). La nuit, les lumières de la côte s'allument.
+- Sud de la France : vrais arbres méditerranéens (pins parasols qui se divisent en branches, pins d'Alep, oliviers, chênes verts) et une oliveraie devant le mas.
+
 ## Version 22 (environnements)
 
 - Réglages : une ligne **Environnement** ouvre une galerie avec aperçu de chaque décor. « Automatique » (selon le climat du lieu) reste le choix par défaut.

@@ -546,6 +546,63 @@ body.passmode .lbl.sat.minor,body.passmode .lbl.hour{display:none!important}
 .envgrid button.on::after{content:'✓';position:absolute;top:7px;right:7px;width:22px;height:22px;border-radius:50%;background:#ffc95a;color:#1a1205;font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center}
 .envgrid .sec{grid-column:1/-1;font-size:11px;letter-spacing:.5px;text-transform:uppercase;color:var(--soft);margin:6px 2px 0}
 @media (orientation:landscape) and (max-height:500px){.envgrid{grid-template-columns:repeat(4,1fr)}}
+/* ---------- À observer (ciel profond) ---------- */
+#btnDeep{color:#fff}
+.dchips{display:flex;gap:7px;overflow-x:auto;margin:0 -16px 10px;padding:2px 16px 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.dchips::-webkit-scrollbar{display:none}
+.dchips button{flex:none;height:34px;padding:0 14px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid var(--line);font-size:13.5px;font-weight:650;color:var(--soft);transition:transform .14s cubic-bezier(.3,1.6,.5,1),background .2s,color .2s}
+.dchips button[aria-pressed=true]{background:#ffd27a;border-color:#ffd27a;color:#1d1300}
+.dchips button:active{transform:scale(.93)}
+.dlist{display:flex;flex-direction:column;gap:8px}
+.dcard{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 12px 10px 10px;border-radius:16px;background:rgba(255,255,255,.06);border:1px solid var(--line);color:#fff;transition:transform .14s cubic-bezier(.3,1.6,.5,1),background .2s}
+.dcard:active:not(:disabled){transform:scale(.97);background:rgba(255,255,255,.1);box-shadow:none}
+.dcard.dtop{border-color:rgba(255,210,122,.45);background:rgba(255,194,74,.08)}
+.dcard .th{width:58px;height:58px;flex:none;border-radius:13px;background:#05070f center/cover no-repeat;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.dcard .tx{flex:1;min-width:0}
+.dcard .tx>b{display:block;font-size:15.5px;line-height:1.2}
+.dcard .tx small{display:block;font-size:12px;color:var(--soft);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dcard .tx .wh{display:flex;align-items:center;gap:7px;margin-top:5px;font-size:12.5px;color:var(--soft);white-space:nowrap}.dcard .tx .wh b{color:#fff}
+.dhow{font-size:10.5px;font-weight:750;letter-spacing:.02em;padding:2px 7px;border-radius:999px;background:rgba(255,255,255,.12);color:#fff;white-space:nowrap}
+.dhow.h0{background:rgba(120,220,160,.22);color:#a8f0c4}.dhow.h1{background:rgba(127,178,255,.22);color:#bcd6ff}.dhow.h2{background:rgba(200,150,255,.22);color:#e0c8ff}
+.dq{display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex:none}
+.dq em{font-style:normal;font-size:12px;font-weight:700;white-space:nowrap}
+.dq em.k3{color:#7ee2a0}.dq em.k2{color:#bfe07e}.dq em.k1{color:#ffd27a}.dq em.k0{color:#ff9b7a}.dq em.k-1{color:var(--dim)}
+.dbars{display:flex;gap:2px;align-items:flex-end}
+.dbars i{display:flex;flex-direction:column;align-items:center;gap:2px;font-style:normal;font-size:8px;color:var(--dim);width:9px}
+.dbars i::before{content:'';width:7px;height:calc(4px + var(--v) * 15px);border-radius:2px;background:var(--c)}
+.dsec{font-size:11px;letter-spacing:.5px;text-transform:uppercase;color:var(--soft);margin:10px 2px 0}
+.dhidden{font-size:12.5px;color:var(--dim);margin:4px 2px 0;line-height:1.45}
+#obsLayer{position:fixed;inset:0;pointer-events:none;overflow:hidden;display:none}
+body.obsmode #obsLayer{display:block}
+.ob-obj{position:absolute;left:0;top:0;width:100px;height:100px;transform-origin:0 0;will-change:transform;mix-blend-mode:screen}
+.ob-obj img{width:100%;height:100%;display:block}
+.ob-ring{position:absolute;left:0;top:0;width:0;height:0;will-change:transform}
+.ob-ring::before{content:'';position:absolute;left:calc(var(--r) * -1);top:calc(var(--r) * -1);width:calc(var(--r) * 2);height:calc(var(--r) * 2);border-radius:50%;border:1.5px solid rgba(255,210,122,.85);box-shadow:0 0 12px rgba(255,210,122,.45);animation:obPulse 2.2s ease-in-out infinite}
+.ob-ring span{position:absolute;left:0;top:calc(var(--r) + 8px);transform:translateX(-50%);white-space:nowrap;font-size:13px;font-weight:700;color:#ffd27a;text-shadow:0 1px 4px rgba(0,0,0,.9)}
+.ob-ring span small{display:block;text-align:center;font-size:11px;font-weight:600;color:#fff;opacity:.85}
+@keyframes obPulse{0%,100%{transform:scale(1);opacity:.9}50%{transform:scale(1.08);opacity:.55}}
+.ob-arrow{position:absolute;left:0;top:0;width:0;height:0;will-change:transform}
+.ob-arrow i{position:absolute;left:-22px;top:-22px;width:44px;height:44px;border-radius:50%;background:rgba(255,194,74,.95);box-shadow:0 4px 16px rgba(0,0,0,.45);transform:rotate(var(--a))}
+.ob-arrow i::after{content:'';position:absolute;left:50%;top:50%;width:12px;height:12px;margin:-8px 0 0 -9px;border-top:3.2px solid #2a1700;border-right:3.2px solid #2a1700;transform:rotate(45deg)}
+.ob-arrow span{position:absolute;left:0;top:28px;transform:translateX(-50%);white-space:nowrap;font-size:12px;font-weight:700;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.9)}
+body.obsmode .top,body.obsmode .panel,body.obsmode .tools,body.obsmode .phasebar,body.obsmode #wxPill,body.obsmode #orientBar,body.obsmode #nowBadge{visibility:hidden!important;pointer-events:none!important}
+body.obsmode .lbl.hour,body.obsmode .lbl.sat.minor,body.obsmode .lbl.ghost{display:none!important}
+.ob-top{position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + var(--st));z-index:9;display:flex;align-items:center;gap:10px;padding:6px 6px 6px 6px;border-radius:999px;max-width:calc(100vw - 20px);white-space:nowrap;animation:pmIn .3s ease-out}
+.ob-top img{width:38px;height:38px;border-radius:50%;background:#05070f;object-fit:cover;flex:none}
+.ob-tt{display:flex;flex-direction:column;line-height:1.15;min-width:0;padding-right:4px}.ob-tt b{font-size:14.5px;overflow:hidden;text-overflow:ellipsis}.ob-tt small{font-size:12px;color:var(--soft)}
+#obClose{width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.12);font-size:16px;flex:none}
+.ob-bar{position:fixed;left:calc(8px + var(--sl));right:calc(8px + var(--sr));bottom:calc(8px + var(--sb));z-index:9;border-radius:24px;padding:12px 14px 12px;max-width:560px;margin:0 auto;animation:pmIn .3s ease-out}
+.ob-badges{display:flex;align-items:center;gap:8px}
+.ob-how{font-size:11.5px;font-weight:750;padding:3px 9px;border-radius:999px}
+.ob-q{font-size:12.5px;font-weight:700}
+#obDesc{margin:7px 1px 6px;font-size:13px;line-height:1.38;color:rgba(255,255,255,.86)}
+.ob-when{font-size:13px;margin:0 1px 10px;color:var(--soft)}.ob-when b{color:#fff}
+.ob-ctl{display:flex;gap:8px}
+.ob-ctl button{flex:1;height:44px;border-radius:14px;background:rgba(255,255,255,.12);font-size:14px;font-weight:650;display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;padding:0 8px}
+.ob-ctl button .ic{width:17px;height:17px}
+.ob-ctl button[aria-pressed=true]{background:#ffd27a;color:#1d1300}
+.ob-ctl button:active:not(:disabled){transform:scale(.94)}
+@media (orientation:landscape) and (max-height:500px){.ob-bar{left:auto;right:calc(8px + var(--sr));width:min(400px,52vw);padding:10px 12px}#obDesc{display:none}}
 /* ---------- écran d'accueil ---------- */
 #welcome{position:fixed;inset:0;z-index:200;background:linear-gradient(180deg,#03050d,#070b1a 55%,#0c1226);display:flex;justify-content:center;
   padding:calc(12px + var(--st)) calc(14px + var(--sr)) calc(14px + var(--sb)) calc(14px + var(--sl));overflow-y:auto;-webkit-overflow-scrolling:touch;
@@ -627,6 +684,16 @@ body.passmode .lbl.sat.minor,body.passmode .lbl.hour{display:none!important}
 <div class="phasebar glass"><span id="phaseDot"></span><span id="phase">—</span><span class="sep">|</span><span class="v" id="phaseV">hauteur <b id="alt">—</b></span><span id="moonBit" hidden><span class="sep">|</span> <span class="v" id="moonBitT"></span></span></div>
 
 <div id="wxPill" class="glass" hidden><span id="wxIc"></span><b id="wxT"></b><span id="wxD"></span></div>
+<div id="obsLayer" aria-hidden="true"><div class="ob-obj" id="obObj"><img id="obImg" alt=""></div><div class="ob-ring" id="obRing"><span id="obName"></span></div><div class="ob-arrow" id="obArrow"><i></i><span id="obArrowT"></span></div></div>
+<div id="obsMode" hidden>
+  <div class="ob-top glass"><img id="obThumb" alt=""><div class="ob-tt"><b id="obTitle">—</b><small id="obWhere">—</small></div><button id="obClose" aria-label="Quitter">✕</button></div>
+  <div class="ob-bar glass">
+    <div class="ob-badges"><span class="ob-how" id="obHow"></span><span class="ob-q" id="obQ"></span></div>
+    <p id="obDesc"></p>
+    <div class="ob-when" id="obWhen"></div>
+    <div class="ob-ctl"><button id="obNow" aria-pressed="true">Maintenant</button><button id="obBest" aria-pressed="false">Meilleur moment</button><button id="obAim" aria-pressed="false"><i data-ic="phone"></i>Viser</button></div>
+  </div>
+</div>
 <div id="orientBar" class="glass" hidden><span class="dotlive"></span><span id="orientTxt">Suivi réaliste</span><button id="orientSun" aria-pressed="false" aria-label="Éteindre le Soleil" title="Éteindre le Soleil" data-ic="sunoff"></button><button id="orientCal">Caler</button><button id="orientOff" aria-label="Arrêter le suivi réaliste" data-ic="close"></button></div>
 <div id="aim" hidden></div>
 
@@ -644,6 +711,7 @@ body.passmode .lbl.sat.minor,body.passmode .lbl.hour{display:none!important}
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7" r="3.1" fill="currentColor"/><path d="M12 .9v1.3M12 11.8v1.3M5.9 7h1.3M16.8 7h1.3M7.7 2.7l.9.9M15.4 10.4l.9.9M7.7 11.3l.9-.9M15.4 3.6l.9-.9"/><path d="M12 23v-7M8.6 19.2L12 15.8l3.4 3.4" stroke-width="2.3"/></svg>
   </button>
   <button id="btnSystem" class="tool glass" aria-pressed="false" aria-label="Système solaire" title="Système solaire" data-ic="system"></button>
+  <button id="btnDeep" class="tool glass" aria-label="À observer : galaxies, nébuleuses, étoiles filantes" title="À observer" data-ic="galaxy"></button>
   <button id="btnMore" class="tool glass" aria-expanded="false" aria-label="Menu" title="Menu"></button>
   <div class="mcard glass" id="menuCard">
     <div class="mhead no-moon">Viser</div>
@@ -766,7 +834,7 @@ body.passmode .lbl.sat.minor,body.passmode .lbl.hour{display:none!important}
     <section class="moononly"><h4>Phases à venir</h4><div class="tl" id="tlPhases"></div></section>
     <section class="moononly"><h4>Distance et taille</h4><div class="tl" id="tlDist"></div></section>
     <section class="moononly"><h4>Lunaison</h4><div class="tl" id="tlLun"></div></section>
-    <p class="note"><span class="sunonly">Heures calculées pour un horizon dégagé, en heure locale du lieu.<br></span><span class="moononly">Heures en heure locale du lieu, pour un horizon dégagé.<br></span>Sun Visualizer · version 24<br>Carte de la Lune : NASA / LRO</p>
+    <p class="note"><span class="sunonly">Heures calculées pour un horizon dégagé, en heure locale du lieu.<br></span><span class="moononly">Heures en heure locale du lieu, pour un horizon dégagé.<br></span>Sun Visualizer · version 25<br>Carte de la Lune : NASA / LRO</p>
   </div>
 </div>
 
@@ -812,6 +880,16 @@ body.passmode .lbl.sat.minor,body.passmode .lbl.hour{display:none!important}
     <p class="passnote">Visibles à l’œil nu : l’ISS brille comme une étoile très brillante qui traverse le ciel en quelques minutes, sans clignoter. Orbites : CelesTrak.</p>
   </div>
 </div>
+<div id="deepSheet" class="sheetwrap" hidden>
+  <div class="sheet">
+    <div class="grab" role="button" aria-label="Fermer"></div>
+    <header><h2><i data-ic="galaxy"></i>À observer</h2><button class="close" aria-label="Fermer" data-ic="close"></button></header>
+    <p class="passintro" id="deepIntro"></p>
+    <div class="dchips" id="deepChips" role="group" aria-label="Filtrer"></div>
+    <div class="dlist" id="deepList"></div>
+    <p class="passnote">Touche un objet : l’app te montre où il se trouve dans le ciel, en mode nuit. Notes calculées pour un ciel dégagé, loin des lumières de la ville.</p>
+  </div>
+</div>
 <div id="setSheet" class="sheetwrap" hidden>
   <div class="sheet">
     <div class="grab" role="button" aria-label="Fermer"></div>
@@ -835,6 +913,6 @@ body.passmode .lbl.sat.minor,body.passmode .lbl.hour{display:none!important}
 
 <div id="fatal" hidden><div><h2><i data-ic="sun"></i> Sun Visualizer</h2><p>Ton navigateur ne prend pas en charge l'affichage 3D (WebGL 2). Essaie avec Safari ou Chrome à jour.</p></div></div>
 
-<script type="module" src="app.js?v=24"></script>
+<script type="module" src="app.js?v=25"></script>
 </body>
 </html>

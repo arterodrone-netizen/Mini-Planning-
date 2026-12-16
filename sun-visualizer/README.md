@@ -50,6 +50,14 @@ supposé parfaitement dégagé : pas de nuages ni de pollution.
 - Flèches de date : la date et le ciel suivent immédiatement ; le calcul complet de la journée attend la fin des appuis. Décalages horaires mémorisés (Intl est lent sur Safari).
 - Nuages : recalculés seulement si le ciel change vraiment ; l'affinage à l'arrêt attend qu'on ne touche plus l'écran et se fait par petites images (1/9 ou 1/16 des points) recopiées dans l'image finale, au lieu d'un motif en damier qui coûtait une image entière à chaque passe ; calcul léger pendant le mouvement.
 
+## Version 25 (À observer : galaxies et phénomènes du ciel)
+
+- Nouveau bouton galaxie dans la colonne de droite, sous le système solaire : la fenêtre « À observer » liste ce qu'on peut voir depuis le lieu choisi les 7 prochaines nuits.
+  - Galaxies (Andromède, Triangle, Bode, Cigare, Tourbillon, Moulinet, Sombrero, Nuages de Magellan), nébuleuses (Orion, Lagune, Carène, Anneau, Haltère), amas (Pléiades, Ruche, Double amas de Persée, Hercule, Oméga du Centaure), centre de la Voie lactée.
+  - Pluies d'étoiles filantes actives ou dont le pic arrive dans les 3 semaines (Quadrantides, Lyrides, Êta Aquarides, Perséides, Orionides, Léonides, Géminides, Ursides).
+  - Pour chaque objet : œil nu, jumelles ou télescope, la note de la nuit (selon la hauteur, l'obscurité et la Lune), le meilleur moment, et 7 petites barres pour les nuits à venir. Filtres par catégorie.
+- Toucher un objet ouvre le mode « Observer » : vue Champ en mode nuit permanent, l'objet dessiné à sa vraie place et dans le bon sens, entouré d'un cercle, et une flèche au bord de l'écran quand il est hors champ. Sur téléphone, le suivi réaliste s'active pour viser avec le téléphone. Boutons « Maintenant » et « meilleur moment ».
+
 ## Version 24 (écran d'accueil)
 
 - Au démarrage, un écran d'accueil sans paysage donne les heures du jour pour le lieu choisi :

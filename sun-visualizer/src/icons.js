@@ -58,6 +58,8 @@ export const ICONS = {
   weather: svg(`<circle cx="9" cy="8.5" r="3.2" fill="${GOLD}" stroke="none"/><path d="M8.5 17.5h8a3.3 3.3 0 0 0 .4-6.57A4.6 4.6 0 0 0 8.6 10a3.8 3.8 0 0 0-.1 7.5z" fill="#1b2236" fill-opacity=".6"/><path d="M10 20.3l-.6 1.4M13.5 20.3l-.6 1.4" stroke="#7fb0ff"/>`),
   // satellite
   sat: svg(`<rect x="9.6" y="9.6" width="4.8" height="4.8" rx="1" transform="rotate(45 12 12)" fill="${GOLD}" stroke="none"/><path d="M8.2 8.2L4.6 4.6M15.8 15.8l3.6 3.6"/><rect x="1.6" y="5.6" width="6" height="3" rx=".6" transform="rotate(-45 4.6 7.1)"/><rect x="16.4" y="15.4" width="6" height="3" rx=".6" transform="rotate(-45 19.4 16.9)"/><path d="M16 4.5a3.5 3.5 0 0 1 3.5 3.5M16 1.8A6.2 6.2 0 0 1 22.2 8" stroke-opacity=".6"/>`),
+  // galaxie : spirale, cœur doré
+  galaxy: svg(`<ellipse cx="12" cy="12" rx="10" ry="4.6" transform="rotate(-28 12 12)" stroke-opacity=".45" stroke-width="1.3"/><path d="M12 12c2.6-.4 3.6-2.8 2-4.6-1.9-2.2-6.3-1.6-7.6 1.7M12 12c-2.6.4-3.6 2.8-2 4.6 1.9 2.2 6.3 1.6 7.6-1.7" stroke-width="1.6"/><circle cx="12" cy="12" r="2.2" fill="${GOLD}" stroke="none"/><circle cx="19.6" cy="5" r=".9" fill="currentColor" stroke="none"/><circle cx="4.6" cy="18.8" r=".8" fill="currentColor" stroke="none"/>`),
   // passages : satellite et arc
   pass: svg(`<path d="M3 19C5 10 9 6.5 12 6.5S19 10 21 19" stroke-dasharray="2 2.6" stroke-opacity=".7"/><circle cx="16.3" cy="9" r="2.1" fill="${GOLD}" stroke="none"/><path d="M2.5 19.5h19" stroke-opacity=".5"/>`),
 };

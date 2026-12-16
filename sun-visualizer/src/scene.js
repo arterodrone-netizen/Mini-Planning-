@@ -2645,6 +2645,12 @@ export class SkyScene {
     return out;
   }
 
+  // Direction d'un point céleste dans le repère de la caméra (x droite, y haut, z vers l'arrière)
+  skyDirCamera(altDeg, azDeg) {
+    const v = dirFromAltAz(altDeg, azDeg).applyQuaternion(this.camera.quaternion.clone().invert());
+    return { x: v.x, y: v.y, z: v.z };
+  }
+
   // Position écran (0..1) d'un point céleste
   skyPointScreen(altDeg, azDeg, radiusFactor = 0.97) {
     const p = dirFromAltAz(altDeg, azDeg).multiplyScalar(R * radiusFactor).add(this.sky.position);

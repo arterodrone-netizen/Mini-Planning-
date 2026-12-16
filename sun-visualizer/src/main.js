@@ -24,6 +24,7 @@ import { initWeather, wxClouds, wxEffects, wxText } from './weather.js';
 import { initWxFx } from './wxfx.js';
 import { initSats, ISS } from './sats.js';
 import { initWelcome } from './welcome.js';
+import { planNights, objectImage, where, nextRise, TYPE_NAMES, HOW_NAMES, QUALITY } from './deepsky.js';
 
 const $ = (s) => document.querySelector(s);
 const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -547,6 +548,7 @@ function placeLabels() {
     } else if (gs.x > -0.05 && gs.x < 1.05 && gs.y > 0) put(Math.min(0.78, Math.max(0.22, gs.x)), gs.y + 0.045, `Soleil · ${deg}° sous l’horizon<small>${e}</small>`, 'ghost', true);
   }
   for (let i = n; i < labelPool.length; i++) labelPool[i].style.display = 'none';
+  obsPlace();
   labelLayer.style.setProperty('--constA', cur ? Math.max(0, Math.min(1, (cur.lim - 2.2) / 2)) : 0);
 }
 
@@ -1304,6 +1306,239 @@ function tweenLook(to) {
 }
 // toucher le ciel pour regarder ailleurs arrête le suivi
 canvas.addEventListener('pointerdown', () => { if (PM && PM.follow) { PM.follow = false; $('#pmFollow').setAttribute('aria-pressed', 'false'); } });
+
+// ---------- À observer : galaxies, nébuleuses, amas, Voie lactée, étoiles filantes ----------
+const deepWrap = $('#deepSheet'), deepSh = $('#deepSheet .sheet');
+let deepPlan = null, deepKey = '', deepFilter = 'all', deepShown = [];
+const DCHIPS = [['all', 'Tout'], ['gal', 'Galaxies'], ['neb', 'Nébuleuses'], ['amas', 'Amas'], ['vl', 'Voie lactée'], ['filante', 'Étoiles filantes']];
+const QCOL = { 3: '#7ee2a0', 2: '#bfe07e', 1: '#ffd27a', 0: '#ff9b7a', '-1': 'rgba(255,255,255,.16)' };
+const DAY1 = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
+const DIRL = ['au nord', 'au nord-est', 'à l’est', 'au sud-est', 'au sud', 'au sud-ouest', 'à l’ouest', 'au nord-ouest'];
+const dirLong = (az) => DIRL[Math.round((((az % 360) + 360) % 360) / 45) % 8];
+function nightText(n) {
+  const p = localParts(n.t);
+  return { day: dayLabel(p, localParts(Date.now())), time: fmtMin(p.min) };
+}
+function peakText(o) {
+  const d = o.peakDay;
+  return d === 0 ? 'Pic cette nuit' : d === 1 ? 'Pic demain' : d > 1 ? `Pic dans ${d} jours` : d === -1 ? 'Pic hier' : `Pic il y a ${-d} jours`;
+}
+function deepCard(o, i, top) {
+  const q = QUALITY(o.tonight.f), qb = QUALITY(o.best.f);
+  let wh;
+  if (q.k >= 0) { const w = nightText(o.tonight); wh = `<span>${w.day} <b>${w.time}</b></span>`; }
+  else if (qb.k >= 0) { const w = nightText(o.best); wh = `<span>${w.day} <b>${w.time}</b></span>`; }
+  else wh = 'Trop bas ces prochaines nuits';
+  const sub = o.type === 'filante' ? `${peakText(o)} · jusqu’à ${o.zhr}/h` : `${TYPE_NAMES[o.type]} · ${o.con}`;
+  const bars = o.nights.map((n) => { const k = QUALITY(n.f).k; return `<i style="--v:${Math.max(0, Math.min(1, n.f)).toFixed(2)};--c:${QCOL[k]}">${DAY1[new Date(Date.UTC(n.y, n.m - 1, n.d)).getUTCDay()]}</i>`; }).join('');
+  return `<button class="dcard${top ? ' dtop' : ''}" data-i="${i}"><span class="th" style="background-image:url(${objectImage(o, 128)})"></span><span class="tx"><b>${o.name}</b><small>${sub}</small><span class="wh"><span class="dhow h${o.how}">${HOW_NAMES[o.how]}</span>${wh}</span></span><span class="dq"><em class="k${q.k}">${q.k >= 0 ? q.w : 'Pas ce soir'}</em><span class="dbars">${bars}</span></span></button>`;
+}
+function ensureDeepPlan() {
+  const key = state.place.lat + ',' + state.place.lon + '/' + Math.floor(Date.now() / 1800000);
+  if (key !== deepKey || !deepPlan) { deepPlan = planNights(state.place); deepKey = key; }
+}
+// préparé en arrière-plan après le démarrage : la fenêtre s'ouvre tout de suite
+setTimeout(() => (window.requestIdleCallback || ((f) => setTimeout(f, 50)))(() => {
+  try { ensureDeepPlan(); for (const o of deepPlan.items) if (o.visible) objectImage(o, 128); } catch (e) { /* rien */ }
+}), 6000);
+function renderDeep() {
+  ensureDeepPlan();
+  $('#deepIntro').textContent = 'Depuis ' + state.place.name + ' · ces 7 prochaines nuits';
+  const types = new Set(deepPlan.items.filter((o) => o.visible).map((o) => o.type));
+  if (deepFilter !== 'all' && !types.has(deepFilter)) deepFilter = 'all';
+  $('#deepChips').innerHTML = DCHIPS.filter(([k]) => k === 'all' || types.has(k)).map(([k, n]) => `<button data-f="${k}" aria-pressed="${deepFilter === k}">${n}</button>`).join('');
+  const list = deepPlan.items.filter((o) => deepFilter === 'all' || o.type === deepFilter);
+  deepShown = list.filter((o) => o.visible);
+  const hid = list.filter((o) => !o.visible);
+  let html = deepShown.map((o, i) => deepCard(o, i, i === 0 && o.tonight.f > 0.5)).join('');
+  if (!deepShown.length) html = '<div class="passempty">Rien de visible d’ici ces prochaines nuits dans cette catégorie.</div>';
+  if (hid.length) html += `<div class="dsec">Pas visibles d’ici ces prochaines nuits</div><div class="dhidden">${hid.map((o) => o.name).join(' · ')}</div>`;
+  $('#deepList').innerHTML = html;
+}
+function openDeep() {
+  setMenu(false);
+  renderDeep();
+  deepSh.scrollTop = 0;
+  showSheet(deepWrap);
+}
+function closeDeep() { hideSheet(deepWrap, deepSh); }
+$('#btnDeep').onclick = openDeep;
+$('#deepSheet .close').onclick = closeDeep;
+deepWrap.addEventListener('click', (e) => { if (e.target === deepWrap) closeDeep(); });
+attachSheetDrag(deepWrap, deepSh, [$('#deepSheet .grab'), $('#deepSheet header')], closeDeep);
+$('#deepChips').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b || b.dataset.f === deepFilter) return;
+  deepFilter = b.dataset.f;
+  renderDeep();
+});
+$('#deepList').addEventListener('click', (e) => {
+  const b = e.target.closest('.dcard');
+  if (!b) return;
+  const o = deepShown[+b.dataset.i];
+  if (o) enterObs(o);
+});
+
+// ---------- Mode « Observer » : le ciel de nuit, et l'objet montré du doigt ----------
+let OB = null;
+const obEl = $('#obsMode');
+function obTarget() { return OB.o.tonight.f > 0.05 ? OB.o.tonight : OB.o.best; }
+function obSetTime(t) {
+  const p = localParts(t);
+  state.minutes = p.min + p.sec / 60;
+  if (p.m !== state.month || p.d !== state.day) setDate(p.m, p.d, true); else needUpdate = true;
+}
+// la vue se tourne doucement vers l'objet (sauf si c'est le téléphone qui vise)
+function obLook() {
+  if (!OB || sky.sensorMode) return;
+  const h = where(OB.o, curUtc(), state.place);
+  const big = OB.o.type === 'vl' || OB.o.type === 'filante' || OB.o.size[0] > 300;
+  const to = { yaw: h.az, pitch: Math.max(8, Math.min(70, h.alt)), fov: big ? 85 : 62 };
+  const L = sky.look, from = { yaw: L.yaw, pitch: L.pitch, fov: L.fov }, t0 = performance.now();
+  const dy = ((to.yaw - from.yaw + 540) % 360) - 180;
+  const step = (now) => {
+    if (!OB || sky.sensorMode) return;
+    const k = Math.min(1, (now - t0) / 700), e = 1 - Math.pow(1 - k, 3);
+    L.yaw = (from.yaw + dy * e + 360) % 360; L.pitch = from.pitch + (to.pitch - from.pitch) * e; L.fov = from.fov + (to.fov - from.fov) * e;
+    dirty = true;
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+async function obSensor(on) {
+  if (!OB) return;
+  if (!on) { if (state.orient) stopOrient(); obSync(); obLook(); return; }
+  if (state.orient) return;
+  const r = await orient.start();
+  if (!OB) { if (r === 'ok' && !state.orient) orient.stop(); return; }
+  if (r !== 'ok') { toast(r === 'denied' ? 'Accès aux capteurs refusé : fais glisser le ciel pour regarder' : 'Ce téléphone ne donne pas son orientation : fais glisser le ciel'); obSync(); return; }
+  state.orient = true;
+  $('#btnOrient').setAttribute('aria-pressed', 'true');
+  applyOrientUI();
+  toast('Pointe ton téléphone vers la flèche');
+  obSync();
+}
+function enterObs(o) {
+  // l'iPhone ne donne ses capteurs qu'après un appui : on les demande tout de suite
+  const touch = matchMedia('(pointer: coarse)').matches;
+  const sensorP = touch && !state.orient ? orient.start() : null;
+  closeDeep();
+  if (PM) exitPass();
+  if (solar.on) exitSystem();
+  setMenu(false);
+  OB = { o, live: true, last: 0, lastSnap: performance.now(), prev: { month: state.month, day: state.day, minutes: state.minutes, view: state.view, look: { ...sky.look }, playing: state.playing, sunOff: state.sunOff, path: state.path, stars: state.stars, orient: !!state.orient } };
+  if (state.playing) togglePlay(false);
+  if (state.view !== 'field') setView('field');
+  state.sunOff = true; state.path = false; state.stars = true;
+  syncToggles();
+  snapNow();
+  document.body.classList.add('obsmode');
+  obEl.hidden = false;
+  const img = objectImage(o, 256);
+  $('#obImg').src = img; $('#obThumb').src = objectImage(o, 128);
+  $('#obTitle').textContent = o.name;
+  $('#obName').textContent = o.name;
+  $('#obHow').textContent = HOW_NAMES[o.how];
+  $('#obHow').className = 'ob-how dhow h' + o.how;
+  $('#obDesc').textContent = o.desc;
+  resize();
+  update();
+  obLook();
+  obSync();
+  if (sensorP) sensorP.then((r) => {
+    if (!OB) { if (r === 'ok' && !state.orient) orient.stop(); return; }
+    if (r === 'ok') { state.orient = true; $('#btnOrient').setAttribute('aria-pressed', 'true'); applyOrientUI(); toast('Pointe ton téléphone vers la flèche'); }
+    obSync();
+  });
+}
+function exitObs() {
+  if (!OB) return;
+  const P = OB.prev;
+  OB = null;
+  document.body.classList.remove('obsmode');
+  obEl.hidden = true;
+  if (state.orient && !P.orient) stopOrient();
+  state.sunOff = P.sunOff; state.path = P.path; state.stars = P.stars;
+  syncToggles();
+  state.minutes = P.minutes;
+  setDate(P.month, P.day, true);
+  if (state.view !== P.view) setView(P.view);
+  if (!sky.sensorMode) Object.assign(sky.look, P.look);
+  resize();
+  if (P.playing) togglePlay(true);
+  needUpdate = true; dirty = true;
+}
+function obSync() {
+  if (!OB) return;
+  const o = OB.o, u = curUtc(), h = where(o, u, state.place);
+  const tg = obTarget(), q = QUALITY(o.tonight.f);
+  if (h.alt > 0) $('#obWhere').textContent = `${dirLong(h.az).replace(/^(au|à l’) ?/, '').replace(/^./, (c) => c.toUpperCase())} · ${Math.round(h.alt)}° de haut`;
+  else { const r = nextRise(o, u, state.place); $('#obWhere').textContent = r ? 'Sous l’horizon · se lève vers ' + fmtMin(localParts(r).min) : 'Sous l’horizon'; }
+  $('#obQ').textContent = q.k >= 0 ? (o.type === 'filante' ? peakText(o) + ' · ' : '') + q.w + ' nuit ce soir' : 'Pas visible ce soir';
+  $('#obQ').style.color = QCOL[q.k];
+  const p = localParts(u), w = nightText(tg);
+  $('#obWhen').innerHTML = OB.live
+    ? `Maintenant · <b>${fmtMin(p.min)}</b> · meilleur moment : ${w.day.toLowerCase()} à <b>${w.time}</b>, ${dirLong(tg.az)}`
+    : `${w.day} · <b>${w.time}</b> · ${Math.round(tg.alt)}° de haut, ${dirLong(tg.az)}`;
+  $('#obNow').setAttribute('aria-pressed', String(OB.live));
+  $('#obBest').setAttribute('aria-pressed', String(!OB.live));
+  $('#obBest').textContent = w.time;
+  $('#obAim').setAttribute('aria-pressed', String(!!sky.sensorMode));
+}
+$('#obClose').onclick = exitObs;
+$('#obNow').onclick = () => { if (!OB) return; OB.live = true; snapNow(); OB.lastSnap = performance.now(); obSync(); obLook(); };
+$('#obBest').onclick = () => { if (!OB) return; OB.live = false; obSetTime(obTarget().t); update(); obSync(); obLook(); };
+$('#obAim').onclick = () => obSensor(!sky.sensorMode);
+function obsStep(now) {
+  if (!OB) return;
+  if (OB.live && now - OB.lastSnap > 15000) { OB.lastSnap = now; snapNow(); }
+  if (now - OB.last > 1000) { OB.last = now; obSync(); }
+}
+// l'image de l'objet, à sa vraie place et dans le bon sens ; une flèche s'il est hors de l'écran
+function obsPlace() {
+  if (!OB || !cur) return;
+  const o = OB.o, lat = state.place.lat, W = canvas.clientWidth, H = canvas.clientHeight;
+  const hz = (ra, dec) => equToHorizontal(ra, dec, cur.lst, lat);
+  const h = hz(o.ra, o.dec);
+  const cam = sky.skyDirCamera(h.alt, h.az);
+  const p = sky.skyPointScreen(h.alt, h.az, 0.97);
+  const objEl = $('#obObj'), ring = $('#obRing'), arrow = $('#obArrow');
+  const topY = 70, botY = H - ($('.ob-bar').offsetHeight || 200) - 24;
+  const onScreen = cam.z < 0 && p.x > 0.02 && p.x < 0.98 && p.y * H > topY && p.y * H < botY;
+  if (cam.z < 0 && p.visible) {
+    const dd = 0.5;
+    const qn = hz(o.ra, Math.min(89.9, o.dec + dd)), qe = hz(o.ra + dd / Math.max(0.05, Math.cos(o.dec * D2R)), o.dec);
+    const pn = sky.skyPointScreen(qn.alt, qn.az, 0.97), pe = sky.skyPointScreen(qe.alt, qe.az, 0.97);
+    const N = [(pn.x - p.x) * W, (pn.y - p.y) * H], E = [(pe.x - p.x) * W, (pe.y - p.y) * H];
+    const ln = Math.hypot(N[0], N[1]) || 1, le = Math.hypot(E[0], E[1]) || 1;
+    const pxDeg = ln / dd;
+    const minPx = o.type === 'filante' ? Math.min(W, H) * 0.55 : o.type === 'vl' ? Math.min(W, H) * 0.7 : 96;
+    const disp = Math.min(Math.max(W, H) * 1.2, Math.max(minPx, (o.size[0] / 60) * pxDeg));
+    const s = disp / 100;
+    const x = p.x * W, y = p.y * H;
+    objEl.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) matrix(${(E[0] / le * s).toFixed(4)},${(E[1] / le * s).toFixed(4)},${(-N[0] / ln * s).toFixed(4)},${(-N[1] / ln * s).toFixed(4)},0,0) translate(-50px,-50px)`;
+    objEl.style.opacity = h.alt > 0 ? '0.95' : '0.3';
+    objEl.style.display = '';
+    const r = Math.max(34, Math.min(disp * (o.type === 'filante' || o.type === 'vl' ? 0.12 : 0.42), 120));
+    ring.style.setProperty('--r', r + 'px');
+    ring.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+    ring.style.display = '';
+    $('#obName').innerHTML = o.name + (h.alt <= 0 ? '<small>sous l’horizon</small>' : '');
+  } else { objEl.style.display = 'none'; ring.style.display = 'none'; }
+  if (onScreen) { arrow.style.display = 'none'; return; }
+  // flèche au bord de l'écran, dans la direction de l'objet
+  // derrière soi : la flèche indique de tourner à gauche ou à droite
+  let ax = cam.x, ay = -cam.y;
+  if (cam.z > 0) { ax = cam.x >= 0 ? 1 : -1; ay = -cam.y * 0.4; }
+  const a = Math.atan2(ay, ax);
+  const cx = W / 2, cy = (topY + botY) / 2, rx = W / 2 - 42, ry = Math.max(40, (botY - topY) / 2 - 40);
+  arrow.style.transform = `translate(${(cx + Math.cos(a) * rx).toFixed(1)}px,${(cy + Math.sin(a) * ry).toFixed(1)}px)`;
+  arrow.style.setProperty('--a', (a * 180 / Math.PI) + 'deg');
+  const horiz = Math.abs(Math.cos(a)) > 0.6;
+  const verb = sky.sensorMode ? 'Tourne-toi ' : 'Glisse ';
+  $('#obArrowT').textContent = horiz ? (sky.sensorMode ? verb : 'Plus ') + (Math.cos(a) > 0 ? 'à droite' : 'à gauche') : Math.sin(a) < 0 ? (sky.sensorMode ? 'Lève le téléphone' : 'Plus haut') : h.alt < 0 ? 'Sous l’horizon' : (sky.sensorMode ? 'Baisse le téléphone' : 'Plus bas');
+  arrow.style.display = '';
+}
 
 // ---------- Réglages ----------
 const setWrap = $('#setSheet'), setSh = $('#setSheet .sheet');
@@ -2193,6 +2428,7 @@ function frame(now) {
   if (solar.on) { solar.frame(dt); requestAnimationFrame(frame); return; } // la vue 3D est en pause
   stepTween(now);
   pmFrameStep(dt);
+  obsStep(now);
   if (sky.sensorMode) {
     const r = orient.read();
     if (r) {

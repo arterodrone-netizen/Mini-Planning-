@@ -50,6 +50,15 @@ supposé parfaitement dégagé : pas de nuages ni de pollution.
 - Flèches de date : la date et le ciel suivent immédiatement ; le calcul complet de la journée attend la fin des appuis. Décalages horaires mémorisés (Intl est lent sur Safari).
 - Nuages : recalculés seulement si le ciel change vraiment ; l'affinage à l'arrêt attend qu'on ne touche plus l'écran et se fait par petites images (1/9 ou 1/16 des points) recopiées dans l'image finale, au lieu d'un motif en damier qui coûtait une image entière à chaque passe ; calcul léger pendant le mouvement.
 
+## Version 20 (menu, météo, satellites)
+
+- Nouveau rangement : à droite seulement Soleil, Système solaire et Menu ☰. Le menu est une liste claire (Viser / Afficher / Réglages) avec des interrupteurs, et ne montre que les options utiles à la vue en cours.
+- Météo réaliste (vue Champ) : nuages bas, moyens et hauts, pluie, neige, orages et brouillard d'après les prévisions Open-Meteo de l'heure affichée (d'hier à +7 jours), avec une petite étiquette météo.
+- Satellites : l'ISS, Tiangong et Hubble avec leur nom, et ~150 satellites brillants (orbites CelesTrak, calcul SGP4), visibles quand ils sont éclairés et que le ciel est sombre. Trace du passage de l'ISS, et fenêtre « Passages de l'ISS » avec un bouton Voir.
+- « Éteindre le Soleil » (vue Champ et suivi réaliste) : le ciel de nuit apparaît en plein jour, le Soleil marqué par un disque doré.
+- À l'ouverture, la vue Champ regarde le sud (le nord dans l'hémisphère sud) ; plus de message « Glisse ».
+- Curseur de l'heure fluide même avec le panneau déplié ; trajectoire du Soleil bien droite à l'horizon.
+
 ## Version 19 (planètes, suivi réaliste)
 
 - Vue Champ et Dôme : les 5 planètes visibles à l'œil nu (Mercure, Vénus, Mars, Jupiter, Saturne) à leur vraie position, avec leur éclat et leur couleur réels, et leur nom en doré. Bouton « Planètes » dans le menu « + ».

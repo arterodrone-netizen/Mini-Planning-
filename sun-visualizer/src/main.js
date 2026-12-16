@@ -19,6 +19,9 @@ import { CITIES } from './cities.js';
 import { initSolar } from './solar.js';
 import { skyPlanets } from './planets.js';
 import { initOrientation } from './orient.js';
+import { initWeather, wxClouds, wxEffects, wxText } from './weather.js';
+import { initWxFx } from './wxfx.js';
+import { initSats, ISS } from './sats.js';
 
 const $ = (s) => document.querySelector(s);
 const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -31,7 +34,7 @@ const YEAR = new Date().getFullYear();
 const state = {
   place: { name: 'Paris', detail: 'Île-de-France, France', lat: 48.8566, lon: 2.3522, tz: 'Europe/Paris' },
   month: 1, day: 1, minutes: 720,
-  view: 'field', stars: true, lines: true, path: true, planets: true,
+  view: 'field', stars: true, lines: true, path: true, planets: true, sats: false, wx: false, sunOff: false,
   playing: false, speed: 0,
   clouds: {}, cloudAmt: 0.5,
   ghost: true, nightPath: true, biomeOn: false, cloudQ: 'normal',
@@ -54,7 +57,7 @@ function load() {
       const place = { name: String(s.place.name || 'Lieu'), detail: String(s.place.detail || ''), lat: Math.max(-90, Math.min(90, s.place.lat)), lon: ((s.place.lon + 180) % 360 + 360) % 360 - 180, tz };
       const clouds = {};
       if (s.clouds && typeof s.clouds === 'object' && !Array.isArray(s.clouds)) for (const c of CLOUD_ALL) if (s.clouds[c.id] === true) clouds[c.id] = true;
-      Object.assign(state, { place, view: ['field', 'dome', 'moon'].includes(s.view) ? s.view : 'field', stars: s.stars !== false, lines: s.lines !== false, path: s.path !== false, speed: Number.isInteger(s.speed) && s.speed >= 0 && s.speed < SPEEDS.length ? s.speed : 0, moonTint: s.moonTint === true, clouds, cloudAmt: Number.isFinite(s.cloudAmt) ? Math.max(0, Math.min(1, s.cloudAmt)) : 0.5, ghost: s.ghost !== false, nightPath: s.nightPath !== false, biomeOn: s.biomeOn === true, planets: s.planets !== false, cloudQ: ['eco', 'normal', 'high'].includes(s.cloudQ) ? s.cloudQ : 'normal' });
+      Object.assign(state, { place, view: ['field', 'dome', 'moon'].includes(s.view) ? s.view : 'field', stars: s.stars !== false, lines: s.lines !== false, path: s.path !== false, speed: Number.isInteger(s.speed) && s.speed >= 0 && s.speed < SPEEDS.length ? s.speed : 0, moonTint: s.moonTint === true, clouds, cloudAmt: Number.isFinite(s.cloudAmt) ? Math.max(0, Math.min(1, s.cloudAmt)) : 0.5, ghost: s.ghost !== false, nightPath: s.nightPath !== false, biomeOn: s.biomeOn === true, planets: s.planets !== false, sats: s.sats === true, wx: s.wx === true, cloudQ: ['eco', 'normal', 'high'].includes(s.cloudQ) ? s.cloudQ : 'normal' });
     }
   } catch (e) { /* rien */ }
   const n = nowInPlace();
@@ -62,11 +65,56 @@ function load() {
 }
 function save() {
   try {
-    localStorage.setItem(STORE, JSON.stringify({ place: state.place, view: state.view, stars: state.stars, lines: state.lines, path: state.path, speed: state.speed, moonTint: !!state.moonTint, clouds: state.clouds, cloudAmt: state.cloudAmt, ghost: state.ghost, nightPath: state.nightPath, biomeOn: state.biomeOn, cloudQ: state.cloudQ, planets: state.planets }));
+    localStorage.setItem(STORE, JSON.stringify({ place: state.place, view: state.view, stars: state.stars, lines: state.lines, path: state.path, speed: state.speed, moonTint: !!state.moonTint, clouds: state.clouds, cloudAmt: state.cloudAmt, ghost: state.ghost, nightPath: state.nightPath, biomeOn: state.biomeOn, cloudQ: state.cloudQ, planets: state.planets, sats: !!state.sats, wx: !!state.wx }));
   } catch (e) { /* rien */ }
 }
 
 const daysIn = (m) => new Date(Date.UTC(YEAR, m, 0)).getUTCDate();
+
+// ---------- Météo réaliste ----------
+const weather = initWeather({ onData: () => { needUpdate = true; if (typeof syncWxRow === 'function') syncWxRow(); } });
+const wxFx = initWxFx($('#wxFx'));
+let wxLoading = false;
+async function loadWeather(force) {
+  if (!state.wx) return;
+  wxLoading = true; syncWxRow();
+  const r = await weather.load(state.place.lat, state.place.lon, force);
+  wxLoading = false; syncWxRow();
+  needUpdate = true;
+  if (r === 'error' && !weather.hasFor(state.place.lat, state.place.lon) && state.wx) toast('Météo indisponible : pas de connexion');
+}
+function syncWxRow() {
+  const el = $('#wxSub');
+  if (!el) return;
+  let t = '';
+  if (!state.wx) t = 'Nuages, pluie et neige du lieu';
+  else if (wxLoading && !weather.hasFor(state.place.lat, state.place.lon)) t = 'Chargement…';
+  else if (!weather.hasFor(state.place.lat, state.place.lon)) t = 'Hors connexion';
+  else if (cur && cur.wx && cur.wx.outside) t = 'Pas de prévision pour cette date';
+  else {
+    const m = Math.round((Date.now() - weather.fetched) / 60000);
+    t = 'Open-Meteo · ' + (m < 2 ? 'à l’instant' : m < 60 ? 'il y a ' + m + ' min' : 'il y a ' + Math.round(m / 60) + ' h');
+  }
+  el.textContent = t;
+}
+let lastWxPill = '';
+function updateWxUI(w, useWx) {
+  const pill = $('#wxPill');
+  let key = '';
+  if (useWx) {
+    if (!w) key = weather.hasFor(state.place.lat, state.place.lon) ? '' : (wxLoading ? '⏳||Météo…' : '');
+    else if (w.outside) key = '📅||Pas de prévision ce jour-là';
+    else { const t = wxText(w, cur && cur.alt < -6); key = t.icon + '|' + t.temp + '°|' + t.desc; }
+  }
+  if (key === lastWxPill) return;
+  lastWxPill = key;
+  pill.hidden = !key;
+  document.body.classList.toggle('wxshow', !!key);
+  if (key) {
+    const [a, b, c] = key.split('|');
+    $('#wxIc').textContent = a; $('#wxT').textContent = b; $('#wxD').textContent = c;
+  }
+}
 
 // ---------- Scène ----------
 const canvas = $('#scene');
@@ -159,7 +207,10 @@ function recomputeDay() {
 function update() {
   const utc = localToUtc(YEAR, state.month, state.day, state.minutes, state.place.tz, Math.round(state.place.lon / 15) * 60);
   const s = sunHorizontal(utc, state.place.lat, state.place.lon);
-  const ss = skyState(s.alt);
+  // « Éteindre le Soleil » (vue Champ) : le ciel est éclairé comme en pleine nuit, le Soleil garde sa vraie place
+  const sunOff = !!state.sunOff && state.view === 'field';
+  const la = sunOff ? Math.min(s.alt, -24) : s.alt;
+  const ss = skyState(la);
   // la Lune : position, phase et clair de Lune
   const mp = moonHorizontal(utc, state.place.lat, state.place.lon);
   const pole = eclipticPoleHorizontal(utc, state.place.lat, state.place.lon);
@@ -170,7 +221,7 @@ function update() {
     moonL = irr * ms.skyL;
     ml = ms.light;
   }
-  const ex = moonL > 0 ? exposureFor(s.alt, moonL, ss.sunL) : ss;
+  const ex = moonL > 0 ? exposureFor(la, moonL, ss.sunL) : ss;
   const { exposure, La } = ex;
   const lim = limitingMag(La);
   const moon = {
@@ -183,16 +234,38 @@ function update() {
   };
   sky.moonTint = !!state.moonTint;
   const doy = Math.round((Date.UTC(YEAR, state.month - 1, state.day) - Date.UTC(YEAR, 0, 1)) / 86400000);
-  sky.setClouds(state.clouds, state.cloudAmt, doy * 1440 + state.minutes);
+  // météo réaliste (vue Champ) : les nuages et les effets suivent les prévisions de l'heure affichée
+  const useWx = !!state.wx && state.view === 'field';
+  const wxw = useWx ? weather.at(utc, state.place.lat, state.place.lon) : null;
+  if (useWx) {
+    const wc = wxClouds(wxw);
+    sky.setClouds(wc.sel, 0.5, doy * 1440 + state.minutes, wc.amts);
+  } else sky.setClouds(state.clouds, state.cloudAmt, doy * 1440 + state.minutes);
   // planètes : positions vues de la Terre, et hauteur / direction pour leurs noms
   const pl = skyPlanets(utc);
   sky.setPlanets(pl);
   for (const q of pl) Object.assign(q, equToHorizontal(q.ra, q.dec, s.lst, state.place.lat));
-  sky.setSky({ sunAlt: s.alt, sunAz: s.az, lst: s.lst, lat: state.place.lat, exposure, La, light: ss.light, limMag: lim, starsOn: state.stars, linesOn: state.lines && state.stars, planetsOn: state.planets !== false, moon });
+  sky.setSky({ sunAlt: la, sunAz: s.az, lst: s.lst, lat: state.place.lat, exposure, La, light: ss.light, limMag: lim, starsOn: state.stars, linesOn: state.lines && state.stars, planetsOn: state.planets !== false, moon });
   sky.pathOn = state.path;
-  sky.ghostOn = state.ghost;
+  sky.ghostOn = state.ghost && !sunOff;
   sky.nightPathOn = state.nightPath;
-  cur = { ...s, lim, moon: mp, pole, planets: pl };
+  cur = { ...s, lim, moon: mp, pole, planets: pl, sunOff, wx: wxw, satLabels: cur ? cur.satLabels : null };
+  satNext = 0; // les satellites suivent tout de suite l'heure affichée
+  // pluie, neige, brouillard
+  const fx = useWx ? wxEffects(wxw) : null;
+  if (fx) {
+    fx.wind = wxw && !wxw.outside ? wxw.wind : 0;
+    fx.dim = la > 0 ? 1 : la > -8 ? 0.75 : 0.45;
+    fx.look = sky.look.pitch;
+  }
+  wxFx.set(fx);
+  const fog = $('#wxFog');
+  if (fx && fx.fog > 0.02) {
+    const fc = sky.fog.color, g = (v) => Math.round(255 * Math.min(1, Math.pow(Math.max(0, v), 1 / 2.2)));
+    fog.style.background = `linear-gradient(to bottom, rgba(${g(fc.r)},${g(fc.g)},${g(fc.b)},${(fx.fog * 0.55).toFixed(3)}) 0%, rgba(${g(fc.r)},${g(fc.g)},${g(fc.b)},${(fx.fog * 0.95).toFixed(3)}) 55%, rgba(${g(fc.r)},${g(fc.g)},${g(fc.b)},${(fx.fog * 0.8).toFixed(3)}) 100%)`;
+    fog.hidden = false;
+  } else fog.hidden = true;
+  updateWxUI(wxw, useWx);
   updateLive();
   noonPass();
   dirty = true;
@@ -436,6 +509,18 @@ function placeLabels() {
       if (p.visible && p.x > 0.02 && p.x < 0.98 && p.y > 0.03 && p.y < 1) put(p.x, p.y - 14 / Math.max(1, canvas.clientHeight), q.name, 'planet');
     }
   }
+  // satellites nommés (ISS, Tiangong, Hubble)
+  if (cur && cur.satLabels && state.view !== 'moon') {
+    for (const q of cur.satLabels) {
+      const p = sky.skyPointScreen(q.alt, q.az, 0.98);
+      if (p.visible && p.x > 0.02 && p.x < 0.98 && p.y > 0.03 && p.y < 1) put(p.x, p.y - 14 / Math.max(1, canvas.clientHeight), q.off ? q.name + ' · ' + q.why : q.name, q.off ? 'sat off' : 'sat');
+    }
+  }
+  // Soleil éteint : un petit disque doré marque sa vraie place
+  if (cur && cur.sunOff && cur.alt > -1) {
+    const p = sky.skyPointScreen(cur.alt, cur.az, 0.985);
+    if (p.visible && p.x > -0.05 && p.x < 1.05 && p.y > -0.05 && p.y < 1.05) put(p.x, p.y, '<i></i><span>Soleil</span>', 'sunoff', true);
+  }
   // étiquette du Soleil fantôme (en bas de l'écran s'il est très bas)
   const gs = sky.ghostScreen && sky.ghostScreen();
   if (gs && gs.front && cur) {
@@ -565,7 +650,8 @@ function lookAtMoon() {
   }
   dirty = true;
 }
-$('#btnMoon').onclick = lookAtMoon;
+$('#btnMoon').onclick = () => { setMenu(false); lookAtMoon(); };
+$('#mSun').onclick = () => { setMenu(false); lookAtSun(); };
 
 function hideHint() {
   const h = $('#hint');
@@ -662,31 +748,47 @@ function syncToggles() {
   $('#btnPlanets').setAttribute('aria-pressed', state.planets !== false);
   $('#btnTint').setAttribute('aria-pressed', !!state.moonTint);
   $('#btnLines').disabled = !state.stars;
+  $('#btnSats').setAttribute('aria-pressed', !!state.sats);
+  $('#btnSunOff').setAttribute('aria-pressed', !!state.sunOff);
+  $('#orientSun').setAttribute('aria-pressed', !!state.sunOff);
+  $('#btnWx').setAttribute('aria-pressed', !!state.wx);
+  document.body.classList.toggle('wx', !!state.wx);
   syncMoreDot();
 }
 $('#btnStars').onclick = () => { state.stars = !state.stars; syncToggles(); save(); update(); };
 $('#btnLines').onclick = () => { state.lines = !state.lines; syncToggles(); save(); update(); };
 $('#btnPath').onclick = () => { state.path = !state.path; syncToggles(); save(); update(); };
 $('#btnPlanets').onclick = () => { state.planets = !state.planets; syncToggles(); save(); update(); };
+// Soleil éteint : pas enregistré, il se rallume au prochain lancement
+function setSunOff(on) {
+  state.sunOff = on;
+  syncToggles();
+  update();
+  if (on && cur && cur.alt < -12) toast('Il fait déjà nuit : le ciel est le même');
+}
+$('#btnSunOff').onclick = () => setSunOff(!state.sunOff);
+$('#btnWx').onclick = () => {
+  state.wx = !state.wx;
+  save(); syncToggles(); syncWxRow();
+  if (state.wx) loadWeather(); else wxFx.set(null);
+  update();
+};
+$('#orientSun').onclick = () => setSunOff(!state.sunOff);
 // ---------- Menu « + » de la colonne de droite ----------
 const toolsEl = $('.tools'), btnMore = $('#btnMore');
-btnMore.innerHTML = ICONS.plus + '<span class="dot"></span>';
+btnMore.innerHTML = ICONS.menu + '<span class="dot"></span>';
 function setMenu(open) {
-  if (open) fitMenu();
+  if (open) { syncMenu(); $('#menuCard').scrollTop = 0; }
   toolsEl.classList.toggle('open', open);
   btnMore.setAttribute('aria-expanded', open);
-  btnMore.setAttribute('aria-label', open ? 'Fermer le menu' : 'Plus d’options');
+  btnMore.setAttribute('aria-label', open ? 'Fermer le menu' : 'Menu');
 }
-// menu trop long pour l'écran (il passerait sous le panneau) : on le range sur deux colonnes
-function fitMenu() {
-  const tm = $('#toolMore');
-  toolsEl.classList.remove('two');
-  if (getComputedStyle(tm).flexDirection !== 'column') return;
-  const k = [...tm.children].filter((e) => getComputedStyle(e).display !== 'none').length;
-  const top = btnMore.getBoundingClientRect().bottom + 8;
-  const panel = $('.panel').getBoundingClientRect().top;
-  const rows = Math.max(1, Math.floor((panel - 8 - top + 8) / 52));
-  if (k > rows) { toolsEl.classList.add('two'); toolsEl.style.setProperty('--mcols', Math.min(4, Math.ceil(k / rows))); }
+function syncMenu() {
+  syncToggles();
+  syncCloudBtn();
+  if (typeof syncWxRow === 'function') syncWxRow();
+  lastIcon = null;
+  requestAnimationFrame(updateMoonLive); // la petite Lune, une fois le menu affiché
 }
 btnMore.onclick = () => setMenu(!toolsEl.classList.contains('open'));
 // toucher ailleurs referme le menu (sauf dans les fenêtres ouvertes depuis le menu)
@@ -698,7 +800,7 @@ document.addEventListener('pointerdown', (e) => {
 // point doré : une option du menu n'est pas dans son état habituel
 function syncMoreDot() {
   const v = state.view;
-  const has = (v === 'field' && cloudsOn()) || (v !== 'moon' && (!state.path || !state.stars || (state.stars && !state.lines) || state.planets === false)) || !state.ghost || !state.nightPath;
+  const has = (v === 'field' && (cloudsOn() || state.sunOff || state.wx)) || (v !== 'moon' && state.sats) || (v !== 'moon' && (!state.path || !state.stars || (state.stars && !state.lines) || state.planets === false)) || !state.ghost || !state.nightPath;
   btnMore.classList.toggle('has', has);
 }
 
@@ -809,6 +911,152 @@ $('#orientCal').onclick = () => {
   toast('Calé sur ' + t.name + ' ✓');
 };
 
+// ---------- Satellites (ISS, Tiangong, Hubble et ~150 satellites brillants) ----------
+const sats = initSats({ onData: () => { satKey = ''; syncSatRow(); } });
+let satKey = '', satNext = 0, satShown = false, satPathCache = null, satLoading = false, satVisible = 0;
+function satUtcNow() {
+  const u = curUtc();
+  // en direct : à la seconde près (l'ISS parcourt 4° par seconde quand elle passe haut)
+  return !state.playing && !scrub && !tween && Math.abs(u - Date.now()) < 90000 ? Date.now() : u;
+}
+async function loadSats(force) {
+  satLoading = true; syncSatRow();
+  const r = await sats.load(force);
+  satLoading = false; syncSatRow();
+  if (r === 'error' && !sats.count && state.sats) toast('Satellites indisponibles : pas de connexion');
+}
+function syncSatRow() {
+  const el = $('#satSub');
+  if (!el) return;
+  let t;
+  if (!state.sats) t = 'ISS, Tiangong, Hubble…';
+  else if (!sats.count) t = satLoading ? 'Chargement…' : 'Hors connexion';
+  else if (!sats.knownAt(satUtcNow())) t = 'Positions inconnues à cette date';
+  else if (cur && !(cur.alt < -6 || cur.sunOff)) t = 'Visibles quand le ciel est sombre';
+  else t = satVisible ? satVisible + ' visible' + (satVisible > 1 ? 's' : '') + ' en ce moment' : 'Aucun visible en ce moment';
+  el.textContent = t;
+}
+function clearSats() {
+  if (!satShown) return;
+  sky.setSats([]); sky.setSatPath(null);
+  if (cur) cur.satLabels = null;
+  satShown = false; satPathCache = null; satVisible = 0;
+  dirty = true;
+}
+// appelée à chaque image : positions recalculées 15 fois par seconde
+function satTick(now) {
+  if (!state.sats || state.view === 'moon' || !cur || !sats.count) { clearSats(); return; }
+  if (now < satNext) return;
+  satNext = now + 66;
+  const utc = satUtcNow();
+  if (!sats.knownAt(utc)) { clearSats(); return; }
+  const place = state.place;
+  const dark = cur.alt < -6 || cur.sunOff;
+  const list = sats.observe(utc, place);
+  const draw = [], labels = [];
+  let iss = null, nv = 0;
+  for (const r of list) {
+    const vis = r.lit && dark && r.alt > 0.5 && r.mag <= cur.lim + (r.named ? 1 : 0.3);
+    if (vis) { draw.push(r); nv++; if (r.named) labels.push(r); }
+    else if (r.id === ISS && r.alt > 0) {
+      // l'ISS reste repérable même quand on ne peut pas la voir
+      draw.push({ alt: r.alt, az: r.az, mag: 0, show: 'ghost' });
+      labels.push({ ...r, off: true, why: !r.lit ? 'dans l’ombre' : 'invisible de jour' });
+    }
+    if (r.id === ISS) iss = r;
+  }
+  sky.setSats(draw);
+  // trace du passage de l'ISS
+  if (iss && iss.alt > 0) {
+    if (!satPathCache || utc < satPathCache.t0 - 20000 || utc > satPathCache.t1 + 20000) {
+      satPathCache = sats.passPath(ISS, utc, place);
+      sky.setSatPath(satPathCache && satPathCache.pts);
+    }
+  } else if (satPathCache) { satPathCache = null; sky.setSatPath(null); }
+  cur.satLabels = labels;
+  const k = draw.length ? 'on' : '';
+  if (draw.length || satShown) dirty = true;
+  satShown = !!k || !!satPathCache;
+  if (nv !== satVisible) { satVisible = nv; syncSatRow(); }
+}
+$('#btnSats').onclick = () => {
+  state.sats = !state.sats;
+  save(); syncToggles(); syncSatRow();
+  if (state.sats) loadSats(); else clearSats();
+};
+
+// fenêtre « Passages de l'ISS »
+const passWrap = $('#passSheet'), passSh = $('#passSheet .sheet');
+const DAYS_SHORT = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
+function localParts(t) {
+  const off = state.place.tz ? tzOffsetMinutes(state.place.tz, t) : Math.round(state.place.lon / 15) * 60;
+  const d = new Date(t + off * 60000);
+  return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate(), wd: d.getUTCDay(), min: d.getUTCHours() * 60 + d.getUTCMinutes(), sec: d.getUTCSeconds() };
+}
+function dayLabel(p, today) {
+  const a = Date.UTC(p.y, p.m - 1, p.d), b = Date.UTC(today.y, today.m - 1, today.d);
+  const k = Math.round((a - b) / 86400000);
+  const ev = p.min >= 17 * 60 ? 'Ce soir' : p.min < 5 * 60 ? 'Cette nuit' : 'Aujourd’hui';
+  if (k === 0) return ev;
+  if (k === 1) return p.min < 5 * 60 ? 'Cette nuit' : p.min >= 17 * 60 ? 'Demain soir' : 'Demain matin';
+  return DAYS_SHORT[p.wd].charAt(0).toUpperCase() + DAYS_SHORT[p.wd].slice(1) + ' ' + p.d + ' ' + MONTHS_SHORT[p.m - 1];
+}
+const brightWord = (m) => (m < -3 ? 'éclatante' : m < -2 ? 'très brillante' : m < -0.5 ? 'brillante' : 'discrète');
+const DIR8 = ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ouest', 'ouest', 'nord-ouest'];
+const dirShort = (az) => DIR8[Math.round((((az % 360) + 360) % 360) / 45) % 8].replace('-', '\u2011'); // trait d'union insécable
+const vowel = (n) => n[0] === 'e' || n[0] === 'o';
+const fromW = (az) => { const n = dirShort(az); return vowel(n) ? 'de l’' + n : 'du ' + n; };
+const toW = (az) => { const n = dirShort(az); return vowel(n) ? 'vers l’' + n : 'vers le ' + n; };
+let passData = [];
+function renderPasses() {
+  const list = $('#passList');
+  $('#passIntro').textContent = 'Depuis ' + state.place.name + ', ces 4 prochains jours';
+  if (!sats.count) { list.innerHTML = `<div class="passempty">${satLoading ? 'Chargement des orbites…' : 'Orbites indisponibles : vérifie la connexion'}</div>`; return; }
+  const from = Date.now() - 5 * 60000;
+  if (!sats.knownAt(from)) { list.innerHTML = '<div class="passempty">Orbites trop anciennes : connecte-toi pour les mettre à jour</div>'; return; }
+  passData = sats.passes(ISS, from, state.place, (u) => sunHorizontal(u, state.place.lat, state.place.lon).alt, 4);
+  if (!passData.length) { list.innerHTML = '<div class="passempty">Aucun passage visible ces 4 prochains jours.<br>L’ISS ne se voit que le soir ou le matin, quand elle est éclairée et que le ciel est sombre.</div>'; return; }
+  const today = localParts(Date.now());
+  const best = passData.reduce((a, b) => (b.mag < a.mag ? b : a), passData[0]);
+  list.innerHTML = passData.map((p, i) => {
+    const a = localParts(p.start), b = localParts(p.end);
+    const dur = Math.max(1, Math.round((p.end - p.start) / 60000));
+    return `<div class="pass${p === best ? ' best' : ''}"><div class="pt"><b>${dayLabel(a, today)} · <em>${fmtMin(a.min)}</em></b><small>${dur} min · monte à ${Math.round(p.maxAlt)}° · ${fromW(p.from)} ${toW(p.to)}<br>${brightWord(p.mag)} (${p.mag.toFixed(1).replace('.', ',').replace('-', '−')})${p === best ? ' · le plus beau' : ''}</small></div><button class="go" data-i="${i}">Voir</button></div>`;
+  }).join('');
+}
+function openPasses() {
+  setMenu(false);
+  renderPasses();
+  showSheet(passWrap);
+  if (!sats.count || Date.now() - sats.fetched > 12 * 3600000) loadSats().then(() => { if (!passWrap.hidden) renderPasses(); });
+}
+function closePasses() { hideSheet(passWrap, passSh); }
+$('#btnPasses').onclick = openPasses;
+$('#passSheet .close').onclick = closePasses;
+passWrap.addEventListener('click', (e) => { if (e.target === passWrap) closePasses(); });
+attachSheetDrag(passWrap, passSh, [$('#passSheet .grab'), $('#passSheet header')], closePasses);
+$('#passList').addEventListener('click', (e) => {
+  const b = e.target.closest('.go');
+  if (!b) return;
+  const p = passData[+b.dataset.i];
+  if (!p) return;
+  closePasses();
+  // l'heure du passage, la vue tournée vers le point le plus haut
+  const t = localParts(p.start + 30000);
+  if (t.y !== YEAR) { toast('Ce passage tombe l’an prochain'); return; }
+  if (state.playing) togglePlay(false);
+  if (!state.sats) { state.sats = true; save(); syncToggles(); }
+  if (state.view !== 'field') setView('field');
+  state.minutes = t.min;
+  setDate(t.m, t.d, true);
+  sky.look.yaw = p.from;
+  sky.look.pitch = 15;
+  if (sky.look.fov < 70) sky.look.fov = 70;
+  satKey = ''; satNext = 0; satPathCache = null;
+  dirty = true;
+  toast('L’ISS arrive ' + fromW(p.from) + ' : appuie sur ▶ pour la voir passer');
+});
+
 // ---------- Réglages ----------
 const setWrap = $('#setSheet'), setSh = $('#setSheet .sheet');
 function openSettings() {
@@ -820,7 +1068,7 @@ function openSettings() {
   showSheet(setWrap);
 }
 function closeSettings() { hideSheet(setWrap, setSh); }
-$('#btnSettings').onclick = openSettings;
+$('#btnSettings').onclick = () => { setMenu(false); openSettings(); };
 $('#setSheet .close').onclick = closeSettings;
 setWrap.addEventListener('click', (e) => { if (e.target === setWrap) closeSettings(); });
 $('#setGhost').onchange = (e) => { state.ghost = e.target.checked; save(); syncMoreDot(); update(); };
@@ -1092,6 +1340,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) { liveAtHide = isNow(); if (state.playing) togglePlay(false); return; }
   if (liveAtHide && !scrub) snapNow();
   updateNowBadge();
+  if (state.wx) loadWeather();
 });
 
 function flushDay() {
@@ -1124,13 +1373,18 @@ function moonDrawFrame() {
   const mo = cur.moon;
   return moonFrame(altAzVec(mo.alt, mo.az), altAzVec(cur.alt, cur.az), altAzVec(cur.pole.alt, cur.pole.az), mo.dist);
 }
-let lastIcon = null, lastHero = null;
+let lastIcon = null, lastHero = null, lastHeroT = 0;
+function heroOnScreen() {
+  const r = $('#moonBig').getBoundingClientRect(), m = $('#more').getBoundingClientRect();
+  return r.height > 0 && r.bottom > m.top && r.top < m.bottom;
+}
 function updateMoonLive() {
   if (!cur || !cur.moon || !moonImg.ready) return;
   const mo = cur.moon;
   const fr = moonDrawFrame();
   const sig = Math.round(mo.elong * 2) + ':' + Math.round(fr.rotN * 30);
-  if (sig !== lastIcon && state.view !== 'moon') {
+  // la petite Lune du menu : dessinée seulement quand le menu est ouvert
+  if (sig !== lastIcon && state.view !== 'moon' && document.querySelector('.tools.open')) {
     lastIcon = sig;
     drawMoon($('#moonIcon'), fr, mo.phaseAngle, moonImg);
   }
@@ -1149,9 +1403,13 @@ function updateMoonLive() {
     } else note.hidden = true;
   } else $('#moonNote').hidden = true;
   // dessin du panneau déplié
+  // (dessin lourd, pixel par pixel : pendant qu'on glisse l'heure, 4 fois par seconde au plus, et seulement s'il est à l'écran)
   if (drawer.mode() === 'open' || !lastHero) {
     const hs = Math.round(mo.elong * 2) + ':' + Math.round(fr.rotN * 20);
-    if (hs !== lastHero) {
+    const busy = scrub || state.playing || tween;
+    const nowT = performance.now();
+    if (hs !== lastHero && (!busy || nowT - lastHeroT > 250) && (!lastHero || heroOnScreen())) {
+      lastHeroT = nowT;
       lastHero = hs;
       drawMoon($('#moonBig'), fr, mo.phaseAngle, moonImg);
       $('#mhName').textContent = moonPhaseName(mo.elong);
@@ -1159,6 +1417,8 @@ function updateMoonLive() {
     }
   }
 }
+let heroRaf = 0;
+$('#more').addEventListener('scroll', () => { if (!heroRaf) heroRaf = requestAnimationFrame(() => { heroRaf = 0; updateMoonLive(); }); }, { passive: true });
 const moonImg = loadMoonImage('assets/moon-small.jpg', () => { lastIcon = lastHero = null; updateMoonLive(); dirty = true; });
 function fmtUtcDate(t, withTime = true) {
   if (t == null) return '—';
@@ -1318,9 +1578,14 @@ attachSheetDrag(cloudWrap, cloudSh, [$('#cloudSheet .grab'), $('#cloudSheet head
 attachSheetDrag(setWrap, setSh, [$('#setSheet .grab'), $('#setSheet header')], closeSettings);
 $('#cloudSheet .close').onclick = closeClouds;
 cloudWrap.addEventListener('click', (e) => { if (e.target === cloudWrap) closeClouds(); });
-$('#btnClouds').onclick = openClouds;
+$('#btnClouds').onclick = () => { setMenu(false); openClouds(); };
 function cloudsOn() { return Object.keys(state.clouds || {}).some((k) => state.clouds[k]); }
-function syncCloudBtn() { $('#btnClouds').setAttribute('aria-pressed', cloudsOn()); syncMoreDot(); }
+function syncCloudBtn() {
+  const on = cloudsOn();
+  $('#btnClouds').classList.toggle('on', on);
+  $('#cloudSub').textContent = on ? CLOUD_ALL.filter((c) => state.clouds[c.id]).map((c) => c.name).join(', ') : 'Ciel dégagé';
+  syncMoreDot();
+}
 function renderCloudGrid() {
   const g = $('#cloudGrid');
   const none = !cloudsOn();
@@ -1545,6 +1810,7 @@ function choosePlace(c) {
   applyBiome();
   syncSettings();
   update();
+  if (state.wx) loadWeather();
   if (sky.view === 'dome') defaultOrbit();
   if (dayInfo.polarDay) toast(`${c.name} : soleil de minuit, il ne se couche pas ce jour-là`);
   else if (dayInfo.polarNight) toast(`${c.name} : nuit polaire, le Soleil ne se lève pas ce jour-là`);
@@ -1570,8 +1836,8 @@ function toast(t) {
 
 // ---------- Boucle ----------
 function resize() {
-  if (toolsEl.classList.contains('open')) fitMenu();
   const w = canvas.clientWidth, h = canvas.clientHeight;
+  wxFx.resize();
   applyEdge();
   drawer.measure();
   measureTracks();
@@ -1656,6 +1922,8 @@ function frame(now) {
     dirty = false;
   }
   // après le démarrage : préparation des shaders, une étape par image quand l'écran est au repos
+  wxFx.frame(dt); // pluie / neige (ne fait rien quand il n'y en a pas)
+  satTick(now);
   if (now > warmAt && sky.warmStep()) dirty = true;
   requestAnimationFrame(frame);
 }
@@ -1675,10 +1943,14 @@ resize();
 setTimeout(resize, 300);
 setTimeout(() => setPill(Math.max(0, VIEWS.indexOf(state.view)), 1), 50);
 update();
-lookAtSun();
+// à l'ouverture : face au sud (face au nord dans l'hémisphère sud), là où passe le Soleil
+sky.look.yaw = state.place.lat >= 0 ? 180 : 0;
+sky.look.pitch = 12;
+if (state.wx) loadWeather();
+if (state.sats) loadSats();
+setInterval(() => { if (state.wx && !document.hidden) loadWeather(); }, 20 * 60000);
 defaultOrbit();
 document.body.classList.add('ready');
-setTimeout(hideHint, 6000);
 requestAnimationFrame(frame);
 
 // accès pour les tests

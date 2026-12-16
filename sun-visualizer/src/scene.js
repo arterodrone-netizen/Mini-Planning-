@@ -1031,7 +1031,73 @@ export class SkyScene {
     this.nightPath.renderOrder = 7;
     this.nightPath.frustumCulled = false;
     this.scene.add(this.nightPath);
+    // satellites : points lumineux (taille et éclat selon leur magnitude) et trace du passage de l'ISS
+    const MAXS = 256;
+    const sg = new THREE.BufferGeometry();
+    sg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MAXS * 3), 3));
+    sg.setAttribute('aSize', new THREE.BufferAttribute(new Float32Array(MAXS), 1));
+    sg.setAttribute('aCol', new THREE.BufferAttribute(new Float32Array(MAXS * 4), 4));
+    sg.setDrawRange(0, 0);
+    this.satPx = { value: 1 };
+    this.sats = new THREE.Points(sg, new THREE.ShaderMaterial({
+      uniforms: { px: this.satPx },
+      vertexShader: `attribute float aSize; attribute vec4 aCol; uniform float px; varying vec4 vCol;
+        void main() { vCol = aCol; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_PointSize = aSize * px; }`,
+      fragmentShader: `varying vec4 vCol;
+        void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float d = dot(q, q); if (d > 1.0) discard;
+          float core = smoothstep(1.0, 0.35, d); float ring = vCol.a < 0.0 ? smoothstep(1.0, 0.75, d) * smoothstep(0.35, 0.6, d) : core;
+          gl_FragColor = vec4(vCol.rgb * ring, ring * abs(vCol.a)); }`,
+      transparent: true, depthTest: false, depthWrite: false, toneMapped: false,
+      blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    }));
+    this.sats.renderOrder = 8;
+    this.sats.frustumCulled = false;
+    this.scene.add(this.sats);
+    this.satPathGeo = new THREE.BufferGeometry();
+    this.satPath = new THREE.LineSegments(this.satPathGeo, new THREE.LineBasicMaterial({ color: new THREE.Color(0.85, 0.92, 1.1), transparent: true, opacity: 0.6, depthTest: false, depthWrite: false, toneMapped: false }));
+    this.satPath.renderOrder = 7;
+    this.satPath.frustumCulled = false;
+    this.satPath.visible = false;
+    this.scene.add(this.satPath);
     this._buildGhost();
+  }
+
+  // satellites : [{ alt, az, mag, show (true : visible, 'ghost' : position seulement) }]
+  setSats(list) {
+    const g = this.sats.geometry, P = g.attributes.position.array, S = g.attributes.aSize.array, C = g.attributes.aCol.array;
+    const v = new THREE.Vector3();
+    let n = 0;
+    for (const q of list || []) {
+      if (n >= S.length) break;
+      dirFromAltAz(q.alt, q.az, v).multiplyScalar(R * 0.98);
+      P[n * 3] = v.x; P[n * 3 + 1] = v.y; P[n * 3 + 2] = v.z;
+      if (q.show === 'ghost') {
+        S[n] = 9; C.set([0.75, 0.82, 0.95, -0.7], n * 4);
+      } else {
+        S[n] = Math.max(2.2, Math.min(8.5, 5.6 - 0.85 * q.mag));
+        const a = Math.max(0.35, Math.min(1, 1.15 - 0.13 * q.mag));
+        C.set([1.0 * a, 0.97 * a, 0.92 * a, a], n * 4);
+      }
+      n++;
+    }
+    g.setDrawRange(0, n);
+    g.attributes.position.needsUpdate = g.attributes.aSize.needsUpdate = g.attributes.aCol.needsUpdate = true;
+  }
+  // trace du passage (pointillés) : [{ alt, az }]
+  setSatPath(pts) {
+    if (!pts || pts.length < 2) { this.satPath.visible = false; this._satPathOn = false; return; }
+    const arr = [], v = new THREE.Vector3(), w = new THREE.Vector3();
+    for (let i = 1; i < pts.length; i++) {
+      if (i % 2 === 0) continue;
+      const a = pts[i - 1], b = pts[i];
+      if (a.alt < 0 && b.alt < 0) continue;
+      dirFromAltAz(Math.max(0, a.alt), a.az, v).multiplyScalar(R * 0.985);
+      dirFromAltAz(Math.max(0, b.alt), b.az, w).multiplyScalar(R * 0.985);
+      arr.push(v.x, v.y, v.z, w.x, w.y, w.z);
+    }
+    this.satPathGeo.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
+    this._satPathOn = arr.length > 0;
+    this.satPath.visible = this._satPathOn && this.view !== 'moon';
   }
 
   // Soleil fantôme : la position du Soleil sous l'horizon, visible à travers le sol
@@ -1488,17 +1554,20 @@ export class SkyScene {
   }
 
   // sel : { st: true, cu: true, ... } ; amt : 0 à 1 ; tMin : minutes écoulées depuis le début de l'année
-  setClouds(sel, amt, tMin) {
+  // amts (facultatif) : quantité propre à chaque type (météo réaliste)
+  setClouds(sel, amt, tMin, amts) {
     const any = !!sel && Object.keys(sel).some((k) => sel[k]);
     if (any) this._makeNoise();
-    const changed = any !== this.cloudsActive || JSON.stringify(sel) + amt !== this._cloudKey;
+    const key = JSON.stringify(sel) + amt + (amts ? JSON.stringify(amts, (k, v) => (typeof v === 'number' ? Math.round(v * 50) / 50 : v)) : '');
+    const changed = any !== this.cloudsActive || key !== this._cloudKey;
     this.cloudsActive = any;
-    this._cloudKey = JSON.stringify(sel) + amt;
+    this._cloudKey = key;
     if (!any) return;
     const u = this.cloudMat.uniforms;
-    const k = 0.35 + 1.3 * amt;
+    const kOf = (id) => 0.35 + 1.3 * (amts && amts[id] != null ? amts[id] : amt);
     CLOUD_TYPES.forEach((c, i) => {
       const on = !!sel[c.id];
+      const k = kOf(c.id);
       const per = c.sc * 8; // période du motif (km) : le vent ne crée pas de saut
       const off = (c.wind * tMin) % per;
       u.lGeo.value[i].set(c.base, c.top, c.sc, on ? Math.min(1, c.cov * k) : 0);
@@ -1506,8 +1575,9 @@ export class SkyScene {
       u.lWind.value[i].set(off * 0.94, off * 0.34, (c.evolve * tMin) % 1, c.vs);
     });
     const p1 = 30 * 8, p2 = 60 * 8;
-    u.flat1.value.set(sel.ci ? 0.45 + 1.1 * amt : 0, (0.7 * tMin) % p1, (0.12 * tMin) % p1, 0);
-    u.flat2.value.set(sel.cs ? 0.35 + 1.2 * amt : 0, (0.5 * tMin) % p2, (0.1 * tMin) % p2, 0);
+    const aOf = (id) => (amts && amts[id] != null ? amts[id] : amt);
+    u.flat1.value.set(sel.ci ? 0.45 + 1.1 * aOf('ci') : 0, (0.7 * tMin) % p1, (0.12 * tMin) % p1, 0);
+    u.flat2.value.set(sel.cs ? 0.35 + 1.2 * aOf('cs') : 0, (0.5 * tMin) % p2, (0.1 * tMin) % p2, 0);
     if (changed) this.probe.t = 0;
   }
 
@@ -1732,11 +1802,19 @@ export class SkyScene {
     // segments au-dessus de l'horizon uniquement
     const pts = [], cols = [];
     const v = new THREE.Vector3(), w = new THREE.Vector3();
+    // point exact où la trajectoire coupe l'horizon (le jour et la nuit s'y raccordent sans coude)
+    const cross = (i, out) => {
+      const a0 = alts[i - 1], a1 = alts[i];
+      const t = a0 / (a0 - a1);
+      let dz = azs[i] - azs[i - 1];
+      if (dz > 180) dz -= 360; else if (dz < -180) dz += 360;
+      return dirFromAltAz(0, azs[i - 1] + dz * t, out).multiplyScalar(R * 0.995);
+    };
     for (let i = 1; i < alts.length; i++) {
       const a0 = alts[i - 1], a1 = alts[i];
       if (a0 < 0 && a1 < 0) continue;
-      dirFromAltAz(Math.max(a0, 0), azs[i - 1], v).multiplyScalar(R * 0.995);
-      dirFromAltAz(Math.max(a1, 0), azs[i], w).multiplyScalar(R * 0.995);
+      if (a0 < 0) cross(i, v); else dirFromAltAz(a0, azs[i - 1], v).multiplyScalar(R * 0.995);
+      if (a1 < 0) cross(i, w); else dirFromAltAz(a1, azs[i], w).multiplyScalar(R * 0.995);
       pts.push(v.x, v.y, v.z, w.x, w.y, w.z);
       cols.push(1.6, 1.25, 0.5, 1.6, 1.25, 0.5);
     }
@@ -1748,11 +1826,12 @@ export class SkyScene {
     let run = 0;
     for (let i = 1; i < alts.length; i++) {
       const a0 = alts[i - 1], a1 = alts[i];
-      if (a0 >= 0 || a1 >= 0) { run = 0; continue; }
+      if (a0 >= 0 && a1 >= 0) { run = 0; continue; }
+      if (a0 >= 0) run = 0; // la nuit commence : le pointillé part exactement de l'horizon
       run++;
       if (run % 4 > 1) continue;
-      dirFromAltAz(a0, azs[i - 1], v).multiplyScalar(R * 0.995);
-      dirFromAltAz(a1, azs[i], w).multiplyScalar(R * 0.995);
+      if (a0 >= 0) cross(i, v); else dirFromAltAz(a0, azs[i - 1], v).multiplyScalar(R * 0.995);
+      if (a1 >= 0) cross(i, w); else dirFromAltAz(a1, azs[i], w).multiplyScalar(R * 0.995);
       np.push(v.x, v.y, v.z, w.x, w.y, w.z);
     }
     this.nightPathGeo.setAttribute('position', new THREE.Float32BufferAttribute(np, 3));
@@ -1810,6 +1889,7 @@ export class SkyScene {
     this.camera.updateProjectionMatrix();
     this.starUniforms.pxScale.value = this.renderer.getPixelRatio() * (this.view === 'dome' ? 0.8 : 1);
     this.hourDots.material.size = 7 * this.renderer.getPixelRatio() / 2 + 3;
+    this.satPx.value = this.renderer.getPixelRatio() * (this.view === 'dome' ? 0.8 : 1);
   }
 
   updateCamera() {
@@ -1901,6 +1981,10 @@ export class SkyScene {
     this.moonPath.visible = this.pathOn !== false && !mv;
     this.nightPath.visible = this.pathOn !== false && this.nightPathOn && !mv;
     this.nightPath.position.copy(this.sky.position);
+    this.sats.visible = !mv;
+    this.sats.position.copy(this.sky.position);
+    this.satPath.visible = !!this._satPathOn && !mv;
+    this.satPath.position.copy(this.sky.position);
     this._updateGhost();
   }
 

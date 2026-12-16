@@ -48,6 +48,15 @@ export const ICONS = {
   gear: svg(`<path d="M10.3 3.2h3.4l.5 2.3 1.6.9 2.2-.8 1.7 2.9-1.7 1.6v1.8l1.7 1.6-1.7 2.9-2.2-.8-1.6.9-.5 2.3h-3.4l-.5-2.3-1.6-.9-2.2.8-1.7-2.9 1.7-1.6v-1.8L4.1 8.5l1.7-2.9 2.2.8 1.6-.9z"/><circle cx="12" cy="12" r="2.6" fill="${GOLD}" stroke="none"/>`),
   down: svg(`<path d="M12 4v15M6.5 13.5L12 19l5.5-5.5" stroke-width="2.2"/>`),
   clear: svg(`<circle cx="12" cy="12" r="4.2"/><circle cx="12" cy="12" r="2.2" fill="${GOLD}" stroke="none"/>${rays(12, 12, 6.8, 9.6)}`),
+  menu: svg(`<path d="M4.5 7h15M4.5 12h15M4.5 17h15" stroke-width="2.1"/>`),
+  // Soleil éteint : soleil barré
+  sunoff: svg(`<circle cx="12" cy="12" r="4.2" stroke-opacity=".6"/>${rays(12, 12, 6.8, 9.6).replace('<path', '<path stroke-opacity=".5"')}<path d="M4 4l16 16" stroke="${GOLD}" stroke-width="2"/>`),
+  // météo : soleil derrière un nuage, gouttes
+  weather: svg(`<circle cx="9" cy="8.5" r="3.2" fill="${GOLD}" stroke="none"/><path d="M8.5 17.5h8a3.3 3.3 0 0 0 .4-6.57A4.6 4.6 0 0 0 8.6 10a3.8 3.8 0 0 0-.1 7.5z" fill="#1b2236" fill-opacity=".6"/><path d="M10 20.3l-.6 1.4M13.5 20.3l-.6 1.4" stroke="#7fb0ff"/>`),
+  // satellite
+  sat: svg(`<rect x="9.6" y="9.6" width="4.8" height="4.8" rx="1" transform="rotate(45 12 12)" fill="${GOLD}" stroke="none"/><path d="M8.2 8.2L4.6 4.6M15.8 15.8l3.6 3.6"/><rect x="1.6" y="5.6" width="6" height="3" rx=".6" transform="rotate(-45 4.6 7.1)"/><rect x="16.4" y="15.4" width="6" height="3" rx=".6" transform="rotate(-45 19.4 16.9)"/><path d="M16 4.5a3.5 3.5 0 0 1 3.5 3.5M16 1.8A6.2 6.2 0 0 1 22.2 8" stroke-opacity=".6"/>`),
+  // passages : satellite et arc
+  pass: svg(`<path d="M3 19C5 10 9 6.5 12 6.5S19 10 21 19" stroke-dasharray="2 2.6" stroke-opacity=".7"/><circle cx="16.3" cy="9" r="2.1" fill="${GOLD}" stroke="none"/><path d="M2.5 19.5h19" stroke-opacity=".5"/>`),
 };
 
 // Petite Lune avec la phase exacte (élongation en degrés : 0 nouvelle, 180 pleine)

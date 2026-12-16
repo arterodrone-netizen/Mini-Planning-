@@ -50,11 +50,16 @@ export function equToHorizontal(raDeg, decDeg, lstDeg, latDeg) {
 }
 
 // Réfraction atmosphérique (degrés), formule de Sæmundsson
+const saem = (h) => 1.02 / Math.tan((h + 10.3 / (h + 5.11)) * D2R) / 60;
+const R1 = saem(-1), S1 = (saem(-0.99) - saem(-1.01)) / 0.02;
 export function refraction(altDeg) {
-  if (altDeg < -1.5) return 0;
-  const h = Math.max(altDeg, -1);
-  const r = 1.02 / Math.tan((h + 10.3 / (h + 5.11)) * D2R) / 60;
-  return Math.max(0, r);
+  if (altDeg >= -1) return Math.max(0, saem(altDeg));
+  // sous l'horizon : la correction s'éteint en douceur (raccord lisse, sans cassure de la trajectoire)
+  if (altDeg <= -6) return 0;
+  const t = (altDeg + 6) / 5; // 0 à −6°, 1 à −1°
+  // Hermite : valeur 0 et pente 0 à −6°, valeur et pente de la formule à −1°
+  const h00 = 2 * t ** 3 - 3 * t ** 2 + 1, h10 = t ** 3 - 2 * t ** 2 + t, h01 = -2 * t ** 3 + 3 * t ** 2, h11 = t ** 3 - t ** 2;
+  return Math.max(0, h01 * R1 + h11 * 5 * S1 + 0 * h00 + 0 * h10);
 }
 
 export function sunHorizontal(utcMs, lat, lon) {

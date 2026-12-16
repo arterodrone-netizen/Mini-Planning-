@@ -17,6 +17,8 @@ import { drawMoon, loadMoonImage } from './moondraw.js';
 import { CONST_NAMES } from './skydata.js';
 import { CITIES } from './cities.js';
 import { initSolar } from './solar.js';
+import { skyPlanets } from './planets.js';
+import { initOrientation } from './orient.js';
 
 const $ = (s) => document.querySelector(s);
 const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -29,7 +31,7 @@ const YEAR = new Date().getFullYear();
 const state = {
   place: { name: 'Paris', detail: 'Île-de-France, France', lat: 48.8566, lon: 2.3522, tz: 'Europe/Paris' },
   month: 1, day: 1, minutes: 720,
-  view: 'field', stars: true, lines: true, path: true,
+  view: 'field', stars: true, lines: true, path: true, planets: true,
   playing: false, speed: 0,
   clouds: {}, cloudAmt: 0.5,
   ghost: true, nightPath: true, biomeOn: false, cloudQ: 'normal',
@@ -52,7 +54,7 @@ function load() {
       const place = { name: String(s.place.name || 'Lieu'), detail: String(s.place.detail || ''), lat: Math.max(-90, Math.min(90, s.place.lat)), lon: ((s.place.lon + 180) % 360 + 360) % 360 - 180, tz };
       const clouds = {};
       if (s.clouds && typeof s.clouds === 'object' && !Array.isArray(s.clouds)) for (const c of CLOUD_ALL) if (s.clouds[c.id] === true) clouds[c.id] = true;
-      Object.assign(state, { place, view: ['field', 'dome', 'moon'].includes(s.view) ? s.view : 'field', stars: s.stars !== false, lines: s.lines !== false, path: s.path !== false, speed: Number.isInteger(s.speed) && s.speed >= 0 && s.speed < SPEEDS.length ? s.speed : 0, moonTint: s.moonTint === true, clouds, cloudAmt: Number.isFinite(s.cloudAmt) ? Math.max(0, Math.min(1, s.cloudAmt)) : 0.5, ghost: s.ghost !== false, nightPath: s.nightPath !== false, biomeOn: s.biomeOn === true, cloudQ: ['eco', 'normal', 'high'].includes(s.cloudQ) ? s.cloudQ : 'normal' });
+      Object.assign(state, { place, view: ['field', 'dome', 'moon'].includes(s.view) ? s.view : 'field', stars: s.stars !== false, lines: s.lines !== false, path: s.path !== false, speed: Number.isInteger(s.speed) && s.speed >= 0 && s.speed < SPEEDS.length ? s.speed : 0, moonTint: s.moonTint === true, clouds, cloudAmt: Number.isFinite(s.cloudAmt) ? Math.max(0, Math.min(1, s.cloudAmt)) : 0.5, ghost: s.ghost !== false, nightPath: s.nightPath !== false, biomeOn: s.biomeOn === true, planets: s.planets !== false, cloudQ: ['eco', 'normal', 'high'].includes(s.cloudQ) ? s.cloudQ : 'normal' });
     }
   } catch (e) { /* rien */ }
   const n = nowInPlace();
@@ -60,7 +62,7 @@ function load() {
 }
 function save() {
   try {
-    localStorage.setItem(STORE, JSON.stringify({ place: state.place, view: state.view, stars: state.stars, lines: state.lines, path: state.path, speed: state.speed, moonTint: !!state.moonTint, clouds: state.clouds, cloudAmt: state.cloudAmt, ghost: state.ghost, nightPath: state.nightPath, biomeOn: state.biomeOn, cloudQ: state.cloudQ }));
+    localStorage.setItem(STORE, JSON.stringify({ place: state.place, view: state.view, stars: state.stars, lines: state.lines, path: state.path, speed: state.speed, moonTint: !!state.moonTint, clouds: state.clouds, cloudAmt: state.cloudAmt, ghost: state.ghost, nightPath: state.nightPath, biomeOn: state.biomeOn, cloudQ: state.cloudQ, planets: state.planets }));
   } catch (e) { /* rien */ }
 }
 
@@ -182,11 +184,15 @@ function update() {
   sky.moonTint = !!state.moonTint;
   const doy = Math.round((Date.UTC(YEAR, state.month - 1, state.day) - Date.UTC(YEAR, 0, 1)) / 86400000);
   sky.setClouds(state.clouds, state.cloudAmt, doy * 1440 + state.minutes);
-  sky.setSky({ sunAlt: s.alt, sunAz: s.az, lst: s.lst, lat: state.place.lat, exposure, La, light: ss.light, limMag: lim, starsOn: state.stars, linesOn: state.lines && state.stars, moon });
+  // planètes : positions vues de la Terre, et hauteur / direction pour leurs noms
+  const pl = skyPlanets(utc);
+  sky.setPlanets(pl);
+  for (const q of pl) Object.assign(q, equToHorizontal(q.ra, q.dec, s.lst, state.place.lat));
+  sky.setSky({ sunAlt: s.alt, sunAz: s.az, lst: s.lst, lat: state.place.lat, exposure, La, light: ss.light, limMag: lim, starsOn: state.stars, linesOn: state.lines && state.stars, planetsOn: state.planets !== false, moon });
   sky.pathOn = state.path;
   sky.ghostOn = state.ghost;
   sky.nightPathOn = state.nightPath;
-  cur = { ...s, lim, moon: mp, pole };
+  cur = { ...s, lim, moon: mp, pole, planets: pl };
   updateLive();
   noonPass();
   dirty = true;
@@ -422,6 +428,14 @@ function placeLabels() {
       if (p.visible && p.x > 0 && p.x < 1 && p.y > 0 && p.y < 1) put(p.x, p.y, c[1], 'const');
     }
   }
+  // noms des planètes visibles, juste au-dessus d'elles
+  if (state.planets !== false && cur && cur.planets && state.view !== 'moon') {
+    for (const q of cur.planets) {
+      if (q.alt < 0.5 || q.mag > cur.lim - 0.3) continue;
+      const p = sky.skyPointScreen(q.alt, q.az, 0.985);
+      if (p.visible && p.x > 0.02 && p.x < 0.98 && p.y > 0.03 && p.y < 1) put(p.x, p.y - 14 / Math.max(1, canvas.clientHeight), q.name, 'planet');
+    }
+  }
   // étiquette du Soleil fantôme (en bas de l'écran s'il est très bas)
   const gs = sky.ghostScreen && sky.ghostScreen();
   if (gs && gs.front && cur) {
@@ -466,6 +480,7 @@ canvas.addEventListener('pointermove', (e) => {
     if (sky.view === 'moon') {
       // rien à faire pivoter : la Lune reste au centre
     } else if (sky.view === 'field') {
+      if (sky.sensorMode) return; // le téléphone pilote la vue
       const k = sky.look.fov / canvas.clientHeight;
       sky.look.yaw = (sky.look.yaw - dx * k + 360) % 360;
       sky.look.pitch = Math.max(-15, Math.min(89, sky.look.pitch + dy * k));
@@ -569,6 +584,7 @@ function setView(v) {
   if (v === 'moon') { ensureLunation(); hideHint(); renderMoonPage(); }
   if (prev === 'moon' || v === 'moon') { flushDay(); applyTrack(); }
   if (prev !== v) requestAnimationFrame(resize);
+  applyOrientUI();
   syncMoreDot();
   save();
   needUpdate = true;
@@ -643,6 +659,7 @@ function syncToggles() {
   $('#btnStars').setAttribute('aria-pressed', state.stars);
   $('#btnLines').setAttribute('aria-pressed', state.lines);
   $('#btnPath').setAttribute('aria-pressed', state.path);
+  $('#btnPlanets').setAttribute('aria-pressed', state.planets !== false);
   $('#btnTint').setAttribute('aria-pressed', !!state.moonTint);
   $('#btnLines').disabled = !state.stars;
   syncMoreDot();
@@ -650,13 +667,26 @@ function syncToggles() {
 $('#btnStars').onclick = () => { state.stars = !state.stars; syncToggles(); save(); update(); };
 $('#btnLines').onclick = () => { state.lines = !state.lines; syncToggles(); save(); update(); };
 $('#btnPath').onclick = () => { state.path = !state.path; syncToggles(); save(); update(); };
+$('#btnPlanets').onclick = () => { state.planets = !state.planets; syncToggles(); save(); update(); };
 // ---------- Menu « + » de la colonne de droite ----------
 const toolsEl = $('.tools'), btnMore = $('#btnMore');
 btnMore.innerHTML = ICONS.plus + '<span class="dot"></span>';
 function setMenu(open) {
+  if (open) fitMenu();
   toolsEl.classList.toggle('open', open);
   btnMore.setAttribute('aria-expanded', open);
   btnMore.setAttribute('aria-label', open ? 'Fermer le menu' : 'Plus d’options');
+}
+// menu trop long pour l'écran (il passerait sous le panneau) : on le range sur deux colonnes
+function fitMenu() {
+  const tm = $('#toolMore');
+  toolsEl.classList.remove('two');
+  if (getComputedStyle(tm).flexDirection !== 'column') return;
+  const k = [...tm.children].filter((e) => getComputedStyle(e).display !== 'none').length;
+  const top = btnMore.getBoundingClientRect().bottom + 8;
+  const panel = $('.panel').getBoundingClientRect().top;
+  const rows = Math.max(1, Math.floor((panel - 8 - top + 8) / 52));
+  if (k > rows) { toolsEl.classList.add('two'); toolsEl.style.setProperty('--mcols', Math.min(4, Math.ceil(k / rows))); }
 }
 btnMore.onclick = () => setMenu(!toolsEl.classList.contains('open'));
 // toucher ailleurs referme le menu (sauf dans les fenêtres ouvertes depuis le menu)
@@ -668,7 +698,7 @@ document.addEventListener('pointerdown', (e) => {
 // point doré : une option du menu n'est pas dans son état habituel
 function syncMoreDot() {
   const v = state.view;
-  const has = (v === 'field' && cloudsOn()) || (v !== 'moon' && (!state.path || !state.stars || (state.stars && !state.lines))) || !state.ghost || !state.nightPath;
+  const has = (v === 'field' && cloudsOn()) || (v !== 'moon' && (!state.path || !state.stars || (state.stars && !state.lines) || state.planets === false)) || !state.ghost || !state.nightPath;
   btnMore.classList.toggle('has', has);
 }
 
@@ -705,6 +735,7 @@ function enterSystem() {
   solar.enter(localToUtc(YEAR, state.month, state.day, state.minutes, state.place.tz, Math.round(state.place.lon / 15) * 60));
   document.body.classList.add('sys');
   $('#btnSystem').setAttribute('aria-pressed', 'true');
+  applyOrientUI();
 }
 function exitSystem(v) {
   if (!solar.on) return;
@@ -716,11 +747,67 @@ function exitSystem(v) {
   setMenu(false);
   if (d.y === YEAR && (d.m !== state.month || d.d !== state.day)) setDate(d.m, d.d, true);
   if (v && v !== state.view) setView(v);
+  applyOrientUI();
   resize();
   needUpdate = true;
   dirty = true;
 }
 $('#btnSystem').onclick = () => (solar.on ? exitSystem() : enterSystem());
+
+// ---------- Suivi réaliste (vue Champ) : le ciel suit l'orientation du téléphone ----------
+const orient = initOrientation();
+function applyOrientUI() {
+  const act = !!state.orient && state.view === 'field' && !solar.on;
+  $('#orientBar').hidden = !act;
+  $('#aim').hidden = !act;
+  if (sky.sensorMode !== act) {
+    sky.sensorMode = act;
+    if (!act) { sky.look.roll = 0; sky.look.pitch = Math.max(-15, Math.min(89, sky.look.pitch)); }
+    dirty = true;
+  }
+}
+function stopOrient() {
+  state.orient = false;
+  orient.stop();
+  $('#setOrient').checked = false;
+  applyOrientUI();
+}
+let orientBusy = false;
+$('#setOrient').onchange = async (e) => {
+  if (!e.target.checked) { stopOrient(); return; }
+  if (orientBusy) return;
+  orientBusy = true;
+  const r = await orient.start();
+  orientBusy = false;
+  if (r !== 'ok') {
+    e.target.checked = false;
+    toast(r === 'denied' ? 'Accès aux capteurs refusé : autorise « Mouvement et orientation » pour Safari' : 'Ce téléphone ne donne pas son orientation');
+    return;
+  }
+  state.orient = true;
+  togglePlay(false);
+  snapNow();
+  if (state.view !== 'field') setView('field');
+  applyOrientUI();
+  closeSettings();
+  toast('Pointe ton téléphone vers le ciel');
+  setTimeout(() => { if (state.orient && !orient.fresh) toast('Aucun capteur ne répond sur cet appareil'); }, 2500);
+};
+$('#orientOff').onclick = stopOrient;
+$('#orientCal').onclick = () => {
+  if (!cur) return;
+  let t = null;
+  if (cur.alt > -2) t = { az: cur.az, name: 'le Soleil' };
+  else if (cur.moon && cur.moon.alt > 0) t = { az: cur.moon.az, name: 'la Lune' };
+  else if (cur.planets) {
+    const b = cur.planets.filter((q) => q.alt > 5).sort((a, b) => a.mag - b.mag)[0];
+    if (b) t = { az: b.az, name: b.name };
+  }
+  if (!t) { toast('Rien à viser pour caler : ni Soleil, ni Lune, ni planète au-dessus de l’horizon'); return; }
+  if (!orient.calibrate(t.az)) { toast('Les capteurs ne répondent pas encore'); return; }
+  dirty = true;
+  toast('Calé sur ' + t.name + ' ✓');
+};
 
 // ---------- Réglages ----------
 const setWrap = $('#setSheet'), setSh = $('#setSheet .sheet');
@@ -728,6 +815,7 @@ function openSettings() {
   $('#setGhost').checked = state.ghost;
   $('#setNightPath').checked = state.nightPath;
   $('#setBiome').checked = state.biomeOn;
+  $('#setOrient').checked = !!state.orient;
   syncSettings();
   showSheet(setWrap);
 }
@@ -1482,6 +1570,7 @@ function toast(t) {
 
 // ---------- Boucle ----------
 function resize() {
+  if (toolsEl.classList.contains('open')) fitMenu();
   const w = canvas.clientWidth, h = canvas.clientHeight;
   applyEdge();
   drawer.measure();
@@ -1540,6 +1629,15 @@ function frame(now) {
   lastT = now;
   if (solar.on) { solar.frame(dt); requestAnimationFrame(frame); return; } // la vue 3D est en pause
   stepTween(now);
+  if (sky.sensorMode) {
+    const r = orient.read();
+    if (r) {
+      const L = sky.look, alt = Math.max(-85, Math.min(88, r.alt));
+      if (Math.abs(((r.az - L.yaw + 540) % 360) - 180) > 0.05 || Math.abs(alt - L.pitch) > 0.05 || Math.abs(r.roll - (L.roll || 0)) > 0.05) {
+        L.yaw = r.az; L.pitch = alt; L.roll = r.roll; dirty = true;
+      }
+    }
+  }
   if (state.playing) {
     if (state.view === 'moon') {
       // le cycle défile : ×1 ≈ une demi-journée par seconde

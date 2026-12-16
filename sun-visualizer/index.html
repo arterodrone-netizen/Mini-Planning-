@@ -43,6 +43,7 @@ html,body,button,input,label,.tool,.datebox,.panel,.sheet{touch-action:manipulat
 .lbl.card{font-size:11px;font-weight:600;letter-spacing:.06em;color:rgba(255,255,255,.66)}
 .lbl.card.main{font-size:14px;font-weight:700;color:#fff}
 .lbl.hour{font-size:10.5px;font-weight:600;color:#ffe7a8}
+.lbl.planet{font-size:12px;font-weight:650;color:#ffd27a;text-shadow:0 1px 3px rgba(0,0,0,.8)}
 .lbl.const{font-size:11px;font-style:italic;color:rgba(170,200,255,.9);opacity:var(--constA,0)}
 
 /* ---- barre du haut ---- */
@@ -217,7 +218,7 @@ body.edge .panel{--gap:4px}
 body[data-view=moon] .moonstats{display:grid}
 body[data-view=moon] .sunstats{display:none}
 body[data-view=moon] #labels{visibility:hidden}
-body[data-view=moon] #btnPath,body[data-view=moon] #btnLines,body[data-view=moon] #btnStars{display:none}
+body[data-view=moon] #btnPath,body[data-view=moon] #btnLines,body[data-view=moon] #btnStars,body[data-view=moon] #btnPlanets{display:none}
 #btnTint{display:none}
 body[data-view=moon] #btnTint{display:grid}
 body[data-view=moon] #time{font-size:26px;white-space:nowrap}
@@ -259,6 +260,9 @@ body[data-view=moon] #time{font-size:26px;white-space:nowrap}
 .toolmore{display:flex;flex-direction:column;gap:8px;height:0}
 .toolmore>.tool{opacity:0!important;transform:translateY(-14px) scale(.6);pointer-events:none;transition:opacity .18s,transform .22s cubic-bezier(.3,1.4,.5,1)}
 .tools.open .toolmore{height:auto}
+.tools.two{align-items:flex-end}
+.tools.two .toolmore{display:grid;grid-template-columns:repeat(var(--mcols,2),44px);direction:rtl}
+.tools.two .toolmore>.tool{direction:ltr}
 .tools.open .toolmore>.tool{transform:none;pointer-events:auto}
 .tools.open .toolmore>.tool[aria-pressed=false]{opacity:.55!important}
 .tools.open .toolmore>.tool:not([aria-pressed=false]){opacity:1!important}
@@ -372,7 +376,7 @@ body:not(.ready) .panel,body:not(.ready) .top{opacity:0}
 #sysView[hidden]{display:none}
 #sysCanvas{position:absolute;inset:0;width:100%;height:100%}
 body.sys .top,body.sys .phasebar,body.sys .panel,body.sys #labels,body.sys #hint,body.sys #moonNote,body.sys #scrubTip{visibility:hidden!important;pointer-events:none!important}
-body.sys #btnSun,body.sys #btnMoon,body.sys #btnTint,body.sys #btnClouds,body.sys #btnPath,body.sys #btnStars,body.sys #btnLines{display:none}
+body.sys #btnSun,body.sys #btnMoon,body.sys #btnTint,body.sys #btnClouds,body.sys #btnPath,body.sys #btnStars,body.sys #btnLines,body.sys #btnPlanets{display:none}
 body.sys .tools{display:none}
 .sysclose{position:absolute;right:calc(10px + var(--sr));top:calc(8px + var(--st));width:44px;height:44px;border-radius:14px;display:grid;place-items:center}
 .sysclose .ic{width:20px;height:20px}
@@ -414,6 +418,18 @@ body.sys .tools{display:none}
   .sysdate b{font-size:21px}
   .sys-track{margin-top:10px}
     }
+
+/* ---- suivi réaliste ---- */
+#orientBar{position:fixed;left:50%;transform:translateX(-50%);top:calc(112px + var(--st));z-index:4;display:flex;align-items:center;gap:8px;padding:5px 5px 5px 12px;border-radius:999px;font-size:13px;white-space:nowrap}
+#orientBar[hidden]{display:none}
+#orientBar .dotlive{width:8px;height:8px;border-radius:50%;background:#2ecc71;box-shadow:0 0 8px #2ecc71}
+#orientCal{padding:5px 11px;border-radius:999px;background:linear-gradient(135deg,var(--sun),var(--sun2));color:#2a1500;font-weight:700;font-size:12.5px}
+#orientOff{width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.12);display:grid;place-items:center}
+#orientOff .ic{width:14px;height:14px}
+#aim{position:fixed;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:1.5px solid rgba(255,255,255,.55);z-index:2;pointer-events:none;box-shadow:0 0 0 1px rgba(0,0,0,.25)}
+#aim::after{content:'';position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:rgba(255,255,255,.8)}
+#aim[hidden]{display:none}
+body.sys #orientBar,body.sys #aim{display:none}
 </style>
 </head>
 <body data-view="field">
@@ -439,6 +455,9 @@ body.sys .tools{display:none}
 
 <div class="phasebar glass"><span id="phaseDot"></span><span id="phase">—</span><span class="sep">|</span><span class="v" id="phaseV">hauteur <b id="alt">—</b></span><span id="moonBit" hidden><span class="sep">|</span> <span class="v" id="moonBitT"></span></span></div>
 
+<div id="orientBar" class="glass" hidden><span class="dotlive"></span><span id="orientTxt">Suivi réaliste</span><button id="orientCal">Caler</button><button id="orientOff" aria-label="Arrêter le suivi réaliste" data-ic="close"></button></div>
+<div id="aim" hidden></div>
+
 <div class="tools">
   <button id="btnSun" class="tool glass" aria-label="Regarder le Soleil" title="Regarder le Soleil">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7" r="3.1" fill="currentColor"/><path d="M12 .9v1.3M12 11.8v1.3M5.9 7h1.3M16.8 7h1.3M7.7 2.7l.9.9M15.4 10.4l.9.9M7.7 11.3l.9-.9M15.4 3.6l.9-.9"/><path d="M12 23v-7M8.6 19.2L12 15.8l3.4 3.4" stroke-width="2.3"/></svg>
@@ -460,6 +479,9 @@ body.sys .tools{display:none}
     </button>
     <button id="btnLines" class="tool glass" aria-pressed="true" aria-label="Constellations" title="Constellations">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 18l5-6 6 2 5-9"/><circle cx="4" cy="18" r="2" fill="currentColor"/><circle cx="9" cy="12" r="1.6" fill="currentColor"/><circle cx="15" cy="14" r="1.6" fill="currentColor"/><circle cx="20" cy="5" r="2" fill="currentColor"/></svg>
+    </button>
+    <button id="btnPlanets" class="tool glass" aria-pressed="true" aria-label="Planètes" title="Planètes">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="5" fill="currentColor" fill-opacity=".35"/><ellipse cx="12" cy="12" rx="10.5" ry="3.6" transform="rotate(-20 12 12)"/></svg>
     </button>
     <button id="btnSystem" class="tool glass" aria-pressed="false" aria-label="Système solaire" title="Système solaire" data-ic="system"></button>
     <button id="btnSettings" class="tool glass" aria-label="Réglages" title="Réglages" data-ic="gear"></button>
@@ -560,7 +582,7 @@ body.sys .tools{display:none}
     <section class="moononly"><h4>Phases à venir</h4><div class="tl" id="tlPhases"></div></section>
     <section class="moononly"><h4>Distance et taille</h4><div class="tl" id="tlDist"></div></section>
     <section class="moononly"><h4>Lunaison</h4><div class="tl" id="tlLun"></div></section>
-    <p class="note"><span class="sunonly">Heures calculées pour un horizon dégagé, en heure locale du lieu.<br></span><span class="moononly">Heures en heure locale du lieu, pour un horizon dégagé.<br></span>Sun Visualizer · version 18<br>Carte de la Lune : NASA / LRO</p>
+    <p class="note"><span class="sunonly">Heures calculées pour un horizon dégagé, en heure locale du lieu.<br></span><span class="moononly">Heures en heure locale du lieu, pour un horizon dégagé.<br></span>Sun Visualizer · version 19<br>Carte de la Lune : NASA / LRO</p>
   </div>
 </div>
 
@@ -605,6 +627,7 @@ body.sys .tools{display:none}
     <div class="setlist">
       <label class="setrow"><span><b>Soleil fantôme</b><small>Montre la position du Soleil sous l’horizon pendant la nuit</small></span><input type="checkbox" class="sw" id="setGhost"></label>
       <label class="setrow"><span><b>Trajectoire sous l’horizon</b><small>Le chemin du Soleil pendant la nuit, en pointillés, jusqu’à son lever</small></span><input type="checkbox" class="sw" id="setNightPath"></label>
+      <label class="setrow"><span><b>Suivi réaliste</b><small>Vue Champ : le ciel suit ton téléphone. Pointe-le vers le ciel pour voir ce qui s’y trouve en ce moment</small></span><input type="checkbox" class="sw" id="setOrient"></label>
       <label class="setrow"><span><b>Paysage selon le lieu</b><small id="biomeSub">Désert, glace, savane, forêt du Nord… d’après le climat du lieu choisi</small></span><input type="checkbox" class="sw" id="setBiome"></label>
       <div class="setrow col"><span><b>Qualité des nuages</b><small id="cqSub">Équilibre entre beauté et batterie</small></span>
         <div class="qseg" id="cloudQ" role="group" aria-label="Qualité des nuages"><button data-q="eco">Économie</button><button data-q="normal">Normale</button><button data-q="high">Haute</button></div></div>
@@ -614,6 +637,6 @@ body.sys .tools{display:none}
 
 <div id="fatal" hidden><div><h2><i data-ic="sun"></i> Sun Visualizer</h2><p>Ton navigateur ne prend pas en charge l'affichage 3D (WebGL 2). Essaie avec Safari ou Chrome à jour.</p></div></div>
 
-<script type="module" src="app.js?v=18"></script>
+<script type="module" src="app.js?v=19"></script>
 </body>
 </html>

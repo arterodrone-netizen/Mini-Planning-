@@ -306,7 +306,8 @@ uniform float cloudOn;
 void main() {
   vec2 c = gl_PointCoord - 0.5;
   float d = length(c) * 2.0;
-  float a = (exp(-d * d * 5.0) + 0.25 * exp(-d * d * 1.2)) * vA;
+  if (d > 1.0) discard; // points ronds, même très brillants
+  float a = (exp(-d * d * 5.0) + 0.25 * exp(-d * d * 1.2) * (1.0 - d * d)) * vA;
   if (cloudOn > 0.5) a *= texture2D(cloudTex, gl_FragCoord.xy * cloudInv).a;
   if (a < 0.004) discard;
   gl_FragColor = vec4(vCol * a * 1.7, a);
@@ -572,6 +573,27 @@ export class SkyScene {
     this.stars.renderOrder = -5;
     this.scene.add(this.stars);
 
+    // planètes visibles à l'œil nu : dessinées comme les étoiles (éclat et couleur réels), positions mises à jour
+    this.planetLim = { value: -5 };
+    const pg = new THREE.BufferGeometry();
+    pg.setAttribute('star', new THREE.Float32BufferAttribute(new Float32Array(5 * 4), 4));
+    this.planetBuf = pg.attributes.star.array;
+    pg.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(5 * 3), 3));
+    this.planets = new THREE.Points(pg, new THREE.ShaderMaterial({
+      uniforms: { ...this.starUniforms, limMag: this.planetLim },
+      vertexShader: starVert,
+      fragmentShader: starFrag,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.CustomBlending,
+      blendSrc: THREE.OneFactor,
+      blendDst: THREE.OneMinusSrcAlphaFactor,
+      toneMapped: false,
+    }));
+    this.planets.frustumCulled = false;
+    this.planets.renderOrder = -4;
+    this.scene.add(this.planets);
+
     const lg = new THREE.BufferGeometry();
     lg.setAttribute('radec', new THREE.Float32BufferAttribute(CONST_LINES, 2));
     lg.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array((CONST_LINES.length / 2) * 3), 3));
@@ -590,6 +612,13 @@ export class SkyScene {
     this.constLines.frustumCulled = false;
     this.constLines.renderOrder = -6;
     this.scene.add(this.constLines);
+  }
+
+  // list : [{ ra, dec, mag, bv }] ×5
+  setPlanets(list) {
+    const b = this.planetBuf;
+    list.forEach((p, i) => { b[i * 4] = p.ra; b[i * 4 + 1] = p.dec; b[i * 4 + 2] = p.mag; b[i * 4 + 3] = p.bv; });
+    this.planets.geometry.attributes.star.needsUpdate = true;
   }
 
   // Hauteur du terrain
@@ -1681,6 +1710,7 @@ export class SkyScene {
     this.starUniforms.lst.value = lst;
     this.starUniforms.lat.value = lat;
     this.starUniforms.limMag.value = starsOn ? limMag : -5;
+    this.planetLim.value = args.planetsOn ? limMag : -5;
     this.lineUniforms.alpha.value = linesOn ? Math.max(0, Math.min(1, (limMag - 1.5) / 3)) * 0.35 : 0;
 
     // soleil-objet (vue dôme)
@@ -1809,8 +1839,10 @@ export class SkyScene {
       const d = dirFromAltAz(this.look.pitch, this.look.yaw);
       cam.up.set(0, 1, 0);
       cam.lookAt(cam.position.clone().add(d));
+      // suivi réaliste : l'écran tourne avec le téléphone, et son centre est exactement la direction visée
+      if (this.sensorMode && this.look.roll) cam.rotateZ(this.look.roll * D2R);
       cam.updateProjectionMatrix();
-      shift = freeCenter - H / 2;
+      shift = this.sensorMode ? 0 : freeCenter - H / 2;
     } else {
       cam.fov = 40;
       cam.up.set(0, 1, 0);

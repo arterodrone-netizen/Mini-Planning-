@@ -50,6 +50,12 @@ supposé parfaitement dégagé : pas de nuages ni de pollution.
 - Flèches de date : la date et le ciel suivent immédiatement ; le calcul complet de la journée attend la fin des appuis. Décalages horaires mémorisés (Intl est lent sur Safari).
 - Nuages : recalculés seulement si le ciel change vraiment ; l'affinage à l'arrêt attend qu'on ne touche plus l'écran et se fait par petites images (1/9 ou 1/16 des points) recopiées dans l'image finale, au lieu d'un motif en damier qui coûtait une image entière à chaque passe ; calcul léger pendant le mouvement.
 
+## Version 19 (planètes, suivi réaliste)
+
+- Vue Champ et Dôme : les 5 planètes visibles à l'œil nu (Mercure, Vénus, Mars, Jupiter, Saturne) à leur vraie position, avec leur éclat et leur couleur réels, et leur nom en doré. Bouton « Planètes » dans le menu « + ».
+- Réglages → « Suivi réaliste » : en vue Champ, le ciel suit l'orientation du téléphone (gyroscope + boussole). Bouton « Caler » pour corriger la boussole en visant le Soleil, la Lune ou une planète brillante au centre de l'écran.
+- Le menu « + » se range sur plusieurs colonnes quand il manque de place.
+
 ## Version 18 (système solaire, retouches)
 
 - Le système solaire reste parfaitement immobile quand la liste des planètes visibles change de longueur : sa place est calculée une fois, comme si la liste était pleine.

@@ -111,3 +111,26 @@ export function visiblePlanets(year, month, day, place) {
   }
   return { noNight: false, list };
 }
+
+// Éclat apparent (magnitude) : distances au Soleil (r) et à la Terre (d), angle de phase i
+const MAG = {
+  mercury: (i) => -0.42 + 0.038 * i - 0.000273 * i * i + 0.000002 * i * i * i,
+  venus: (i) => -4.4 + 0.0009 * i + 0.000239 * i * i - 0.00000065 * i * i * i,
+  mars: (i) => -1.52 + 0.016 * i,
+  jupiter: (i) => -9.4 + 0.005 * i,
+  saturn: () => -8.88,
+};
+// couleur (indice B-V) des planètes vues à l'œil nu
+const BV = { mercury: 0.93, venus: 0.82, mars: 1.36, jupiter: 0.83, saturn: 1.04 };
+
+// les 5 planètes visibles à l'œil nu, vues de la Terre : ascension droite, déclinaison, magnitude, couleur
+export function skyPlanets(utcMs) {
+  const E = helio('earth', utcMs);
+  return PLANETS.filter((p) => p.eye).map((p) => {
+    const h = helio(p.id, utcMs);
+    const q = geoEquatorial(p.id, utcMs, E);
+    const r = Math.hypot(h.x, h.y, h.z), d = q.dist, re = Math.hypot(E.x, E.y, E.z);
+    const i = Math.acos(Math.max(-1, Math.min(1, (r * r + d * d - re * re) / (2 * r * d)))) * R2D;
+    return { id: p.id, name: p.name, ra: q.ra, dec: q.dec, mag: MAG[p.id](i) + 5 * Math.log10(r * d), bv: BV[p.id] };
+  });
+}

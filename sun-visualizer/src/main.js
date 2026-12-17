@@ -543,9 +543,10 @@ function placeLabels() {
     const deg = Math.round(-cur.alt);
     const e = sunEventText();
     const freeBot = Math.min(0.97, (h - (sky.bottomInset || 0)) / h - 0.03);
+    const gx0 = Math.max(0.22, (sky.leftInset || 0) / Math.max(1, canvas.clientWidth) + 0.12);
     if (gs.y > freeBot) {
-      if (gs.x > 0.02 && gs.x < 0.98) put(Math.min(0.78, Math.max(0.22, gs.x)), freeBot - 0.02, `Soleil · ${deg}° sous l’horizon<small>${e}</small>${ICONS.down}`, 'ghost', true);
-    } else if (gs.x > -0.05 && gs.x < 1.05 && gs.y > 0) put(Math.min(0.78, Math.max(0.22, gs.x)), gs.y + 0.045, `Soleil · ${deg}° sous l’horizon<small>${e}</small>`, 'ghost', true);
+      if (gs.x > 0.02 && gs.x < 0.98) put(Math.min(0.78, Math.max(gx0, gs.x)), freeBot - 0.02, `Soleil · ${deg}° sous l’horizon<small>${e}</small>${ICONS.down}`, 'ghost', true);
+    } else if (gs.x > -0.05 && gs.x < 1.05 && gs.y > 0) put(Math.min(0.78, Math.max(gx0, gs.x)), gs.y + 0.045, `Soleil · ${deg}° sous l’horizon<small>${e}</small>`, 'ghost', true);
   }
   for (let i = n; i < labelPool.length; i++) labelPool[i].style.display = 'none';
   obsPlace();
@@ -2067,30 +2068,33 @@ function attachSheetDrag(wrap, sh, handles, close) {
   let d = null;
   const startDrag = (e) => {
     if (e.button > 0 || e.target.closest('button:not(.grab)')) return;
-    d = { id: e.pointerId, y0: e.clientY, y: e.clientY, t: e.timeStamp, v: 0, moved: false, el: e.currentTarget };
+    const sx = SIDE.matches; // iPad en paysage : la fenêtre se ferme en la poussant vers la droite
+    const P = (ev) => (sx ? ev.clientX : ev.clientY);
+    d = { id: e.pointerId, y0: P(e), y: P(e), t: e.timeStamp, v: 0, moved: false, el: e.currentTarget, P, sx };
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {}
   };
   const move = (e) => {
     if (!d || d.id !== e.pointerId) return;
     const dt = Math.max(1, e.timeStamp - d.t);
-    d.v = d.v * 0.5 + ((e.clientY - d.y) / dt) * 0.5;
-    d.y = e.clientY; d.t = e.timeStamp;
-    let off = e.clientY - d.y0;
+    const pos = d.P(e);
+    d.v = d.v * 0.5 + ((pos - d.y) / dt) * 0.5;
+    d.y = pos; d.t = e.timeStamp;
+    let off = pos - d.y0;
     if (Math.abs(off) > 4) d.moved = true;
     if (!d.moved) return;
     off = off < 0 ? off * 0.2 : off; // petite résistance vers le haut
     sh.classList.add('dragging');
-    sh.style.transform = 'translate3d(0,' + off + 'px,0)';
-    const k = Math.max(0, 1 - Math.max(0, off) / sh.offsetHeight);
-    wrap.style.background = 'rgba(5,8,16,' + (0.45 * k).toFixed(3) + ')';
+    sh.style.transform = d.sx ? 'translate3d(' + off + 'px,0,0)' : 'translate3d(0,' + off + 'px,0)';
+    const k = Math.max(0, 1 - Math.max(0, off) / (d.sx ? sh.offsetWidth : sh.offsetHeight));
+    wrap.style.background = 'rgba(5,8,16,' + ((d.sx ? 0.22 : 0.45) * k).toFixed(3) + ')';
   };
   const end = (e) => {
     if (!d || d.id !== e.pointerId) return;
-    const off = e.clientY - d.y0, tap = !d.moved, grab = d.el.classList.contains('grab');
+    const off = d.P(e) - d.y0, tap = !d.moved, grab = d.el.classList.contains('grab'), size = d.sx ? sh.offsetWidth : sh.offsetHeight;
     const v = d.v;
     d = null;
     sh.classList.remove('dragging');
-    if ((tap && grab) || off > Math.min(120, sh.offsetHeight * 0.3) || (off > 10 && v > 0.5)) {
+    if ((tap && grab) || off > Math.min(120, size * 0.3) || (off > 10 && v > 0.5)) {
       close();
     } else {
       sh.style.transform = '';
@@ -2374,6 +2378,7 @@ function toast(t) {
 }
 
 // ---------- Boucle ----------
+const SIDE = matchMedia('(min-width: 1000px) and (min-height: 680px)');
 function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
   wxFx.resize();
@@ -2389,6 +2394,10 @@ function resize() {
   if (!portrait) sky.bottomInset = 0;
   else sky.bottomInset = Math.min(ph, drawer.normalHeight()) + drawer.gap() + 6;
   sky.topInset = portrait ? phase.bottom + 6 : 0;
+  // iPad en paysage : le panneau est une barre latérale, la vue se centre dans l'espace à droite
+  const side = SIDE.matches && !document.body.classList.contains('passmode') && !document.body.classList.contains('obsmode');
+  document.body.classList.toggle('side', SIDE.matches);
+  sky.leftInset = side ? $('.panel').getBoundingClientRect().right + 6 : 0;
   if (PM) {
     // mode passage : seules l'étiquette du haut et les commandes du bas occupent l'écran
     const pb = $('.pm-bar').getBoundingClientRect(), pt = $('.pm-top').getBoundingClientRect();

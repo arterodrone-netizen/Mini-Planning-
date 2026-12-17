@@ -50,6 +50,14 @@ supposé parfaitement dégagé : pas de nuages ni de pollution.
 - Flèches de date : la date et le ciel suivent immédiatement ; le calcul complet de la journée attend la fin des appuis. Décalages horaires mémorisés (Intl est lent sur Safari).
 - Nuages : recalculés seulement si le ciel change vraiment ; l'affinage à l'arrêt attend qu'on ne touche plus l'écran et se fait par petites images (1/9 ou 1/16 des points) recopiées dans l'image finale, au lieu d'un motif en damier qui coûtait une image entière à chaque passe ; calcul léger pendant le mouvement.
 
+## Version 28 (iPad)
+
+- Sur iPad (et grand écran), textes, boutons, menus et fenêtres sont agrandis pour rester très lisibles.
+- **iPad en paysage** : le panneau devient une barre latérale à gauche, toujours dépliée (heure, lecture, frise, Champ / Dôme / Lune, données du Soleil ou de la Lune, courbe et horaires détaillés). Le lieu et la date sont juste au-dessus.
+- Le ciel, le dôme et la Lune se centrent dans l'espace libre à droite de la barre.
+- Les fenêtres (À observer, Réglages, Calendrier, Nuages, ISS, Environnement…) glissent depuis la droite : le ciel reste visible. On les ferme avec ✕, en touchant le ciel ou en les poussant vers la droite.
+- iPad en portrait : même disposition que sur iPhone, en plus grand. L'iPhone ne change pas.
+
 ## Version 27 (« À observer » plus vivant)
 
 - Chaque type d'objet a sa couleur (galaxies violettes, nébuleuses roses, amas bleus, Voie lactée turquoise, étoiles filantes dorées), reprise dans les filtres, le liseré des cartes et le halo des vignettes.

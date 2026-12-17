@@ -2637,7 +2637,11 @@ export class SkyScene {
     const freeTop = top, freeBot = Math.max(top + 50, H - bot);
     const freeCenter = (freeTop + freeBot) / 2;
     cam.clearViewOffset();
+    cam.aspect = W / H;
     let shift = 0; // décalage vertical (px) du centre de l'image
+    // décalage horizontal : sur iPad en paysage, la barre latérale occupe la gauche
+    const left = Math.min(W * 0.5, this.leftInset || 0);
+    let shiftX = this.view === 'field' && this.sensorMode ? 0 : left / 2;
     if (this.view === 'moon') {
       // la Lune en grand, au centre de l'espace libre
       const m = this.moon || { alt: 30, az: 180, semi: 0.259 };
@@ -2646,7 +2650,7 @@ export class SkyScene {
       cam.up.set(0, 1, 0);
       cam.lookAt(cam.position.clone().add(d));
       const rho = 0.75 * D2R * (m.semi / 0.259);
-      const Dpx = 0.74 * Math.min(W, freeBot - freeTop) * this.moonZoom;
+      const Dpx = 0.74 * Math.min(W - left, freeBot - freeTop) * this.moonZoom;
       cam.fov = (2 * Math.atan((Math.tan(rho) * H) / Dpx)) / D2R;
       cam.updateProjectionMatrix();
       shift = freeCenter - H / 2;
@@ -2675,7 +2679,7 @@ export class SkyScene {
         cam.updateProjectionMatrix();
         cam.updateMatrixWorld();
         box = this._domeBox(W, H);
-        const k = Math.max((box.maxX - box.minX) / (W - 2 * 26), (box.maxY - box.minY) / (freeBot - freeTop - 2 * pad));
+        const k = Math.max((box.maxX - box.minX) / (W - left - 2 * 26), (box.maxY - box.minY) / (freeBot - freeTop - 2 * pad));
         dist *= 1 + (k - 1) * 0.95;
       }
       this._domeDist = dist;
@@ -2683,14 +2687,15 @@ export class SkyScene {
       cam.lookAt(target);
       cam.updateProjectionMatrix();
       shift = freeCenter - (box.minY + box.maxY) / 2;
+      shiftX = left / 2 + W / 2 - (box.minX + box.maxX) / 2;
     }
     // déplace le centre de l'image sans changer l'échelle
-    const a = Math.abs(shift);
-    if (a > 0.5 && H > 0) {
-      const F = H + 2 * a;
+    const a = Math.abs(shift), ax = Math.abs(shiftX);
+    if ((a > 0.5 || ax > 0.5) && H > 0) {
+      const F = H + 2 * a, FW = W + 2 * ax;
       const fovH = cam.fov;
       cam.fov = (2 * Math.atan(Math.tan((fovH * D2R) / 2) * (F / H))) / D2R;
-      cam.setViewOffset(W, F, 0, a - shift, W, H);
+      cam.setViewOffset(FW, F, ax - shiftX, a - shift, W, H);
     }
     cam.updateProjectionMatrix();
     // le dôme et les étoiles suivent l'observateur en vue champ

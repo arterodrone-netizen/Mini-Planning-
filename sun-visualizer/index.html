@@ -673,6 +673,76 @@ body.obsmode .lbl.hour,body.obsmode .lbl.sat.minor,body.obsmode .lbl.ghost{displ
 .wl-ph .moonph{width:40px;height:40px;flex:none}
 .wl-ph b{display:block;font-size:15px}.wl-ph span{display:block;font-size:12.5px;color:var(--soft)}
 @media (max-height:700px){#wDate{font-size:23px}.wl-in{gap:10px}#wEnter{height:48px}}
+
+/* =================== Tablette (iPad) : tout un peu plus grand =================== */
+@media (min-width:740px) and (min-height:680px){
+  html,body{font-size:16px}
+  #placeName{font-size:18px}#placeDetail{font-size:12.5px}
+  #btnDate{font-size:17px;min-width:76px}#btnDate small{font-size:11.5px}
+  .datebox .arrow{padding:0 10px}.datebox .arrow .ic{width:18px;height:18px}
+  .search{padding:8px 14px 8px 13px}
+  .phasebar{font-size:14.5px;padding:8px 16px}
+  .tool{width:52px;height:52px;border-radius:16px}.tool svg{width:25px;height:25px}#btnSun svg{width:30px;height:30px}#btnMore .ic{width:25px;height:25px}
+  .tools{gap:10px}
+  .mcard{width:310px;right:64px;border-radius:22px}
+  .mrow{min-height:50px;font-size:16.5px;padding:8px 16px 8px 18px}.mrow .t small{font-size:12.5px}.mrow>svg,.mrow>i,.mrow>canvas{width:25px;height:25px}
+  .mhead{font-size:11.5px}
+  #time{font-size:40px}.clock small{font-size:12.5px}
+  #btnPlay{width:54px;height:54px}#btnPlay svg{transform:scale(1.15)}
+  #btnSpeed{height:25px;font-size:13px;padding:0 9px}
+  .seg button{height:36px;padding:0 14px;font-size:15px}
+  .trackwrap{height:38px}#track{top:6px;height:26px;border-radius:13px}#marks,#thumbWrap{height:38px}.mark{height:36px}#thumb{width:34px;height:34px;margin-left:-17px}
+  .ticks{font-size:12px}
+  .stats{gap:10px 14px;margin-top:12px;padding-top:12px}.stat small{font-size:11.5px}.stat b{font-size:16.5px}
+  .tl .r{padding:11px 14px}.tl .r span{font-size:15.5px}.tl .r span small{font-size:12.5px}.tl .r b{font-size:16.5px}
+  .more h4{font-size:12.5px}
+  .chart{height:180px}
+  .lbl.card{font-size:12.5px}.lbl.card.main{font-size:16px}.lbl.hour{font-size:12px}.lbl.planet{font-size:13.5px}.lbl.const{font-size:12.5px}.lbl.sat{font-size:12.5px}.lbl.ghost{font-size:12.5px}
+  .sheet h2{font-size:24px}.sheet .close{width:38px;height:38px}
+  .passintro{font-size:14px}.passnote{font-size:12.5px}
+  .setrow{padding:14px 16px}.setrow b{font-size:16.5px}.setrow small{font-size:13px}
+  .pass .pt b{font-size:16.5px}.pass .pt small{font-size:13px}.pass .go{font-size:14px;padding:9px 16px}
+  .dcard .tx>b{font-size:17px}.dcard .tx small{font-size:13px}.dcard .tx .wh{font-size:13.5px}.dcard .th{width:68px;height:68px}
+  .dchips button{height:38px;font-size:14.5px;padding:0 16px}
+  .envgrid span{font-size:15px}.envgrid small{font-size:12px}
+  .chip{font-size:15px;padding:11px 4px}.day{font-size:16px;max-height:52px}.quick button{font-size:14px}
+  #toast{font-size:14.5px}#hint{font-size:15px}
+  .pm-bar,.ob-bar{max-width:620px}
+}
+/* =================== iPad en paysage : barre latérale à gauche, fenêtres à droite =================== */
+@media (min-width:1000px) and (min-height:680px){
+  :root{--side:400px}
+  .top{left:calc(12px + var(--sl));right:auto;width:var(--side);top:calc(12px + var(--st));height:56px}
+  .panel{left:calc(12px + var(--sl));right:auto;width:var(--side);max-width:none;margin:0;top:calc(80px + var(--st));bottom:12px;height:auto!important;border-radius:26px;padding:0 18px}
+  .panel .grabzone,.panel .mini-row{display:none!important}
+  .panel-main{opacity:1!important;pointer-events:auto!important;padding:18px 0 4px}
+  .panel .more{opacity:1!important;padding-bottom:calc(18px + var(--sb))}
+  .panel .more::-webkit-scrollbar{display:none}
+  .row1{flex-wrap:wrap;row-gap:14px}
+  .row1 .seg{order:3;width:100%;justify-content:stretch}.row1 .seg button{flex:1;justify-content:center}
+  body[data-view=moon] #nowBadge{position:static}
+  .phasebar,#wxPill,#orientBar,#moonNote,#hint,.pm-top,.ob-top{left:calc(50% + var(--side) / 2 + 6px + var(--sl) / 2)}
+  .phasebar{top:calc(14px + var(--st))}
+  #wxPill{top:calc(62px + var(--st))}
+  #orientBar{top:calc(62px + var(--st))}body.wxshow #orientBar{top:calc(104px + var(--st))}
+  #toast{left:calc(50% + var(--side) / 2 + 6px);top:calc(64px + var(--st))}
+  #aim{left:calc(50% + var(--side) / 2 + 6px)}
+  .tools{top:calc(12px + var(--st));right:calc(12px + var(--sr))}
+  .mcard{max-height:calc(100dvh - var(--mt,104px) - 24px - var(--st) - var(--sb))}
+  body.passmode #aim,body.obsmode #aim{left:50%}
+  body.passmode .pm-top,body.obsmode .ob-top{left:50%}
+  /* les fenêtres glissent depuis la droite, le ciel reste visible */
+  #dateSheet,.sheetwrap{justify-content:flex-end;align-items:stretch;padding:calc(12px + var(--st)) calc(12px + var(--sr)) 12px 12px}
+  #dateSheet.open,.sheetwrap.open{background:rgba(5,8,16,.22)}
+  .sheet{width:min(520px,44vw);max-width:none;max-height:none;border-radius:26px;border-bottom:1px solid var(--line);padding:20px 20px 20px;transform:translateX(calc(100% + 24px));transition:transform .32s cubic-bezier(.2,.9,.25,1);box-shadow:-12px 0 40px rgba(0,0,0,.35)}
+  .sheet .grab{display:none}
+  #deepSheet .sheet{width:min(560px,46vw)}
+  .envgrid{grid-template-columns:repeat(2,1fr)}
+  /* vue Système solaire : mêmes repères */
+  .sys-top{max-width:none;width:var(--side);right:auto;left:calc(12px + var(--sl));top:calc(12px + var(--st))}
+  .sys-panel{left:calc(12px + var(--sl));right:auto;width:var(--side);margin:0;bottom:12px}
+  .syscal{left:calc(12px + var(--sl) + var(--side) / 2);bottom:calc(220px + var(--sb))}
+}
 </style>
 </head>
 <body data-view="field">
@@ -858,7 +928,7 @@ body.obsmode .lbl.hour,body.obsmode .lbl.sat.minor,body.obsmode .lbl.ghost{displ
     <section class="moononly"><h4>Phases à venir</h4><div class="tl" id="tlPhases"></div></section>
     <section class="moononly"><h4>Distance et taille</h4><div class="tl" id="tlDist"></div></section>
     <section class="moononly"><h4>Lunaison</h4><div class="tl" id="tlLun"></div></section>
-    <p class="note"><span class="sunonly">Heures calculées pour un horizon dégagé, en heure locale du lieu.<br></span><span class="moononly">Heures en heure locale du lieu, pour un horizon dégagé.<br></span>Sun Visualizer · version 27<br>Carte de la Lune : NASA / LRO</p>
+    <p class="note"><span class="sunonly">Heures calculées pour un horizon dégagé, en heure locale du lieu.<br></span><span class="moononly">Heures en heure locale du lieu, pour un horizon dégagé.<br></span>Sun Visualizer · version 28<br>Carte de la Lune : NASA / LRO</p>
   </div>
 </div>
 
@@ -937,6 +1007,6 @@ body.obsmode .lbl.hour,body.obsmode .lbl.sat.minor,body.obsmode .lbl.ghost{displ
 
 <div id="fatal" hidden><div><h2><i data-ic="sun"></i> Sun Visualizer</h2><p>Ton navigateur ne prend pas en charge l'affichage 3D (WebGL 2). Essaie avec Safari ou Chrome à jour.</p></div></div>
 
-<script type="module" src="app.js?v=27"></script>
+<script type="module" src="app.js?v=28"></script>
 </body>
 </html>

@@ -1600,6 +1600,10 @@ function renderEnv() {
   h += ['ALP', 'PLG', 'PRV', 'TDC', 'NRD'].map((k) => card(k, ENV_NAMES[k], '', envThumb(k))).join('');
   h += '<div class="sec">Paysages du monde</div>';
   h += ENV_LIST.filter(([k]) => k.length === 1).map(([k, n]) => card(k, n, '', envThumb(k))).join('');
+  // à venir : de simples rappels, pas encore de décor
+  h += '<div class="sec">Bientôt</div>';
+  h += [['PAR', 'Paris', 'Un balcon, la tour Eiffel au loin'], ['BZH', 'Bretagne', 'En haut des falaises, la mer en contrebas'], ['CNY', 'Canyon', 'Au bord du canyon, la rivière au fond']]
+    .map(([k, n, sub]) => `<button class="soon" disabled aria-disabled="true"><img src="assets/env/soon_${k}.jpg" alt="" loading="lazy"><em>Bientôt</em><span>${n}<small>${sub}</small></span></button>`).join('');
   $('#envGrid').innerHTML = h;
 }
 // la vue se tourne doucement vers la mer (au sud)
@@ -2397,7 +2401,8 @@ function resize() {
   // iPad en paysage : le panneau est une barre latérale, la vue se centre dans l'espace à droite
   const side = SIDE.matches && !document.body.classList.contains('passmode') && !document.body.classList.contains('obsmode');
   document.body.classList.toggle('side', SIDE.matches);
-  sky.leftInset = side ? $('.panel').getBoundingClientRect().right + 6 : 0;
+  sky.leftInset = side && !document.body.classList.contains('sidemini') ? $('.panel').getBoundingClientRect().right + 6 : 0;
+  if (SIDE.matches) $('#grab').setAttribute('aria-label', document.body.classList.contains('sidemini') ? 'Agrandir le panneau' : 'Réduire le panneau');
   if (PM) {
     // mode passage : seules l'étiquette du haut et les commandes du bas occupent l'écran
     const pb = $('.pm-bar').getBoundingClientRect(), pt = $('.pm-top').getBoundingClientRect();
@@ -2430,6 +2435,53 @@ function applyEdge() {
     panel.style.removeProperty('--rb');
   }
 }
+// iPad en paysage : la tirette du panneau latéral. Vers le bas, le panneau se réduit à une petite
+// barre du temps en bas à droite (la vue se dégage) ; vers le haut ou d'une touche, il revient.
+const sideGrab = { y0: 0, dy: 0, on: false, moved: false };
+function setSideMini(on, anim = true) {
+  const panel = $('.panel'), was = document.body.classList.contains('sidemini');
+  if (on === was) { panel.style.transform = ''; return; }
+  document.body.classList.toggle('sidemini', on);
+  try { localStorage.setItem('sunvisualizer:sidemini', on ? '1' : '0'); } catch (e) { /* rien */ }
+  $('#grab').setAttribute('aria-label', on ? 'Agrandir le panneau' : 'Réduire le panneau');
+  panel.style.transform = '';
+  if (anim && panel.animate) panel.animate([{ opacity: 0, transform: on ? 'translateY(30px) scale(.96)' : 'translateX(-30px)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2,.9,.25,1)' });
+  resize();
+}
+try { if (localStorage.getItem('sunvisualizer:sidemini') === '1') document.body.classList.add('sidemini'); } catch (e) { /* rien */ }
+$('.panel').addEventListener('pointerdown', (e) => {
+  if (!SIDE.matches || !e.target.closest('#grab')) return;
+  e.stopPropagation(); e.preventDefault();
+  $('#grab').setPointerCapture(e.pointerId);
+  Object.assign(sideGrab, { y0: e.clientY, dy: 0, on: true, moved: false });
+  $('.panel').classList.add('dragging');
+}, true);
+$('.panel').addEventListener('pointermove', (e) => {
+  if (!sideGrab.on) return;
+  e.stopPropagation();
+  const mini = document.body.classList.contains('sidemini');
+  sideGrab.dy = e.clientY - sideGrab.y0;
+  if (Math.abs(sideGrab.dy) > 5) sideGrab.moved = true;
+  // le panneau suit le doigt (vers le bas s'il est déplié, vers le haut s'il est réduit)
+  const d = mini ? Math.min(0, sideGrab.dy) : Math.max(0, sideGrab.dy);
+  $('.panel').style.transform = `translateY(${(mini ? d * 0.35 : d).toFixed(1)}px)`;
+}, true);
+const endSideGrab = (e) => {
+  if (!sideGrab.on) return;
+  e.stopPropagation();
+  sideGrab.on = false;
+  $('.panel').classList.remove('dragging');
+  const mini = document.body.classList.contains('sidemini');
+  if (!sideGrab.moved) setSideMini(!mini);
+  else if (!mini && sideGrab.dy > 70) setSideMini(true);
+  else if (mini && sideGrab.dy < -25) setSideMini(false);
+  else { const p = $('.panel'); p.style.transition = 'transform .25s cubic-bezier(.2,.9,.25,1)'; p.style.transform = ''; setTimeout(() => { p.style.transition = ''; }, 260); }
+};
+$('.panel').addEventListener('pointerup', endSideGrab, true);
+$('.panel').addEventListener('pointercancel', endSideGrab, true);
+$('.panel').addEventListener('keydown', (e) => {
+  if (SIDE.matches && e.target.closest('#grab') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); setSideMini(!document.body.classList.contains('sidemini')); }
+}, true);
 const drawer = initDrawer($('.panel'), $('#grab'), $('#panelMain'), $('#more'), $('#miniRow'),
   () => $('.top').getBoundingClientRect().bottom,
   (h) => {

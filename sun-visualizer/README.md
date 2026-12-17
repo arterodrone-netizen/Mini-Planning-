@@ -50,6 +50,11 @@ supposé parfaitement dégagé : pas de nuages ni de pollution.
 - Flèches de date : la date et le ciel suivent immédiatement ; le calcul complet de la journée attend la fin des appuis. Décalages horaires mémorisés (Intl est lent sur Safari).
 - Nuages : recalculés seulement si le ciel change vraiment ; l'affinage à l'arrêt attend qu'on ne touche plus l'écran et se fait par petites images (1/9 ou 1/16 des points) recopiées dans l'image finale, au lieu d'un motif en damier qui coûtait une image entière à chaque passe ; calcul léger pendant le mouvement.
 
+## Version 30 (tirette iPad, environnements à venir)
+
+- **iPad en paysage** : une tirette en haut du panneau latéral. En le tirant vers le bas (ou d'une touche), il se réduit à une petite barre du temps en bas à droite — lecture, heure et curseur — et la vue Champ, Dôme ou Lune occupe tout l'écran. On le remonte de la même façon. Le choix est gardé.
+- Menu Environnement : une section **« Bientôt »** avec Paris (un balcon, la tour Eiffel au loin), Bretagne (en haut des falaises) et Canyon (au bord du canyon). Ce ne sont que des rappels : on ne peut pas encore les choisir.
+
 ## Version 29 (qualité du rendu, paysages réalistes)
 
 - Réglages : « Qualité des nuages » devient **« Qualité du rendu »** et agit sur tout : netteté de l'image, ombres, nuages, densité des arbres et des herbes, finesse du relief, vagues de la mer.

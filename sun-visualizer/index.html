@@ -544,6 +544,10 @@ body.passmode .lbl.sat.minor,body.passmode .lbl.hour{display:none!important}
 .envgrid small{display:block;font-size:11px;font-weight:500;color:var(--soft);margin-top:1px}
 .envgrid button.on{box-shadow:inset 0 0 0 2.5px #ffc95a}
 .envgrid button.on::after{content:'✓';position:absolute;top:7px;right:7px;width:22px;height:22px;border-radius:50%;background:#ffc95a;color:#1a1205;font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center}
+.envgrid button.soon{cursor:default;opacity:.78}
+.envgrid button.soon:active{transform:none}
+.envgrid button.soon img{filter:saturate(.85)}
+.envgrid button.soon em{position:absolute;top:7px;left:7px;padding:3px 9px;border-radius:10px;background:rgba(10,14,28,.72);color:#ffc95a;font-style:normal;font-size:11px;font-weight:750;letter-spacing:.3px;box-shadow:inset 0 0 0 1px rgba(255,201,90,.45)}
 .envgrid .sec{grid-column:1/-1;font-size:11px;letter-spacing:.5px;text-transform:uppercase;color:var(--soft);margin:6px 2px 0}
 @media (orientation:landscape) and (max-height:500px){.envgrid{grid-template-columns:repeat(4,1fr)}}
 /* ---------- À observer (ciel profond) ---------- */
@@ -742,6 +746,14 @@ body.obsmode .lbl.hour,body.obsmode .lbl.sat.minor,body.obsmode .lbl.ghost{displ
   .sys-top{max-width:none;width:var(--side);right:auto;left:calc(12px + var(--sl));top:calc(12px + var(--st))}
   .sys-panel{left:calc(12px + var(--sl));right:auto;width:var(--side);margin:0;bottom:12px}
   .syscal{left:calc(12px + var(--sl) + var(--side) / 2);bottom:calc(220px + var(--sb))}
+  /* la tirette : on descend le panneau, il devient une petite barre du temps en bas à droite */
+  .panel .grabzone{display:flex!important;margin:0 -18px;height:26px}
+  .panel-main{padding-top:4px}
+  .panel.siding{transition:none}
+  body.sidemini .panel{top:auto;left:auto;right:calc(12px + var(--sr));bottom:calc(12px + var(--sb));width:440px;height:84px!important;border-radius:24px}
+  body.sidemini .panel .panel-main,body.sidemini .panel .more{display:none}
+  body.sidemini .panel .mini-row{display:flex!important;opacity:1!important;pointer-events:auto!important;left:18px;right:18px;top:28px}
+  body.sidemini .phasebar,body.sidemini #wxPill,body.sidemini #orientBar,body.sidemini #moonNote,body.sidemini #hint,body.sidemini #toast,body.sidemini #aim{left:50%}
 }
 </style>
 </head>
@@ -928,7 +940,7 @@ body.obsmode .lbl.hour,body.obsmode .lbl.sat.minor,body.obsmode .lbl.ghost{displ
     <section class="moononly"><h4>Phases à venir</h4><div class="tl" id="tlPhases"></div></section>
     <section class="moononly"><h4>Distance et taille</h4><div class="tl" id="tlDist"></div></section>
     <section class="moononly"><h4>Lunaison</h4><div class="tl" id="tlLun"></div></section>
-    <p class="note"><span class="sunonly">Heures calculées pour un horizon dégagé, en heure locale du lieu.<br></span><span class="moononly">Heures en heure locale du lieu, pour un horizon dégagé.<br></span>Sun Visualizer · version 29<br>Carte de la Lune : NASA / LRO</p>
+    <p class="note"><span class="sunonly">Heures calculées pour un horizon dégagé, en heure locale du lieu.<br></span><span class="moononly">Heures en heure locale du lieu, pour un horizon dégagé.<br></span>Sun Visualizer · version 30<br>Carte de la Lune : NASA / LRO</p>
   </div>
 </div>
 
@@ -1007,6 +1019,6 @@ body.obsmode .lbl.hour,body.obsmode .lbl.sat.minor,body.obsmode .lbl.ghost{displ
 
 <div id="fatal" hidden><div><h2><i data-ic="sun"></i> Sun Visualizer</h2><p>Ton navigateur ne prend pas en charge l'affichage 3D (WebGL 2). Essaie avec Safari ou Chrome à jour.</p></div></div>
 
-<script type="module" src="app.js?v=29"></script>
+<script type="module" src="app.js?v=30"></script>
 </body>
 </html>

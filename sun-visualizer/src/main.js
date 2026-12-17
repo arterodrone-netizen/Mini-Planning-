@@ -1329,9 +1329,11 @@ function deepCard(o, i, top) {
   if (q.k >= 0) { const w = nightText(o.tonight); wh = `<span>${w.day} <b>${w.time}</b></span>`; }
   else if (qb.k >= 0) { const w = nightText(o.best); wh = `<span>${w.day} <b>${w.time}</b></span>`; }
   else wh = 'Trop bas ces prochaines nuits';
-  const sub = o.type === 'filante' ? `${peakText(o)} · jusqu’à ${o.zhr}/h` : `${TYPE_NAMES[o.type]} · ${o.con}`;
+  const sub = o.type === 'filante' ? `<span class="ty">${peakText(o)}</span> · jusqu’à ${o.zhr}/h` : `<span class="ty">${TYPE_NAMES[o.type]}</span> · ${o.con}`;
   const bars = o.nights.map((n) => { const k = QUALITY(n.f).k; return `<i style="--v:${Math.max(0, Math.min(1, n.f)).toFixed(2)};--c:${QCOL[k]}">${DAY1[new Date(Date.UTC(n.y, n.m - 1, n.d)).getUTCDay()]}</i>`; }).join('');
-  return `<button class="dcard${top ? ' dtop' : ''}" data-i="${i}"><span class="th" style="background-image:url(${objectImage(o, 128)})"></span><span class="tx"><b>${o.name}</b><small>${sub}</small><span class="wh"><span class="dhow h${o.how}">${HOW_NAMES[o.how]}</span>${wh}</span></span><span class="dq"><em class="k${q.k}">${q.k >= 0 ? q.w : 'Pas ce soir'}</em><span class="dbars">${bars}</span></span></button>`;
+  const inner = `<span class="th" style="background-image:url(${objectImage(o, 128)})"></span><span class="tx"><b>${o.name}</b><small>${sub}</small><span class="wh"><span class="dhow h${o.how}">${HOW_NAMES[o.how]}</span>${wh}</span></span><span class="dq"><em class="k${q.k}">${q.k >= 0 ? q.w : 'Pas ce soir'}</em><span class="dbars">${bars}</span></span>`;
+  if (top) return `<button class="dcard dtop t-${o.type}" data-i="${i}"><span class="hero" style="background-image:url(${objectImage(o, 256)})"><span class="hb">★ Le plus beau ce soir</span></span><span class="row">${inner}</span></button>`;
+  return `<button class="dcard t-${o.type}" data-i="${i}">${inner}</button>`;
 }
 function ensureDeepPlan() {
   const key = state.place.lat + ',' + state.place.lon + '/' + Math.floor(Date.now() / 1800000);
@@ -1346,7 +1348,7 @@ function renderDeep() {
   $('#deepIntro').textContent = 'Depuis ' + state.place.name + ' · ces 7 prochaines nuits';
   const types = new Set(deepPlan.items.filter((o) => o.visible).map((o) => o.type));
   if (deepFilter !== 'all' && !types.has(deepFilter)) deepFilter = 'all';
-  $('#deepChips').innerHTML = DCHIPS.filter(([k]) => k === 'all' || types.has(k)).map(([k, n]) => `<button data-f="${k}" aria-pressed="${deepFilter === k}">${n}</button>`).join('');
+  $('#deepChips').innerHTML = DCHIPS.filter(([k]) => k === 'all' || types.has(k)).map(([k, n]) => `<button data-f="${k}"${k === 'all' ? '' : ` class="t-${k}"`} aria-pressed="${deepFilter === k}">${n}</button>`).join('');
   const list = deepPlan.items.filter((o) => deepFilter === 'all' || o.type === deepFilter);
   deepShown = list.filter((o) => o.visible);
   const hid = list.filter((o) => !o.visible);

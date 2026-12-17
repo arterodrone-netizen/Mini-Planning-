@@ -77,7 +77,7 @@ input{font:inherit;color:inherit}
 .tab-ind{position:absolute;top:6px;left:0;height:54px;border-radius:16px;background:color-mix(in srgb,var(--acc) 17%,transparent);transition:transform .5s cubic-bezier(.34,1.3,.5,1),width .5s var(--ease);margin-left:0;z-index:0}
 
 /* —— Bandeau —— */
-.hero{position:relative;height:max(440px,min(700px,calc(100vh - 330px)));height:max(440px,min(700px,calc(100dvh - 330px)));margin:0 8px;border-radius:30px;touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:grab;overflow:hidden;color:#F4F1E8;box-shadow:0 18px 40px rgba(0,0,0,.22)}
+.hero{position:relative;flex:1;min-height:380px;margin:0 8px;border-radius:30px;touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:grab;overflow:hidden;color:#F4F1E8;box-shadow:0 18px 40px rgba(0,0,0,.22)}
 .hero canvas{position:absolute;inset:0;width:100%;height:100%}
 .hero-ov{position:relative;height:100%;display:flex;flex-direction:column;padding:16px 18px;text-shadow:0 1px 12px rgba(0,10,30,.35)}
 .hero-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
@@ -388,7 +388,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--acc);margin:4px 0}
 
 /* Mer animée : heure de marée, lecture, piste du temps */
 .hero.dragging{cursor:grabbing}
-.hero-ov{padding-bottom:70px;pointer-events:none}.hero-ov button{pointer-events:auto}
+.hero-ov{padding-bottom:16px;pointer-events:none}.hero-ov button{pointer-events:auto}
 .hero-top{margin-bottom:2px}
 .hero-trend{font-size:16px}
 .hero-next{font-size:14px}
@@ -413,7 +413,88 @@ input[type=range]{width:100%;height:44px;accent-color:var(--acc);margin:4px 0}
 .kpi b small{font:700 12px Manrope,system-ui,sans-serif;color:var(--muted)}
 .kpi b.kc{color:var(--cc)}
 .k-s{font-size:11.5px;color:var(--muted);line-height:1.3}
-.daytop{padding:0 8px 8px}
-.daytop .dchip{height:62px}
-.daytop .daybar{margin:0}
-#tideBody>.chart-card:first-child{margin-top:12px}
+
+/* Écran principal : mer animée + courbe, sans défiler */
+.stage{display:flex;flex-direction:column;height:100%;min-height:560px}
+.chart-top{flex:none;padding:0 8px}
+.chart-top .chart-card{margin-top:8px;padding:6px 6px 4px}
+.chart-top .chart{height:138px}
+.chart-top .chart-head{align-items:center;flex-wrap:nowrap;gap:6px;padding:0 0 0}
+.chart-top .chart-head h2{flex:1;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.icon-btn.sm{width:36px;height:36px;border-radius:12px}
+.icon-btn.sm svg{width:20px;height:20px}
+.when{flex-direction:column;align-items:flex-start;gap:0;height:auto;padding:6px 14px 7px;border-radius:18px}
+.when b{font:650 30px/1 Fraunces,Georgia,serif;letter-spacing:-.01em}
+.when-l{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:750;opacity:.9}
+.play{position:absolute;left:14px;bottom:14px;width:44px;height:44px;z-index:2}
+.days-t{display:flex;align-items:center;gap:8px;margin:22px 4px 0}
+#tideBody{padding-top:6px}
+.hero-ov{padding:12px 14px 14px}
+.hero-h{margin-top:6px}
+.hero-h span{font-size:54px}
+.hero-h small{font-size:20px}
+.hero-trend{font-size:15px;margin-top:4px}
+.hero-trend i{width:24px;height:24px}
+.hero-hour{font-size:13px;margin-top:5px}
+.hero-next{font-size:13.5px;margin-top:4px;max-width:100%}
+.when b{font-size:28px}
+.coef-badge b{font-size:24px}
+.chart-top .chart{height:118px}
+.hero{min-height:300px}
+.stage{min-height:0}
+
+/* Mer animée : hauteur en haut à gauche, heure dessous, scène dégagée */
+.hero-main{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.hero-ov .hero-h{margin:0}
+.hero-ov .hero-h span{font-size:58px;line-height:.9}
+.hero-ov .hero-h small{font-size:20px}
+.when{flex-direction:row;align-items:baseline;gap:7px;height:auto;padding:4px 11px 5px;border-radius:12px;background:rgba(7,26,51,.38)}
+.when b{font:700 17px/1.1 Manrope,system-ui,sans-serif;letter-spacing:0}
+.when-l{font-size:12px;font-weight:700;opacity:.85}
+.when-l i{width:7px;height:7px}
+.hero-trend{display:inline-flex;align-self:flex-start;margin-top:8px;padding:4px 11px 4px 5px;border-radius:999px;background:rgba(7,26,51,.38);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-size:13.5px;font-weight:700;text-shadow:none;gap:7px}
+.hero-trend b{font-weight:850}
+.hero-trend i{width:22px;height:22px}
+.hero-trend i svg{width:14px;height:14px}
+.coef-badge{min-width:62px;padding:5px 8px 4px;border-radius:14px}
+.coef-badge b{font-size:21px}
+.coef-badge span{font-size:9.5px}
+.coef-badge::before{font-size:9.5px}
+.coef-badge.nocoef::before{content:"Marée"}
+.coef-badge.nocoef span{white-space:normal;text-align:center;max-width:70px;line-height:1.15}
+/* Tuile de la courbe : bandeau fin */
+.chart-top .chart-card{margin-top:6px;padding:2px 4px 2px}
+.chart-top .chart-head{min-height:30px}
+.chart-top .chart-head h2{font-size:15px}
+.chart-top .icon-btn.sm{width:30px;height:30px;border-radius:10px}
+.chart-top .icon-btn.sm svg{width:18px;height:18px}
+.chart-top .ch-coef{height:20px;font-size:11.5px}
+.chart-top .chart{height:128px}
+/* L'essentiel */
+.ess-t{display:flex;align-items:center;gap:8px;margin:18px 4px 0;font-size:17px}
+.ess-t svg{width:20px;height:20px;color:var(--acc)}
+.ess{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.ess-tile{display:flex;flex-direction:column;gap:3px;padding:12px 13px;border-radius:18px;background:var(--card);border:1px solid var(--card-b);position:relative;overflow:hidden}
+.ess-tile.wide{grid-column:1/-1;padding-left:18px}
+.ess-tile.wide::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:4px;border-radius:0 4px 4px 0;background:var(--coral)}
+.ess-tile.wide.hi::before{background:var(--teal)}
+.ess-tile b{font:650 26px/1.1 Fraunces,Georgia,serif}
+.ess-tile.wide b{font-size:34px}
+.ess-tile b.sm{font-size:21px}
+.ess-tile b small{font:700 12px Manrope,system-ui,sans-serif;color:var(--muted)}
+.ess-tile b.kc{color:var(--cc)}
+.k-v{font-size:14px;font-weight:700}
+.ess .k-s{font-size:12px;color:var(--muted);line-height:1.3}
+.ess .hh-bar{align-self:flex-start;background:color-mix(in srgb,var(--ink) 8%,transparent);backdrop-filter:none;margin:2px 0}
+.ess .hh-bar i{background:color-mix(in srgb,var(--ink) 18%,transparent)}
+.ess .hh-bar i.f{background:color-mix(in srgb,var(--ink) 55%,transparent)}
+#profileArea>.card:first-child{margin-top:18px}
+
+/* Ports : filtres par zone, lignes légères */
+.reg-chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:14px -2px 4px;padding:2px}
+.reg-chips::-webkit-scrollbar{display:none}
+.reg-chip{flex:none;height:36px;padding:0 14px;border-radius:999px;background:var(--card);border:1.5px solid var(--card-b);font-size:13.5px;font-weight:750;color:var(--ink);white-space:nowrap}
+.reg-chip.on{background:var(--acc);border-color:var(--acc);color:#071A33}
+.pr-live{display:flex;align-items:center;gap:10px;flex:none}
+.spark-ph{display:block;width:64px;height:30px;border-radius:8px;background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.port-pick{grid-template-columns:minmax(0,1fr) auto}

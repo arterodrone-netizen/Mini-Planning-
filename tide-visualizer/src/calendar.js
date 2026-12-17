@@ -1,4 +1,5 @@
 // Calendrier des coefficients : le mois en un coup d'œil, les grandes marées à venir.
+import { esc } from './ui.js';
 import { I, moonSVG } from './icons.js';
 import { parts, localToUtc, monthYear, dayShort, hm, HOUR } from './time.js';
 import { coefClass, coefLabel } from './profiles.js';
@@ -42,7 +43,7 @@ export function renderCalendar(root, app) {
   // Grandes marées à venir (12 mois)
   const big = app.bigTides();
   root.innerHTML = `
-  <div class="view-head"><h1>Calendrier</h1><p class="muted">Coefficients calculés pour Brest, valables de Dunkerque à Saint-Jean-de-Luz.</p></div>
+  <div class="view-head"><h1>Calendrier</h1><p class="muted">Coefficients calculés pour Brest, valables de Dunkerque à Saint-Jean-de-Luz.${app.port.coef ? '' : ` Ils ne s'appliquent pas à ${esc(app.port.name)} : en Méditerranée et outre-mer, la marée suit son propre rythme.`}</p></div>
   <section class="card">
     <div class="month-nav"><button class="icon-btn press" data-month="-1" aria-label="Mois précédent">${I.chevronLeft}</button><h2>${monthYear(tz, m0 + 5 * 864e5)}</h2><button class="icon-btn press" data-month="1" aria-label="Mois suivant">${I.chevronRight}</button></div>
     <div class="coefwrap">${chart}</div>

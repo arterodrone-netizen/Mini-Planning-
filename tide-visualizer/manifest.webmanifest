@@ -1,7 +1,7 @@
 {
   "name": "Tide Visualizer",
   "short_name": "Marées",
-  "description": "Les marées de la Manche et de l'Atlantique, simples à lire.",
+  "description": "Les marées de tous les ports de France, simples à lire.",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",

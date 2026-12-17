@@ -55,7 +55,7 @@ export class Hero {
     if (this.level == null || reduced()) this.level = this.target;
     if (reduced()) this.draw(performance.now());
   }
-  yOf(frac) { const top = this.h * 0.5, bot = this.h - 78; return bot - frac * (bot - top); }
+  yOf(frac) { const top = Math.max(this.h * 0.36, Math.min(this.h - 120, (this.s.textBottom || this.h * 0.47) + 26)), bot = this.h - 14; return bot - frac * (bot - top); }
   loop() {
     if (this.raf || reduced()) { this.draw(performance.now()); return; }
     const f = now => {
@@ -126,15 +126,16 @@ export class Hero {
       ctx.fillStyle = '#2F6B4F'; ctx.fillRect(x - rx, y - 2, rx * 2, 3);
     }
     // Échelle de marée (poteau gradué)
-    const px = w - 30, pTop = this.yOf(fr(Math.floor(s.ymax))) - 6, pBot = h;
+    const px = w - 30, pTop = this.yOf(fr(s.ymax)) - 6, pBot = h;
     ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(px + 2, pTop + 2, 14, pBot - pTop);
     ctx.fillStyle = '#F4F1E8'; ctx.fillRect(px, pTop, 14, pBot - pTop);
     ctx.font = '700 11px Manrope, system-ui, sans-serif'; ctx.textAlign = 'right';
-    for (let v = Math.ceil(s.ymin); v <= s.ymax; v++) {
-      const y0 = this.yOf(fr(v)), y1 = this.yOf(fr(v + 0.5));
+    const st = span > 3 ? 1 : span > 1.4 ? 0.5 : span > 0.7 ? 0.2 : 0.1;
+    for (let v = Math.ceil(s.ymin / st) * st; v <= s.ymax + 1e-9; v += st) {
+      const y0 = this.yOf(fr(v)), y1 = this.yOf(fr(v + st / 2));
       ctx.fillStyle = '#E4573D'; ctx.fillRect(px, y1, 14, y0 - y1);
       ctx.fillStyle = 'rgba(7,26,51,.85)'; ctx.fillRect(px - 4, y0 - 1, 22, 2);
-      ctx.fillStyle = 'rgba(244,241,232,.9)'; ctx.fillText(v + ' m', px - 7, y0 + 4);
+      ctx.fillStyle = 'rgba(244,241,232,.9)'; ctx.fillText((st < 1 ? (Math.round(v * 10) / 10).toFixed(1).replace('.', ',') : Math.round(v)) + ' m', px - 7, y0 + 4);
     }
     // Mer
     const layers = [
@@ -212,7 +213,7 @@ export class Hero {
   // Profil de la plage : du haut de l'estran (à gauche) jusque sous la basse mer.
   shore() {
     const { w, h, s } = this;
-    const key = [w, h, s.ymin, s.ymax].join();
+    const key = [w, h, s.ymin, s.ymax, s.textBottom].join();
     if (this._sh?.key === key) return this._sh;
     const span = s.ymax - s.ymin, top = this.yOf((s.ymax - 0.3 - s.ymin) / span) - 6;
     const x1 = w * 0.62, pts = [];

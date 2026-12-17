@@ -8,12 +8,11 @@ import { Hero } from './hero.js';
 import { PROFILES, profileById, MODULES, FACTS, coefLabel, coefClass, around } from './profiles.js';
 import { renderCalendar } from './calendar.js';
 import { renderLearn } from './learn.js';
-import { renderPorts, portListHTML } from './ports.js';
+import { renderPorts, portListHTML, hydrate } from './ports.js';
 import { dayStart, addDays, hm, dayLong, dayShort, duration, meters, num, parts, sameDay, weekdayLetter, HOUR } from './time.js';
 
 // ——— Données ———
 const ports = DATA.ports;
-for (const p of ports) p.tz = p.id.startsWith('st_helier') ? 'Europe/Jersey' : 'Europe/Paris';
 T.prepare(ports);
 
 // ——— État ———
@@ -52,8 +51,9 @@ function compute() {
   const port = app.port, tz = port.tz, day = app.day, end = addDays(tz, day, 1);
   const tl = T.timeline(port, new Date(day - 2 * HOUR), new Date(end + 2 * HOUR), 300);
   const ex = T.extremes(port, new Date(day - 864e5), new Date(end + 864e5));
-  const coefs = T.coefficients(new Date(day - 864e5), new Date(end + 864e5));
-  const longCoefs = T.coefficients(new Date(Math.min(app.now, day) - 864e5), new Date(Math.max(app.now, day) + 32 * 864e5));
+  const CF = port.coef ? T.coefficients : (a, b) => T.localStrength(port, a, b);
+  const coefs = CF(new Date(day - 864e5), new Date(end + 864e5));
+  const longCoefs = CF(new Date(Math.min(app.now, day) - 864e5), new Date(Math.max(app.now, day) + 32 * 864e5));
   const all = coefs.concat(longCoefs);
   const coefAt = t => T.coefAt(t, all);
   const exDay = ex.filter(e => e.t >= day && e.t < end);
@@ -62,7 +62,10 @@ function compute() {
   const ymin = Math.min(0, ...tl.map(p => p.h)) , ymax = Math.max(r ? r.phma : 0, ...tl.map(p => p.h)) + 0.2;
   const coefDay = Math.max(...coefs.filter(c => c.t >= day && c.t < end).map(c => c.c));
   const dh = tl.filter(p => p.t >= day && p.t < end).map(p => p.h);
-  const hy = [Math.max(Math.floor(ymin), Math.floor(Math.min(...dh) - 0.8)), Math.ceil(Math.max(...dh) + 0.6)];
+  const dlo = Math.min(...dh), dhi = Math.max(...dh);
+  const hy = dhi - dlo < 1.2
+    ? [Math.floor((dlo - 0.25) * 10) / 10, Math.ceil((dhi + 0.2) * 10) / 10]
+    : [Math.max(Math.floor(ymin), Math.floor(dlo - 0.8)), Math.ceil(dhi + 0.6)];
   let upCache = null;
   X = {
     hy,
@@ -88,30 +91,38 @@ function updateHero(fast = false) {
   const rate = (interp(tl, t + HOUR / 4) - interp(tl, t - HOUR / 4)) * 2;
   const { prev, next } = around(x.ex, t);
   hero.set({ h, ymin: x.hy[0], ymax: x.hy[1], sunAlt: A.sunAltitude(t, x.port.lat, x.port.lon), elong: A.elongation(t),
-    marks: dayMarks(x) });
+    marks: dayMarks(x), textBottom: $('#heroTrend').offsetTop + $('#heroTrend').offsetHeight });
   if (fast) { $('#heroH').textContent = num(h); $('#heroH')._v = h; } else countTo($('#heroH'), h, v => num(v));
-  $('#whenLab').textContent = live ? 'Maintenant' : `${sameDay(x.tz, t, app.now) ? 'Aujourd\'hui' : dayShort(x.tz, t)} · ${hm(x.tz, t)}`;
+  $('#whenTime').textContent = hm(x.tz, t);
+  $('#whenLab').textContent = playing ? 'lecture' : live ? 'maintenant' : sameDay(x.tz, t, app.now) ? 'aujourd\'hui · ↺' : `${dayShort(x.tz, t)} · ↺`;
   $('#nowBtn').classList.toggle('live', live);
   const up = rate > 0.02, down = rate < -0.02;
-  $('#heroTrend').innerHTML = `<i class="${up ? 'u' : down ? 'd' : 'e'}">${up ? I.up : down ? I.down : I.clock}</i>${up ? 'La mer monte' : down ? 'La mer descend' : 'Étale'} <span>${up || down ? `${rate > 0 ? '+' : '−'}${Math.abs(Math.round(rate * 100))} cm/h` : ''}</span>`;
-  // Heure de marée (règle des douzièmes) : 6 cases, la case en cours clignote
-  let hh = '';
-  if (prev && next) {
+  $('#heroTrend').innerHTML = `<i class="${up ? 'u' : down ? 'd' : 'e'}">${up ? I.up : down ? I.down : I.clock}</i><span>${up ? 'Monte' : down ? 'Descend' : 'Étale'}${next ? ` · ${next.high ? 'Pleine mer' : 'Basse mer'} <b>${hm(x.tz, next.t)}</b>` : ''}</span>`;
+  // Blocs « l'essentiel » sous la courbe : suivent l'heure choisie
+  const en = $('#essNext');
+  if (en) {
+    const after = next ? x.ex.find(e => e.t > next.t) : null;
+    en.innerHTML = next ? `<span class="k-k">${next.high ? 'Prochaine pleine mer' : 'Prochaine basse mer'}</span><b>${hm(x.tz, next.t)}</b><span class="k-v">${meters(next.h)} · dans ${duration(next.t - t)}</span>${after ? `<span class="k-s">puis ${after.high ? 'pleine mer' : 'basse mer'} à ${hm(x.tz, after.t)} · ${meters(after.h)}</span>` : ''}` : '';
+    en.className = 'ess-tile wide ' + (next?.high ? 'hi' : 'lo');
+  }
+  const eh = $('#essHour');
+  if (eh && prev && next) {
     const k = (t - prev.t) / (next.t - prev.t), n = Math.min(5, Math.floor(k * 6));
     const strong = n === 2 || n === 3, weak = n === 0 || n === 5;
-    hh = `<span class="hh-bar ${next.high ? 'up' : 'dn'}">${[0, 1, 2, 3, 4, 5].map(i => `<i class="${i < n ? 'f' : i === n ? 'c' : ''}" style="--w:${[1, 2, 3, 3, 2, 1][i]}"></i>`).join('')}</span><span>${ORD[n]} heure de ${next.high ? 'montée' : 'descente'}${strong ? ' · <b>courant fort</b>' : weak ? ' · courant faible' : ''}</span>`;
+    eh.innerHTML = `<span class="k-k">Heure de marée</span><span class="hh-bar ${next.high ? 'up' : 'dn'}">${[0, 1, 2, 3, 4, 5].map(i => `<i class="${i < n ? 'f' : i === n ? 'c' : ''}" style="--w:${[1, 2, 3, 3, 2, 1][i]}"></i>`).join('')}</span><span class="k-v">${ORD[n]} heure de ${next.high ? 'montée' : 'descente'}</span><span class="k-s">${up || down ? `${rate > 0 ? '+' : '−'}${Math.abs(Math.round(rate * 100))} cm/h · ` : ''}${strong ? '<b>courant fort</b>' : weak ? 'courant faible' : 'courant moyen'}</span>`;
   }
-  $('#heroHour').innerHTML = hh;
-  $('#heroNext').innerHTML = next ? `${next.high ? 'Pleine mer' : 'Basse mer'} dans <b>${duration(next.t - t)}</b> · ${hm(x.tz, next.t)} · ${meters(next.h)}` : '';
-  const c = x.coefAt(t);
   const cb = $('#coefBadge');
-  cb.className = 'coef-badge ' + coefClass(c);
-  if (fast) { cb.querySelector('b').textContent = c; cb.querySelector('b')._v = c; } else countTo(cb.querySelector('b'), c, v => Math.round(v));
-  cb.querySelector('span').textContent = coefLabel(c);
-  // Piste du temps sous la mer
-  const f = Math.max(0, Math.min(1, (t - x.day) / (x.end - x.day)));
-  $('#heroTrackFill').style.width = (f * 100).toFixed(2) + '%';
-  $('#heroTrackLab').textContent = playing ? `Lecture de la journée · ${hm(x.tz, t)}` : live ? 'Glisse sur la mer ou lance la journée' : 'Touche « Maintenant » pour revenir';
+  if (x.port.coef) {
+    const c = x.coefAt(t);
+    cb.className = 'coef-badge ' + coefClass(c);
+    if (fast) { cb.querySelector('b').textContent = c; cb.querySelector('b')._v = c; } else countTo(cb.querySelector('b'), c, v => Math.round(v));
+    cb.querySelector('span').textContent = coefLabel(c);
+  } else {
+    const rg = prev && next ? Math.abs(next.h - prev.h) : 0;
+    cb.className = 'coef-badge nocoef';
+    cb.querySelector('b').textContent = rg < 1 ? Math.round(rg * 100) : num(rg, 1);
+    cb.querySelector('span').textContent = rg < 1 ? 'cm de marnage' : 'm de marnage';
+  }
 }
 
 // Repères sur la mer : la plus haute et la plus basse eau du jour
@@ -182,14 +193,14 @@ function dayStrip(x) {
   const tz = x.tz, today = dayStart(tz, app.now);
   let a = addDays(tz, today, -2);
   if (x.day < a || x.day > addDays(tz, today, 27)) a = addDays(tz, x.day, -2);
-  const cs = T.coefficients(new Date(a), new Date(addDays(tz, a, 31)));
+  const cs = x.port.coef ? T.coefficients(new Date(a), new Date(addDays(tz, a, 31))) : [];
   let h = '';
   for (let i = 0; i < 30; i++) {
     const d = addDays(tz, a, i), e = addDays(tz, d, 1);
     const c = Math.max(...cs.filter(v => v.t >= d && v.t < e).map(v => v.c));
     const p = parts(tz, d + 12 * HOUR);
     h += `<button class="dchip press${d === x.day ? ' sel' : ''}${d === today ? ' today' : ''}" data-day="${d}" aria-label="${dayLong(tz, d + 12 * HOUR)}, coefficient ${c}">
-      <span class="dc-w">${d === today ? 'Auj.' : weekdayLetter(tz, d + 12 * HOUR)}</span><span class="dc-d">${p.d}</span><span class="dc-c ${coefClass(c)}">${isFinite(c) ? c : ''}</span></button>`;
+      <span class="dc-w">${d === today ? 'Auj.' : weekdayLetter(tz, d + 12 * HOUR)}</span><span class="dc-d">${p.d}</span>${isFinite(c) ? `<span class="dc-c ${coefClass(c)}">${c}</span>` : ''}</button>`;
   }
   return h;
 }
@@ -205,41 +216,62 @@ function renderTide(animate = true) {
   let vmax = { r: 0, t: x.day };
   for (let i = 3; i < hs.length - 3; i++) { const r = (hs[i + 3].h - hs[i - 3].h) * 2; if (Math.abs(r) > Math.abs(vmax.r)) vmax = { r, t: hs[i].t }; }
   const hiH = Math.max(...hs.map(p => p.h)), loH = Math.min(...hs.map(p => p.h));
-  $('#dayTop').innerHTML = `  <div class="daybar">
+  $('#chartTop').innerHTML = `
+  <section class="card chart-card">
+    <div class="chart-head">
+      <button class="icon-btn sm press" data-shift="-1" aria-label="Jour précédent">${I.chevronLeft}</button>
+      <h2>${x.day === today ? 'Aujourd\'hui' : dayLong(x.tz, x.day + 12 * HOUR)}</h2>
+      ${x.port.coef ? `<span class="ch-coef pill ${coefClass(x.coefDay)}">coef ${x.coefDay}</span>` : ''}
+      <button class="icon-btn sm press" data-shift="1" aria-label="Jour suivant">${I.chevronRight}</button>
+    </div>
+    <svg id="chart" class="chart" role="img" aria-label="Courbe de marée de la journée : fais glisser le doigt pour changer l'heure"></svg>
+  </section>`;
+  const FORM = { semi: ['Semi-diurne', '2 pleines mers par jour'], 'mixte-semi': ['Mixte', '2 marées par jour, inégales'], 'mixte-diurne': ['Mixte diurne', 'souvent 1 seule marée par jour'], diurne: ['Diurne', '1 pleine mer par jour'] }[x.port.form];
+  body.innerHTML = `
+  <h3 class="ess-t">${I.tide} L'essentiel</h3>
+  <div class="ess">
+    <div id="essNext" class="ess-tile wide"></div>
+    <div id="essHour" class="ess-tile"></div>
+    ${x.port.coef
+      ? `<div class="ess-tile ${coefClass(x.coefDay)}"><span class="k-k">Coefficient du jour</span><b class="kc">${x.coefDay}</b><span class="k-s">${coefLabel(x.coefDay).toLowerCase()}</span></div>`
+      : `<div class="ess-tile"><span class="k-k">Type de marée</span><b class="sm">${FORM[0]}</b><span class="k-s">${FORM[1]}</span></div>`}
+    <div class="ess-tile"><span class="k-k">Marnage du jour</span><b>${hiH - loH < 1 ? Math.round((hiH - loH) * 100) + '<small> cm</small>' : num(hiH - loH) + '<small> m</small>'}</b><span class="k-s">de ${meters(loH)} à ${meters(hiH)}</span></div>
+    <div class="ess-tile"><span class="k-k">Courant le plus fort</span><b>${Math.abs(Math.round(vmax.r * 100))}<small> cm/h</small></b><span class="k-s">${vmax.r > 0 ? 'en montée' : 'en descente'} vers ${hm(x.tz, vmax.t)}</span></div>
+  </div>
+  <div id="profileArea">${mod.render(x)}</div>
+  <h3 class="ess-t">${I.clock} Pleines et basses mers du jour</h3>
+  <div class="extremes">${x.exDay.map(e => { const c = x.coefAt(e.t); return `<div class="ext-tile ${e.high ? 'hi' : 'lo'}"><span class="et-k">${e.high ? 'Pleine mer' : 'Basse mer'}</span><b>${hm(x.tz, e.t)}</b><span class="et-h">${meters(e.h)}</span>${e.high && x.port.coef ? `<span class="pill ${coefClass(c)}">coef ${c}</span>` : ''}</div>`; }).join('')}</div>
+  <h3 class="days-t">${I.calendar} Les autres jours</h3>
+  <div class="daybar">
     <button class="icon-btn press" data-shift="-1" aria-label="Jour précédent">${I.chevronLeft}</button>
     <div class="days" id="dayStrip">${dayStrip(x)}</div>
     <button class="icon-btn press" data-shift="1" aria-label="Jour suivant">${I.chevronRight}</button>
-  </div>`;
-  body.innerHTML = `
-  <section class="card chart-card">
-    <div class="chart-head"><h2>${x.day === today ? 'Aujourd\'hui' : dayLong(x.tz, x.day + 12 * HOUR)}</h2><span class="muted small">${x.day === today ? dayLong(x.tz, x.day + 12 * HOUR) : ''}</span></div>
-    <svg id="chart" class="chart" role="img" aria-label="Courbe de marée de la journée"></svg>
-    <p class="chart-help">${I.tide}<span>Fais glisser ton doigt sur la courbe : la mer au-dessus suit en direct.</span></p>
-  </section>
-  <div class="kpis">
-    <div class="kpi"><span class="k-k">Marnage du jour</span><b>${num(hiH - loH)}<small> m</small></b><span class="k-s">écart entre la plus haute et la plus basse eau</span></div>
-    <div class="kpi"><span class="k-k">Courant le plus fort</span><b>${Math.abs(Math.round(vmax.r * 100))}<small> cm/h</small></b><span class="k-s">${vmax.r > 0 ? 'en montée' : 'en descente'} vers ${hm(x.tz, vmax.t)}</span></div>
-    <div class="kpi ${coefClass(x.coefDay)}"><span class="k-k">Coefficient max</span><b class="kc">${x.coefDay}</b><span class="k-s">${coefLabel(x.coefDay).toLowerCase()}</span></div>
   </div>
-  <div class="extremes">${x.exDay.map(e => { const c = x.coefAt(e.t); return `<div class="ext-tile ${e.high ? 'hi' : 'lo'}"><span class="et-k">${e.high ? 'Pleine mer' : 'Basse mer'}</span><b>${hm(x.tz, e.t)}</b><span class="et-h">${meters(e.h)}</span>${e.high ? `<span class="pill ${coefClass(c)}">coef ${c}</span>` : ''}</div>`; }).join('')}</div>
-  <div id="profileArea">${mod.render(x)}</div>
+
   <section class="card sunmoon">
     <div><span class="sm-i">${I.sunrise}</span><span class="sm-k">Lever</span><b>${sun.rise ? hm(x.tz, sun.rise) : '–'}</b></div>
     <div><span class="sm-i">${I.sunset}</span><span class="sm-k">Coucher</span><b>${sun.set ? hm(x.tz, sun.set) : '–'}</b></div>
     <div><span class="sm-i moon">${moonSVG(elong, 22)}</span><span class="sm-k">Lune</span><b>${A.phaseName(x.day + 12 * HOUR)}</b></div>
   </section>
-  <p class="disclaimer">${I.info}<span>Prédictions astronomiques pour une pression normale, sans vent. Hauteurs au-dessus du zéro des cartes. ${x.port.datumComputed ? 'Zéro des cartes estimé pour ce port. ' : ''}Ne remplace pas les documents officiels pour la navigation.</span></p>`;
+  <p class="disclaimer">${I.info}<span>Prédictions astronomiques pour une pression normale, sans vent. Hauteurs au-dessus du zéro des cartes. ${x.port.datumComputed ? 'Zéro des cartes estimé pour ce port. ' : ''}${x.port.kind === 'sec' ? `Ce port n'a pas de marégraphe : sa marée est calculée à partir de ${x.port.from.map(f => esc(ports.find(p => p.id === f[0])?.name || f[0])).join(' et ')}, avec les niveaux officiels du SHOM. Heures à ± ${x.port.unc} min environ. ` : ''}${!x.port.coef ? 'Le coefficient de marée ne concerne que la Manche et l\'Atlantique. ' : ''}Ne remplace pas les documents officiels pour la navigation.</span></p>`;
   drawChart(animate);
   mod.bind?.(body, x, rerenderProfile);
   updateHero();
-  const sel = $('#dayTop .dchip.sel');
+  const sel = $('#dayStrip .dchip.sel');
   if (sel) { const s = $('#dayStrip'); s.scrollLeft = sel.offsetLeft - s.clientWidth / 2 + sel.clientWidth / 2; }
-  if (animate) { stagger(body); stagger($('#dayTop'), '.dchip'); }
+  if (animate) stagger(body);
+}
+// Petites marées : la courbe zoome sur la journée pour rester lisible.
+function chartRange(x) {
+  if (x.hy[1] - x.hy[0] >= 2.5) return { ymin: x.ymin, ymax: x.ymax };
+  const hs = x.tl.filter(p => p.t >= x.day && p.t < x.end).map(p => p.h);
+  const lo = Math.min(...hs), hi = Math.max(...hs), r = Math.max(0.1, hi - lo);
+  return { ymin: lo - 0.35 * r, ymax: hi + 0.5 * r };
 }
 function drawChart(animate) {
   const x = X, prof = profileById(st.profile), mod = MODULES[prof.id];
   chartApi = tideChart($('#chart'), {
-    tz: x.tz, start: x.day, end: x.end, tl: x.tl, ex: x.ex, ymin: x.ymin, ymax: x.ymax, sun: x.sun, now: app.now,
+    tz: x.tz, start: x.day, end: x.end, tl: x.tl, ex: x.ex, ...chartRange(x), sun: x.sun, now: app.now,
     cursor: app.cursor, bands: mod.bands(x), threshold: mod.threshold?.(x) ?? null, animate,
     onScrub: t => { stopPlay(); app.cursor = t; updateHero(true); },
     onScrubEnd: () => rerenderProfile(false),
@@ -333,7 +365,7 @@ function bind() {
     let b;
     if ((b = t.closest('.tab'))) return go(b.dataset.tab);
     if ((b = t.closest('[data-tab]'))) return go(b.dataset.tab);
-    if (t.closest('#portBtn')) { $('#sheetPortList').innerHTML = portListHTML(app); $('#sheetSearch').value = ''; return showSheet($('#sheetPort')); }
+    if (t.closest('#portBtn')) { $('#sheetPortList').innerHTML = portListHTML(app); hydrate($('#sheetPortList'), app); $('#sheetSearch').value = ''; return showSheet($('#sheetPort')); }
     if (t.closest('#profileBtn')) { $('#profList').innerHTML = profileCards(st.profile); return showSheet($('#sheetProfile')); }
     if ((b = t.closest('[data-close]'))) return hideSheet();
     if ((b = t.closest('[data-profile]'))) { setProfile(b.dataset.profile); setTimeout(() => hideSheet(), reduced() ? 0 : 220); return; }
@@ -347,7 +379,12 @@ function bind() {
       return;
     }
     if ((b = t.closest('[data-port]'))) { hideSheet(); return setPort(b.dataset.port); }
-    if ((b = t.closest('[data-locate]'))) return locate(() => { const l = $('#portList') ; if (l) l.innerHTML = portListHTML(app); });
+    if ((b = t.closest('[data-reg]'))) {
+      app.portReg = b.dataset.reg;
+      for (const l of [$('#portList'), $('#sheetPortList')]) if (l && l.offsetParent) { l.innerHTML = portListHTML(app); hydrate(l, app); stagger(l, '.group-t, .port-row'); }
+      return;
+    }
+    if ((b = t.closest('[data-locate]'))) return locate(() => { const l = $('#portList') ; if (l) { l.innerHTML = portListHTML(app); hydrate(l, app); } });
     if ((b = t.closest('[data-day]'))) return setDay(+b.dataset.day);
     if ((b = t.closest('[data-goto]'))) { const tt = +b.dataset.goto; app.day = dayStart(app.port.tz, tt); app.cursor = tt; return app.tab === 'maree' ? renderTide(true) : go('maree'); }
     if ((b = t.closest('[data-shift]'))) return setDay(addDays(app.port.tz, app.day, +b.dataset.shift));
@@ -361,7 +398,7 @@ function bind() {
     if (t.closest('#playBtn')) return togglePlay();
     if (t.closest('#nowBtn')) { app.cursor = null; app.day = dayStart(app.port.tz, app.now); return app.tab === 'maree' ? renderTide(true) : go('maree'); }
   });
-  $('#sheetSearch').addEventListener('input', e => { $('#sheetPortList').innerHTML = portListHTML(app, e.target.value); });
+  $('#sheetSearch').addEventListener('input', e => { $('#sheetPortList').innerHTML = portListHTML(app, e.target.value); hydrate($('#sheetPortList'), app); });
   addEventListener('hashchange', () => go(location.hash.slice(1) || 'maree', false));
   addEventListener('resize', () => { moveIndicator(); if (app.tab === 'maree' && X) drawChart(false); });
   // Mise à jour toutes les 30 s

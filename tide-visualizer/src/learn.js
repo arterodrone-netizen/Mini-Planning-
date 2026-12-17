@@ -28,6 +28,7 @@ export function renderLearn(root, app) {
   <section class="card learn">
     <h3><span class="step">3</span> Le coefficient, une note de 20 à 120</h3>
     <p>Le coefficient dit si la marée sera grande ou petite. Il est le même pour toutes les côtes de la Manche et de l'Atlantique. Il ne donne pas la hauteur d'eau : pour ça, il faut l'annuaire du port.</p>
+    <p>En <b>Méditerranée</b>, la mer est presque fermée : la marée n'y dépasse guère 20 à 40 cm, et le vent ou la pression la changent souvent plus que la Lune. En <b>outre-mer</b>, chaque océan a son propre rythme : parfois une seule marée par jour, comme à Tahiti ou en Nouvelle-Calédonie. Le coefficient n'y est pas utilisé.</p>
     <div class="scale">${[[20, 45, 'Mortes-eaux'], [45, 70, 'Moyenne'], [70, 85, 'Vives-eaux'], [85, 100, 'Fortes'], [100, 120, 'Grande marée']].map(([a, b, l]) => `<div class="${coefClass(a)}" style="flex:${b - a}"><b>${a}</b><span>${l}</span></div>`).join('')}</div>
     <p class="hint">70 correspond à une marée moyenne de vives-eaux, 95 à une grande marée de vives-eaux, et 120 à la plus forte marée possible.</p>
   </section>
@@ -62,6 +63,7 @@ export function renderLearn(root, app) {
   </section>
   <section class="card about"><h3>${I.info} D'où viennent les chiffres</h3>
     <p>Les marées sont calculées dans ton téléphone, sans connexion, à partir des constantes harmoniques mesurées par les marégraphes (<b>TICON-4</b>, Hart-Davis, Dettmering et Seitz, DGFI-TUM, 2025, licence CC BY 4.0) et des niveaux de référence du <b>Shom</b> (Références Altimétriques Maritimes, 2025, licence Etalab 2.0). Les coefficients sont calculés pour Brest, selon la méthode du Shom.</p>
+    <p>Pour les ports sans marégraphe, la marée est déduite des deux marégraphes qui les encadrent sur la côte, puis ajustée sur les hauteurs de pleine et basse mer publiées par le Shom. Les heures y sont plus approximatives (de ± 10 à ± 40 minutes selon les endroits) : la marge est indiquée sur la page de chaque port.</p>
     <p>Les hauteurs supposent une pression de 1013 hPa et pas de vent : une tempête peut les changer de plusieurs dizaines de centimètres. <b>Ces prédictions ne remplacent pas les documents officiels pour la navigation.</b></p>
   </section>`;
   const sim = () => {

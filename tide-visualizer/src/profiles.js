@@ -66,10 +66,10 @@ const peche = {
       const day = A.sunAltitude(e.t, x.port.lat, x.port.lon) > -2;
       h += `<div class="slot">
         <div class="slot-main"><div class="slot-time">${hm(x.tz, e.t)}</div><div class="slot-sub">Basse mer · ${meters(e.h)}</div></div>
-        <div class="slot-rate">${stars(n)}<div class="slot-lab">${lab} · coef ${c}</div></div>
+        <div class="slot-rate">${stars(n)}<div class="slot-lab">${lab}${x.port.coef ? ` · coef ${c}` : ''}</div></div>
       </div>
       <div class="slot-bar"><span>Descendre vers ${hm(x.tz, e.t - 2 * HOUR)}</span><b>${I.arrowRight}</b><span class="warnc">Quitter l'estran avant ${hm(x.tz, e.t + HOUR)}</span></div>
-      <p class="hint">${day ? `${I.sun} De jour` : `${I.moon} De nuit : lampe frontale indispensable`}${c < 60 ? ' · Petit coefficient : l\'estran découvre peu.' : c >= 95 ? ' · Gros coefficient : la mer remonte vite, surveille l\'heure.' : ''}</p>`;
+      <p class="hint">${day ? `${I.sun} De jour` : `${I.moon} De nuit : lampe frontale indispensable`}${c < 60 ? ' · Petite marée : l\'estran découvre peu.' : c >= 95 ? ' · Grande marée : la mer remonte vite, surveille l\'heure.' : ''}</p>`;
     }
     h += '</section>';
     // Estran
@@ -95,8 +95,8 @@ const peche = {
     }
     // Meilleures dates
     const best = x.upcoming(30).filter(e => !e.high && A.sunAltitude(e.t, x.port.lat, x.port.lon) > 0 && x.coefAt(e.t) >= 85).slice(0, 8);
-    h += `<section class="card"><h3>${I.calendar} Les meilleures basses mers de jour</h3><p class="muted">Sur les 30 prochains jours, coefficient 85 ou plus.</p>`;
-    h += best.length ? `<div class="list">${best.map(e => { const c = x.coefAt(e.t); return `<button class="row press" data-goto="${e.t}"><span class="row-d">${dayShort(x.tz, e.t)}</span><span class="row-t">${hm(x.tz, e.t)}</span><span class="pill ${coefClass(c)}">${c}</span>${coefBar(c)}<span class="row-h">${num(e.h)} m</span></button>`; }).join('')}</div>` : '<p class="muted">Aucune grande basse mer de jour dans les 30 prochains jours.</p>';
+    h += `<section class="card"><h3>${I.calendar} Les meilleures basses mers de jour</h3><p class="muted">Sur les 30 prochains jours, ${x.port.coef ? 'coefficient 85 ou plus' : 'les plus fortes marées du port'}.</p>`;
+    h += best.length ? `<div class="list">${best.map(e => { const c = x.coefAt(e.t); return `<button class="row press" data-goto="${e.t}"><span class="row-d">${dayShort(x.tz, e.t)}</span><span class="row-t">${hm(x.tz, e.t)}</span><span class="pill ${coefClass(c)}">${x.port.coef ? c : coefLabel(c).split(' ')[0]}</span>${coefBar(c)}<span class="row-h">${num(e.h)} m</span></button>`; }).join('')}</div>` : '<p class="muted">Aucune grande basse mer de jour dans les 30 prochains jours.</p>';
     h += '</section>';
     h += `<p class="safety">${I.warn}<span>Sur l'estran, renseigne-toi sur les zones dangereuses (vasières, chenaux qui se remplissent en premier) et respecte les tailles minimales de capture.</span></p>`;
     return h;
@@ -199,7 +199,7 @@ const surf = {
     <section class="card"><h3>${I.tide} Vitesse de la marée à ${hm(x.tz, t)}</h3>
       <div class="big-rate"><b>${rate >= 0 ? '+' : '−'}${Math.abs(Math.round(rate))}</b><span>cm par heure</span><em class="${rate >= 0 ? 'u' : 'd'}">${rate >= 0 ? I.up + ' Monte' : I.down + ' Descend'}</em></div>
       <p class="muted">${speed}</p>
-      <p class="hint">Coefficient du jour : ${x.coefDay} (${coefLabel(x.coefDay).toLowerCase()}). ${x.coefDay >= 85 ? 'Avec un gros coefficient, la hauteur d\'eau sur les bancs change beaucoup : un spot peut s\'allumer puis s\'éteindre.' : x.coefDay < 45 ? 'Petit coefficient : la marée change peu, les conditions restent stables plus longtemps.' : 'Coefficient moyen : la marée joue, sans excès.'}</p>
+      <p class="hint">${x.port.coef ? `Coefficient du jour : ${x.coefDay} (${coefLabel(x.coefDay).toLowerCase()}). ` : `Marée du jour : ${coefLabel(x.coefDay).toLowerCase()}. `}${x.coefDay >= 85 ? 'Avec une grande marée, la hauteur d\'eau sur les bancs change beaucoup : un spot peut s\'allumer puis s\'éteindre.' : x.coefDay < 45 ? 'Petite marée : la hauteur change peu, les conditions restent stables plus longtemps.' : 'Marée moyenne : elle joue, sans excès.'}</p>
     </section>
     <p class="safety">${I.info}<span>La houle et le vent ne sont pas pris en compte : seule la marée l'est.</span></p>`;
     return h;
@@ -247,7 +247,7 @@ const decouverte = {
     const phases = A.nextPhases(x.cursor, 2);
     let h = `<section class="card story"><h3>${PI.decouverte} La marée du jour, expliquée</h3>
       <div class="story-grid">${configDiagram(e, 260)}
-      <div><p class="lead">C'est ${kind}, coefficient <b>${c}</b>.</p>
+      <div><p class="lead">C'est ${kind}${x.port.coef ? `, coefficient <b>${c}</b>` : ''}.</p>
       <p>${ph} : la Lune et le Soleil sont ${aligned ? '<b>presque alignés</b> avec la Terre. Leurs attractions s\'additionnent, la mer monte haut et descend bas.' : '<b>à angle droit</b> vus de la Terre. Leurs attractions se contrarient, la mer bouge peu.'}</p>
       ${maxH != null && minH != null ? `<p>À ${esc(x.port.name)}, la mer monte jusqu'à <b>${meters(maxH)}</b> et descend jusqu'à <b>${meters(minH)}</b> : <b>${meters(maxH - minH)}</b> d'écart.</p>` : ''}
       <p class="muted">Prochaines phases : ${phases.map(p => `${p.name.toLowerCase()} le ${dayShort(x.tz, p.t)}`).join(', ')}. Les grandes marées arrivent environ un jour et demi après la nouvelle et la pleine lune.</p></div></div>

@@ -18,19 +18,14 @@ export function predictor(port) {
 
 export function prepare(ports) {
   for (const p of ports) {
-    p.z0 = p.ram ? p.ram.nm : null;
-  }
-  // Zéro des cartes sans référence SHOM (Jersey) : plus basse mer astronomique sur 19 ans.
-  for (const p of ports) if (p.z0 == null) {
-    p.z0 = 0;
-    const pr = createTidePredictor(p.cons.map(([name, amplitude, phase]) => ({ name, amplitude, phase })));
-    let min = Infinity;
-    for (let y = 2020; y < 2039; y++) {
-      const ex = pr.getExtremesPrediction({ start: new Date(Date.UTC(y, 0, 1)), end: new Date(Date.UTC(y + 1, 0, 1)) });
-      for (const e of ex) if (e.low && e.level < min) min = e.level;
-    }
-    p.z0 = Math.round(-min * 100) / 100;
-    p.datumComputed = true;
+    const nm = p.ram ? p.ram.nm : null;
+    p.datumComputed = nm == null;
+    p.z0 = nm ?? p.z0 ?? 0;
+    p.coef = p.reg === 'atl';
+    // Type de marée (nombre de forme F = (K1 + O1) / (M2 + S2))
+    const A = n => (p.cons.find(c => c[0] === n) || [0, 0])[1];
+    const F = (A('K1') + A('O1')) / Math.max(1e-6, A('M2') + A('S2'));
+    p.form = F < 0.25 ? 'semi' : F < 1.5 ? 'mixte-semi' : F < 3 ? 'mixte-diurne' : 'diurne';
   }
   const brest = ports.find(p => p.id === 'brest');
   semi = createTidePredictor(brest.cons.filter(c => SEMI.has(c[0])).map(([name, amplitude, phase]) => ({ name, amplitude, phase })));
@@ -68,4 +63,19 @@ export function coefAt(t, list) {
   let best = null, bd = Infinity;
   for (const c of list) { const d = Math.abs(c.t - t); if (d < bd) { bd = d; best = c; } }
   return best ? best.c : null;
+}
+
+// Hors Manche-Atlantique, pas de coefficient officiel : on mesure la force de chaque marée
+// par rapport aux vives-eaux moyennes du port, sur la même échelle (20 à 120) pour les notes.
+export function localStrength(port, start, end) {
+  const A = n => (port.cons.find(c => c[0] === n) || [0, 0])[1];
+  const ref = 2 * (A('M2') + A('S2') + 0.5 * (A('K1') + A('O1')));
+  const ex = extremes(port, new Date(start.getTime() - 14 * 3600e3), new Date(end.getTime() + 14 * 3600e3));
+  const out = [];
+  for (let i = 1; i < ex.length - 1; i++) {
+    if (!ex[i].high) continue;
+    const rng = (2 * ex[i].h - ex[i - 1].h - ex[i + 1].h) / 2;
+    out.push({ t: ex[i].t, c: Math.max(20, Math.min(120, Math.round(95 * rng / ref))) });
+  }
+  return out;
 }

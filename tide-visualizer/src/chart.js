@@ -28,9 +28,11 @@ export function tideChart(svg, o) {
   if (!o.sun?.rise && !o.sun?.set && o.sun?.polarNight) nights.push([o.start, o.end]);
   for (const [a, b] of nights) g += `<rect class="night" x="${X(a)}" y="${m.t - 8}" width="${Math.max(0, X(b) - X(a))}" height="${ih + 8}" rx="8"/>`;
   // Grille des hauteurs
-  const stepH = o.ymax - o.ymin > 7 ? 2 : 1;
-  for (let h = Math.ceil(o.ymin); h <= o.ymax; h += stepH) {
-    g += `<line class="grid" x1="${m.l}" x2="${W - m.r}" y1="${Y(h)}" y2="${Y(h)}"/><text class="ylab" x="${m.l - 7}" y="${Y(h) + 4}" text-anchor="end">${h}</text>`;
+  const span = o.ymax - o.ymin, px = ih / span;
+  const stepH = [0.1, 0.2, 0.5, 1, 2, 4, 5].find(v => v * px >= 26) || 5;
+  for (let h = Math.ceil(o.ymin / stepH) * stepH; h <= o.ymax + 1e-9; h += stepH) {
+    const lab = stepH < 1 ? (Math.round(h * 10) / 10).toFixed(1).replace('.', ',') : Math.round(h);
+    g += `<line class="grid" x1="${m.l}" x2="${W - m.r}" y1="${Y(h)}" y2="${Y(h)}"/><text class="ylab" x="${m.l - 7}" y="${Y(h) + 4}" text-anchor="end">${lab}</text>`;
   }
   g += `<text class="ylab unit" x="${m.l - 7}" y="${m.t - 10}" text-anchor="end">m</text>`;
   // Heures

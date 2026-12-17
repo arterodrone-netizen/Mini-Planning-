@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tide Visualizer</title>
-<meta name="claude:search" content="Application de marées pour la Manche et l'Atlantique : hauteur d'eau en direct, courbe de marée interactive, coefficients, calendrier des grandes marées. Quatre profils (pêche à pied, navigation, surf, découverte) mettent en avant les créneaux utiles. Fond bleu nuit, mer animée, pages qui glissent en douceur. Semblable à un annuaire des marées ou à une table de marées.">
-<meta name="description" content="Tide Visualizer : les marées de la Manche et de l'Atlantique, simples à lire, pour la pêche à pied, la navigation, le surf et les curieux.">
+<meta name="claude:search" content="Application de marées pour tous les ports de France (Manche, Atlantique, Méditerranée, Corse, outre-mer) : hauteur d'eau en direct, courbe de marée interactive, coefficients, calendrier des grandes marées. Quatre profils (pêche à pied, navigation, surf, découverte) mettent en avant les créneaux utiles. Fond bleu nuit, mer animée, pages qui glissent en douceur. Semblable à un annuaire des marées ou à une table de marées.">
+<meta name="description" content="Tide Visualizer : les marées de tous les ports de France, simples à lire, pour la pêche à pied, la navigation, le surf et les curieux.">
 <meta name="theme-color" content="#0B2545">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -29,23 +29,22 @@
 
   <main id="views">
     <section class="view" id="view-maree" aria-label="Marée">
-      <div id="dayTop" class="daytop"></div>
+      <div class="stage">
       <div class="hero" id="hero">
         <canvas id="heroCanvas" aria-hidden="true"></canvas>
         <div class="hero-ov">
           <div class="hero-top">
-            <button id="nowBtn" class="when press" aria-label="Revenir à maintenant"><i></i><span id="whenLab">Maintenant</span></button>
+            <div class="hero-main">
+              <div class="hero-h"><span id="heroH">–</span><small>m</small></div>
+              <button id="nowBtn" class="when press" aria-label="Revenir à maintenant"><b id="whenTime">–</b><span class="when-l"><i></i><span id="whenLab">Maintenant</span></span></button>
+            </div>
             <div id="coefBadge" class="coef-badge"><b>–</b><span></span></div>
           </div>
-          <div class="hero-h"><span id="heroH">–</span><small>m</small></div>
           <div class="hero-trend" id="heroTrend"></div>
-          <div class="hero-hour" id="heroHour"></div>
-          <div class="hero-next" id="heroNext"></div>
         </div>
-        <div class="hero-play">
-          <button id="playBtn" class="play press" aria-label="Lire la marée de la journée"></button>
-          <div class="hero-track" id="heroTrack" aria-hidden="true"><i id="heroTrackFill"></i><span id="heroTrackLab">Glisse sur la mer pour avancer dans le temps</span></div>
-        </div>
+        <button id="playBtn" class="play press" aria-label="Lire la marée de la journée"></button>
+      </div>
+      <div id="chartTop" class="chart-top"></div>
       </div>
       <div id="tideBody" class="body"></div>
     </section>

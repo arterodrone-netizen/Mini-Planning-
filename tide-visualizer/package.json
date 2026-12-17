@@ -1,9 +1,10 @@
 {
   "name": "tide-visualizer",
   "version": "1.0.0",
-  "description": "Tide Visualizer : les marées de la Manche et de l'Atlantique, simples à lire",
+  "description": "Tide Visualizer : les marées de tous les ports de France, simples à lire",
   "scripts": {
-    "build": "esbuild src/main.js --bundle --minify --format=esm --target=es2020,safari15 --outfile=app.js --legal-comments=none --loader:.woff2=file --asset-names=fonts/[name]"
+    "build": "esbuild src/main.js --bundle --minify --format=esm --target=es2020,safari15 --outfile=app.js --legal-comments=none --loader:.woff2=file --asset-names=fonts/[name]",
+    "data": "python3 tools/build_data.py $TICON $RAM && node tools/datum.mjs"
   },
   "license": "ISC",
   "devDependencies": {

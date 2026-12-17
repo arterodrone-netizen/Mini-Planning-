@@ -1,11 +1,13 @@
 # Tide Visualizer 🌊
 
-Les marées de la Manche et de l'Atlantique, simples à lire. Tout est calculé dans le téléphone, sans connexion.
+Les marées de tous les ports de France (Manche, Atlantique, Méditerranée, Corse, outre-mer), simples à lire. Tout est calculé dans le téléphone, sans connexion.
 
-- **Bandeau vivant** : la hauteur d'eau du moment, en grand, sur une mer animée qui monte et descend à sa vraie hauteur,
-  sous le vrai ciel de l'instant (jour, crépuscule, nuit étoilée, Lune avec sa phase).
-- **Courbe de la journée** : on glisse le doigt dessus pour lire la hauteur à n'importe quelle heure ;
-  nuit grisée, pleines et basses mers, coefficients, créneaux du profil.
+- **Mer animée** : la hauteur d'eau et l'heure en haut à gauche, une scène de bord de mer (plage et rochers qui se
+  découvrent, voilier, échelle de marée) sous le vrai ciel de l'instant : lever et coucher de soleil, nuit étoilée,
+  Lune avec sa phase. On glisse le doigt sur la mer pour voyager dans la journée, ou ▶ pour la voir défiler en 12 s.
+- **Courbe de la journée**, juste en dessous et visible sans défiler : on glisse le doigt dessus, la mer suit.
+- **L'essentiel** : prochaine marée, heure de marée (règle des douzièmes) et force du courant, coefficient
+  (ou type de marée hors Atlantique), marnage, courant le plus fort.
 - **Quatre profils**, qui changent ce que l'appli met en avant (et sa couleur) :
   - *Pêche à pied* : créneaux de pêche autour de chaque basse mer, heure limite pour quitter l'estran,
     note selon le coefficient, coupe de l'estran, meilleures basses mers de jour du mois.
@@ -17,7 +19,8 @@ Les marées de la Manche et de l'Atlantique, simples à lire. Tout est calculé 
 - **Calendrier** : courbe des coefficients du mois avec les phases de la Lune, grille des jours, grandes marées
   des 12 prochains mois.
 - **Comprendre** : la marée en cinq idées, avec un schéma à manipuler, et un petit lexique.
-- **Ports** : 32 ports de Dunkerque à Saint-Jean-de-Luz, recherche, favoris, ports proches, mini-courbe de chacun.
+- **Ports** : 217 ports, de Dunkerque à Menton, la Corse et l'outre-mer ; filtres par zone, recherche, favoris,
+  ports proches, mini-courbe de chacun.
 - Thème sombre ou clair selon le téléphone, animations douces (désactivées si le téléphone demande moins d'animations),
   installable sur l'écran d'accueil (PWA), fonctionne hors connexion.
 
@@ -32,9 +35,21 @@ Les marées de la Manche et de l'Atlantique, simples à lire. Tout est calculé 
 - **Coefficient** : demi-marnage semi-diurne à Brest divisé par l'unité de hauteur, comme le fait le Shom,
   calé sur le coefficient 119 du 21 mars 2015.
 
-Vérification : sur 2020-2025, les moyennes des pleines et basses mers de vives-eaux et de mortes-eaux calculées
-tombent à 5 cm près des valeurs officielles du Shom pour presque tous les ports (au pire 15 cm, en Gironde).
-Saint-Hélier (Jersey) n'a pas de référence Shom : son zéro des cartes est pris à la plus basse mer astronomique calculée.
+- **92 ports à marégraphe** : constantes mesurées (TICON-4).
+- **125 ports sans marégraphe** (sites des RAM du Shom) : constantes déduites des deux marégraphes qui les encadrent
+  sur la côte (phase interpolée), puis ondes semi-diurnes mises à l'échelle du marnage de vives-eaux publié par le Shom.
+  Chaque port affiche sa marge d'incertitude sur les heures (± 10 à ± 40 min).
+- **Méditerranée, Corse, outre-mer** : pas de coefficient (il ne vaut que pour la Manche et l'Atlantique) ; l'appli
+  montre le type de marée (semi-diurne, mixte, diurne) et le marnage local. Fuseau horaire de chaque territoire.
+
+Vérification :
+- Ports à marégraphe : sur 2020-2025, les moyennes des pleines et basses mers de vives-eaux et de mortes-eaux tombent
+  à 5 cm près des valeurs officielles du Shom (au pire 15 cm, en Gironde).
+- Ports sans marégraphe : test « marégraphe retiré » (chaque marégraphe recalculé à partir de ses voisins) : écart
+  d'heure typique de 5 à 15 min ; hauteurs de vives-eaux à 6-7 cm (médiane) des valeurs Shom, 30-40 cm au pire
+  autour du Cotentin, où l'incertitude affichée est la plus grande.
+- Sans référence Shom (Jersey, quelques marégraphes de fond d'estuaire) : zéro des cartes pris à la plus basse mer
+  astronomique calculée sur 19 ans.
 
 **Ces prédictions ne remplacent pas les documents officiels pour la navigation** : elles supposent une pression
 de 1013 hPa et pas de vent.
@@ -47,6 +62,7 @@ npm run build        # src/ -> app.js
 ```
 
 Pour régénérer `data/ports.json` : télécharger le fichier CSV de TICON-4 et les RAM du Shom (service WFS), puis
-`python3 tools/build_data.py ticon.csv ram.json`. La liste des ports est dans `tools/stations.py`.
+`python3 tools/build_data.py ticon.csv ram.json --loo test.json && node tools/datum.mjs`
+(`--loo` écrit aussi le test « marégraphe retiré »).
 
 Polices : Manrope et Fraunces (SIL Open Font License, voir `fonts/`).

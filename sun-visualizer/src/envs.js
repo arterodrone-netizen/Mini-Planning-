@@ -188,12 +188,13 @@ export function groundColor(shape, x, z, y, r, n, n2, ny) {
 }
 
 // =====================================================================
-// Tête de Chien (550 m, au-dessus de Monaco et de Cap-d'Ail) : la Riviera vue d'en haut.
-// Les lieux sont placés d'après leurs vraies coordonnées ; au-delà de 2 km les distances sont
-// resserrées, mais chaque point garde sa vraie direction et sa vraie hauteur apparente.
+// Tête de Chien (553 m, bord de la falaise au-dessus de Monaco et de Cap-d'Ail).
+// Le relief vient de vraies cartes d'altitude (terrain public d'AWS, SRTM / EU-DEM) :
+// une carte fine autour du rocher, une moyenne de Nice à Vintimille, une large de l'Esterel à l'Italie.
+// Au-delà de 2 km les distances sont resserrées, mais chaque point garde sa vraie direction et sa vraie hauteur apparente.
 // =====================================================================
-const TDC_LAT = 43.7345, TDC_LON = 7.4035;
-export const TDC_H = 550;
+const TDC_LAT = 43.73333, TDC_LON = 7.40338;
+export const TDC_H = 553;
 const KX = 80.43, KY = 111.2; // km par degré
 export const TDC_K = 11.5; // mètres par unité près de l'observateur
 const geo = (lat, lon) => [(lon - TDC_LON) * KX * 1000, (lat - TDC_LAT) * KY * 1000]; // [est, nord] en mètres
@@ -201,85 +202,108 @@ const geo = (lat, lon) => [(lon - TDC_LON) * KX * 1000, (lat - TDC_LAT) * KY * 1
 const S0 = 187, DS0 = S0 * TDC_K, KL = 900;
 export const tdcDist = (s) => (s <= S0 ? s * TDC_K : DS0 + KL * TDC_K * (Math.exp((s - S0) / KL) - 1));
 export const tdcScene = (D) => (D <= DS0 ? D / TDC_K : S0 + KL * Math.log(1 + (D - DS0) / (KL * TDC_K)));
+export const tdcGeo = geo;
 
-// trait de côte, de l'Esterel à Sanremo (la terre est au nord)
-const COAST = [
-  [43.30, 6.60], [43.38, 6.72], [43.415, 6.80], [43.43, 6.87], [43.45, 6.93], [43.505, 6.94], [43.52, 6.95], [43.545, 7.01], [43.537, 7.04],
-  [43.567, 7.075], [43.565, 7.11], [43.543, 7.13], [43.56, 7.142], [43.583, 7.128], [43.592, 7.132], [43.62, 7.137], [43.64, 7.15], [43.655, 7.166],
-  [43.657, 7.195], [43.652, 7.205], [43.662, 7.226], [43.69, 7.25], [43.695, 7.284], [43.689, 7.298], [43.692, 7.306], [43.703, 7.312],
-  [43.699, 7.318], [43.686, 7.321], [43.676, 7.324], [43.672, 7.329], [43.673, 7.336], [43.684, 7.343], [43.69, 7.339], [43.704, 7.336],
-  [43.71, 7.346], [43.717, 7.36], [43.716, 7.372], [43.718, 7.386], [43.7195, 7.402], [43.7245, 7.412], [43.7248, 7.4185], [43.729, 7.4215],
-  [43.7295, 7.4255], [43.7325, 7.4282], [43.7338, 7.4268], [43.7342, 7.4225], [43.7362, 7.4228], [43.7368, 7.4282], [43.7395, 7.4305],
-  [43.745, 7.4365], [43.751, 7.443], [43.757, 7.459], [43.762, 7.47], [43.757, 7.479], [43.749, 7.488], [43.757, 7.496], [43.773, 7.506],
-  [43.782, 7.521], [43.785, 7.533], [43.787, 7.56], [43.788, 7.61], [43.783, 7.65], [43.774, 7.672], [43.79, 7.71], [43.80, 7.74],
-  [43.813, 7.775], [43.807, 7.82], [43.83, 7.88], [43.88, 8.00], [43.95, 8.15],
-].map(([la, lo]) => geo(la, lo));
-// polygone de la terre : la côte, refermée loin au nord
-const LAND = [...COAST, [COAST[COAST.length - 1][0], 400000], [COAST[0][0], 400000]];
-function inLand(x, y) {
+// ---- cartes d'altitude (mètres ; ligne 0 au nord) ----
+const DEM = {
+  near: { x0: -3000, y1: 3000, step: 12, nx: 501, ny: 501, edge: 360 },
+  mid: { x0: -20000, y1: 14000, step: 50, nx: 841, ny: 441, edge: 1500 },
+  far: { x0: -49000, y1: 41000, step: 200, nx: 471, ny: 391, edge: 0 },
+};
+let demPromise = null;
+export const tdcReady = () => !!DEM.far.data;
+async function decode(url) {
+  const blob = await (await fetch(url)).blob();
+  let src;
+  try { src = await createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); }
+  catch (e) { src = await new Promise((ok, ko) => { const im = new Image(); im.onload = () => ok(im); im.onerror = ko; im.src = URL.createObjectURL(blob); }); }
+  const c = document.createElement('canvas');
+  c.width = src.width; c.height = src.height;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(src, 0, 0);
+  const d = g.getImageData(0, 0, c.width, c.height).data, out = new Int16Array(c.width * c.height);
+  for (let i = 0; i < out.length; i++) out[i] = d[i * 4] * 256 + d[i * 4 + 1] - 32768;
+  return out;
+}
+// chargé une seule fois, quand on choisit le décor
+export function tdcLoad(base = 'assets/tdc/') {
+  if (!demPromise) demPromise = Promise.all(['near', 'mid', 'far'].map((k) => decode(base + k + '.png').then((d) => { DEM[k].data = d; })))
+    .then(() => { TDC_CACHE.clear(); return true; })
+    .catch((e) => { demPromise = null; throw e; });
+  return demPromise;
+}
+function gridH(G, x, y) {
+  const fx = Math.max(0, Math.min(G.nx - 1.001, (x - G.x0) / G.step)), fy = Math.max(0, Math.min(G.ny - 1.001, (G.y1 - y) / G.step));
+  const i = Math.floor(fx), j = Math.floor(fy), tx = fx - i, ty = fy - j, d = G.data, k = j * G.nx + i;
+  return (d[k] * (1 - tx) + d[k + 1] * tx) * (1 - ty) + (d[k + G.nx] * (1 - tx) + d[k + G.nx + 1] * tx) * ty;
+}
+// distance au bord d'une carte (négative dehors)
+const inset = (G, x, y) => Math.min(x - G.x0, G.x0 + (G.nx - 1) * G.step - x, G.y1 - y, y - (G.y1 - (G.ny - 1) * G.step));
+function demRaw(x, y) {
+  if (!DEM.far.data) return 0;
+  let h = gridH(DEM.far, x, y);
+  for (const G of [DEM.mid, DEM.near]) {
+    const e = inset(G, x, y);
+    if (e <= 0) break;
+    h += (gridH(G, x, y) - h) * smooth(0, G.edge, e);
+  }
+  return h;
+}
+export function tdcLand(x, y) { return demRaw(x, y) > 0.6; }
+
+// villes : [lat, lon, rayon (m), densité de lumières]
+export const TOWNS = [
+  [43.7225, 7.399, 650, 0.9], [43.707, 7.333, 600, 1], [43.704, 7.312, 550, 1], [43.689, 7.332, 500, 0.6], [43.717, 7.358, 350, 0.4],
+  [43.728, 7.361, 280, 0.5], [43.700, 7.268, 3600, 4.5], [43.690, 7.235, 2200, 2], [43.668, 7.19, 1600, 1.6], [43.664, 7.15, 1800, 1.5],
+  [43.645, 7.125, 1200, 1], [43.581, 7.12, 1800, 1.8], [43.567, 7.105, 1100, 1], [43.571, 7.075, 900, 0.7], [43.553, 7.012, 3000, 2.8],
+  [43.54, 6.94, 1500, 0.9], [43.7425, 7.400, 450, 0.7], [43.762, 7.47, 900, 0.9], [43.776, 7.50, 1600, 2], [43.79, 7.605, 1400, 1.4],
+  [43.78, 7.665, 1300, 1.2], [43.80, 7.74, 800, 0.6], [43.817, 7.776, 2200, 2], [43.43, 6.77, 2500, 1.4], [43.762, 7.445, 500, 0.6],
+].map(([la, lo, r, w]) => { const [x, y] = geo(la, lo); return [x, y, r, w]; });
+// Monaco et Beausoleil : de la frontière de Cap-d'Ail à celle de Roquebrune, jusqu'à la Moyenne Corniche
+const MZ = [[43.7238, 7.4105], [43.7275, 7.4095], [43.7330, 7.4135], [43.7400, 7.4180], [43.7470, 7.4235], [43.7540, 7.4320], [43.7570, 7.4420], [43.7540, 7.4470], [43.7480, 7.4460], [43.7400, 7.4400], [43.7300, 7.4330], [43.7220, 7.4200]].map(([la, lo]) => geo(la, lo));
+function inPoly(P, x, y) {
   let c = false;
-  for (let i = 0, j = LAND.length - 1; i < LAND.length; j = i++) {
-    const [xi, yi] = LAND[i], [xj, yj] = LAND[j];
+  for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+    const [xi, yi] = P[i], [xj, yj] = P[j];
     if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
   }
   return c;
 }
-function coastDist(x, y) {
-  let best = 1e12;
-  for (let i = 0; i < COAST.length - 1; i++) {
-    const [ax, ay] = COAST[i], [bx, by] = COAST[i + 1];
-    const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy;
-    const t = L2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L2)) : 0;
-    const ex = ax + t * dx - x, ey = ay + t * dy - y, d2 = ex * ex + ey * ey;
-    if (d2 < best) best = d2;
-  }
-  return Math.sqrt(best);
-}
-// villes : [lat, lon, rayon (m), densité de lumières]
-export const TOWNS = [
-  [43.7215, 7.404, 550, 0.8], [43.707, 7.333, 600, 1], [43.704, 7.312, 550, 1], [43.689, 7.332, 500, 0.6], [43.717, 7.358, 350, 0.4],
-  [43.728, 7.361, 280, 0.5], [43.700, 7.268, 3600, 4.5], [43.690, 7.235, 2200, 2], [43.668, 7.19, 1600, 1.6], [43.664, 7.15, 1800, 1.5],
-  [43.645, 7.125, 1200, 1], [43.581, 7.12, 1800, 1.8], [43.567, 7.105, 1100, 1], [43.571, 7.075, 900, 0.7], [43.553, 7.012, 3000, 2.8],
-  [43.54, 6.94, 1500, 0.9], [43.743, 7.400, 500, 0.7], [43.762, 7.47, 900, 0.9], [43.776, 7.50, 1600, 2], [43.79, 7.605, 1400, 1.4],
-  [43.78, 7.665, 1300, 1.2], [43.80, 7.74, 800, 0.6], [43.817, 7.776, 2200, 2], [43.43, 6.77, 2500, 1.4],
-].map(([la, lo, r, w]) => { const [x, y] = geo(la, lo); return [x, y, r, w]; });
-// Monaco (immeubles détaillés)
-export const MONACO = { lat0: 43.7235, lat1: 43.7525, lon0: 7.4115, lon1: 7.4455 };
-export const tdcGeo = geo;
-const VAR = [geo(43.657, 7.195), geo(43.70, 7.185), geo(43.76, 7.19), geo(43.85, 7.20)];
-const segDist = (P, x, y) => { let b = 1e12; for (let i = 0; i < P.length - 1; i++) { const [ax, ay] = P[i], [bx, by] = P[i + 1]; const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy; const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L2)); b = Math.min(b, Math.hypot(ax + t * dx - x, ay + t * dy - y)); } return b; };
-const AGEL = geo(43.7637, 7.4249), NICE = geo(43.70, 7.265);
+// 0 hors de Monaco, 1 ville basse (près de la mer), 2 sur les pentes (Beausoleil, Moneghetti)
+export function tdcCity(x, y, h) { return h > 0.6 && h < 300 && inPoly(MZ, x, y) ? (h < 140 ? 1 : 2) : 0; }
+export const MONACO = { lat0: 43.7225, lat1: 43.7565, lon0: 7.4085, lon1: 7.4445 };
+const ROCHER = geo(43.7313, 7.4228), CAPAIL = geo(43.7222, 7.4015);
 
 // altitude réelle (m) en un point (est, nord en mètres)
 export function tdcReal(x, y) {
-  const land = inLand(x, y);
-  if (!land) return { h: -300, d: -coastDist(x, y), land };
-  const d = coastDist(x, y);
-  const km = (v) => v / 1000;
-  let H = 480 + 300 * noise2(km(x) * 0.18 + 3, km(y) * 0.18) + 900 * smooth(2500, 14000, y);
-  H *= 0.15 + 0.85 * smooth(400, 1800, segDist(VAR, x, y)); // la vallée du Var
-  H *= 1 - 0.45 * Math.exp(-((Math.hypot(x - NICE[0], y - NICE[1]) / 3200) ** 2)); // Nice, plus basse
-  H += 600 * Math.exp(-((Math.hypot(x - AGEL[0], y - AGEL[1]) / 1500) ** 2)); // Mont Agel
-  let h = H * Math.pow(1 - Math.exp(-d / 1100), 1.4) + 25 * (noise2(km(x) * 1.3, km(y) * 1.3) - 0.5) * smooth(0, 300, d);
-  // le rocher de la Tête de Chien : sommet arrondi, falaise au sud et à l'est
-  const r0 = Math.hypot(x, y - 90);
-  let rock = 570 - 0.22 * r0;
-  if (y < -10) rock -= 2.6 * (-10 - y);
-  if (x > 60) rock -= 1.6 * (x - 60);
-  h = Math.max(h, rock);
-  return { h, d, land };
+  let h = demRaw(x, y);
+  const land = h > 0.6;
+  if (!land) return { h: -60 + Math.min(0, h), land };
+  // le bord de la falaise : une vraie chute vers Monaco et Cap-d'Ail (le relief des cartes est un peu adouci)
+  const d = Math.hypot(x, y);
+  if (d < 420) {
+    const az = (Math.atan2(x, y) * 180 / Math.PI + 360) % 360;
+    const w = smooth(25, 60, az) * (1 - smooth(175, 215, az));
+    h -= 58 * w * smooth(16, 52, d) * (1 - smooth(200, 400, d));
+  }
+  // côté Cap Ferrat : le plateau sommital, bombé, cache la vue plongeante ; on l'arrondit franchement
+  if (d < 750) {
+    const az = (Math.atan2(x, y) * 180 / Math.PI + 360) % 360;
+    const w = smooth(190, 215, az) * (1 - smooth(300, 325, az));
+    h -= 70 * w * smooth(12, 45, d) * (1 - smooth(300, 700, d));
+  }
+  return { h: Math.max(h, 1.5), land };
 }
 const TDC_CACHE = new Map();
 // hauteur dans la scène (x : est, z : sud)
 function tdc(x, z) {
-  const s = Math.hypot(x, z);
-  const key = Math.round(x * 4) + ',' + Math.round(z * 4);
+  const key = Math.round(x * 8) + ',' + Math.round(z * 8);
   const c = TDC_CACHE.get(key);
   if (c !== undefined) return c;
-  const D = tdcDist(s), k = s > 1e-6 ? D / s : TDC_K;
+  const s = Math.hypot(x, z), D = tdcDist(s), k = s > 1e-6 ? D / s : TDC_K;
   const r = tdcReal(x * k, -z * k);
-  const y = ((r.h - TDC_H) / k) + 0; // hauteur apparente conservée
-  if (TDC_CACHE.size > 400000) TDC_CACHE.clear();
+  const y = (r.h - TDC_H) / k; // hauteur apparente conservée
+  if (TDC_CACHE.size > 600000) TDC_CACHE.clear();
   TDC_CACHE.set(key, y);
   return y;
 }
@@ -291,22 +315,42 @@ ENV_SEA.TDC = TDC_SEA;
 ENV_LIST.splice(ENV_LIST.findIndex(([k]) => k === 'NRD') + 1, 0, ['TDC', 'Tête de Chien']);
 ENV_NAMES.TDC = 'Tête de Chien';
 
-const TDC_C = C({ lime: '#c2bba9', lime2: '#a9a291', garr: '#4a5733', garr2: '#5c6140', pine: '#36482a', town: '#d9cfbd', town2: '#c9b9a0', red: '#9a5a3e', red2: '#7f4a34', mount: '#6b7556' });
+const TDC_C = C({
+  lime: '#d6cfbd', lime2: '#b9b09c', cliff: '#c4bba6', cliff2: '#a39a86',
+  pine: '#26351c', pine2: '#30422a', garr: '#566039', garr2: '#6b6c45', dry: '#857f5c',
+  mount: '#67694f', mount2: '#7d7a66', red: '#9a5a3e', red2: '#7f4a34',
+  town: '#ddd2bf', town2: '#c8b69c', roof: '#b4613d', roof2: '#9c5236', grey: '#a6a49e', garden: '#3f5530',
+});
 // couleur du sol (coordonnées réelles en mètres)
 export function tdcColor(x, y, h, ny, n, n2) {
   const r = Math.hypot(x, y);
-  if (r < 260 && h > 470) return mix(TDC_C.lime, TDC_C.lime2, n); // le rocher
-  let c = mix(TDC_C.garr, TDC_C.pine, n);
-  c = mix(c, TDC_C.garr2, smooth(0.6, 0.85, n2) * 0.6);
-  c = mix(c, TDC_C.lime2, smooth(0.62, 0.9, n) * 0.55 * smooth(150, 0, Math.abs(h - 300) - 150)); // affleurements calcaires
-  if (x < -30000) c = mix(c, n2 > 0.4 ? TDC_C.red : TDC_C.red2, 0.75); // l'Esterel, rouge
-  if (h > 850) c = mix(c, TDC_C.mount, 0.5);
-  if (ny < 0.6) c = mix(c, TDC_C.lime2, 0.75); // falaises calcaires
-  // villes : taches claires au bord de l'eau
+  // le rocher de la Tête de Chien : calcaire blanc et touffes de garrigue
+  if (r < 150 && h > 505) return mix(mix(TDC_C.lime, TDC_C.lime2, n), TDC_C.garr, smooth(0.55, 0.8, n2) * 0.7);
+  const far = smooth(6000, 30000, r);
+  // végétation : pinède sombre sur les pentes, garrigue plus claire en haut et sur les crêtes
+  let c = mix(TDC_C.pine, TDC_C.pine2, n);
+  c = mix(c, mix(TDC_C.garr, TDC_C.garr2, n2), smooth(330, 520, h + 120 * (n2 - 0.5)));
+  c = mix(c, TDC_C.dry, smooth(0.66, 0.9, n2) * 0.5);
+  c = mix(c, TDC_C.lime2, smooth(0.7, 0.92, n) * 0.6 * smooth(250, 420, h)); // affleurements calcaires
+  if (h > 900) c = mix(c, mix(TDC_C.mount, TDC_C.mount2, n2), smooth(900, 1400, h) * 0.8);
+  if (x < -30000) c = mix(c, n2 > 0.4 ? TDC_C.red : TDC_C.red2, 0.7 * smooth(-30000, -36000, x)); // l'Esterel, rouge
+  // falaises calcaires (pentes raides)
+  c = mix(c, mix(TDC_C.cliff, TDC_C.cliff2, n2), smooth(0.8, 0.6, ny) * (1 - far * 0.5));
+  // Monaco : un tapis d'immeubles crème et de toits orangés
+  const city = tdcCity(x, y, h);
+  if (city) {
+    let u = mix(mix(TDC_C.town, TDC_C.town2, n2), mix(TDC_C.roof, TDC_C.roof2, n), smooth(0.45, 0.65, noise2(x * 0.02, y * 0.02)) * 0.8);
+    u = mix(u, TDC_C.grey, smooth(0.6, 0.8, noise2(x * 0.013 + 4, y * 0.013)) * 0.5);
+    if (Math.hypot(x - ROCHER[0], y - ROCHER[1]) < 170) u = mix(u, TDC_C.garden, 0.45); // jardins du Rocher
+    return mix(c, u, city === 1 ? 0.95 : 0.8);
+  }
+  // Cap-d'Ail, et les autres villes : taches claires au bord de l'eau
   let t = 0;
   for (const [tx, ty, tr] of TOWNS) { const q = Math.hypot(x - tx, y - ty) / tr; if (q < 1.3) t = Math.max(t, 1 - smooth(0.55, 1.3, q)); }
-  const mo = x > 700 && x < 3400 && y > -1300 && y < 2000 && h < 200 ? 1 : 0;
-  t = Math.max(t, mo);
-  if (t > 0) c = mix(c, mix(TDC_C.town, TDC_C.town2, n2), t * 0.85 * smooth(-20, 40, h));
+  if (Math.hypot(x - CAPAIL[0], y - CAPAIL[1]) < 900 && h < 160) t = Math.max(t, 0.75 * smooth(160, 90, h));
+  if (t > 0) {
+    const u = mix(mix(TDC_C.town, TDC_C.town2, n2), TDC_C.roof, smooth(0.5, 0.75, n) * (1 - far) * 0.7);
+    c = mix(c, u, t * (0.85 - 0.25 * (1 - far)) * smooth(-20, 40, h) * smooth(500, 260, h));
+  }
   return c;
 }

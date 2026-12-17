@@ -50,6 +50,15 @@ supposé parfaitement dégagé : pas de nuages ni de pollution.
 - Flèches de date : la date et le ciel suivent immédiatement ; le calcul complet de la journée attend la fin des appuis. Décalages horaires mémorisés (Intl est lent sur Safari).
 - Nuages : recalculés seulement si le ciel change vraiment ; l'affinage à l'arrêt attend qu'on ne touche plus l'écran et se fait par petites images (1/9 ou 1/16 des points) recopiées dans l'image finale, au lieu d'un motif en damier qui coûtait une image entière à chaque passe ; calcul léger pendant le mouvement.
 
+## Version 26 (Tête de Chien réaliste)
+
+- L'environnement **Tête de Chien** est entièrement refait à partir du **vrai relief** (modèle numérique de terrain, trois niveaux de détail : 12 m autour du belvédère, 50 m jusqu'à Menton et Nice, 200 m jusqu'à l'Italie et l'Estérel). Il est chargé à la première ouverture de l'environnement (environ 450 Ko), puis gardé hors ligne.
+- Vers l'est : Monaco en contrebas (immeubles crème aux toits de tuiles, tours de Monte-Carlo, le Rocher et ses jardins), le port Hercule avec sa digue et ses yachts, Cap Martin, Menton et la côte italienne.
+- Vers l'ouest : Cap-d'Ail, Cap Ferrat, Villefranche, Nice et Antibes dans la brume.
+- Au premier plan : le calcaire blanc du sommet, la garrigue, des milliers de pins d'Alep sur les pentes, le Trophée d'Auguste à La Turbie.
+- La nuit, les fenêtres de Monaco et les villes de la côte s'allument.
+- En vue Dôme, rien ne dépasse plus du disque.
+
 ## Version 25 (À observer : galaxies et phénomènes du ciel)
 
 - Nouveau bouton galaxie dans la colonne de droite, sous le système solaire : la fenêtre « À observer » liste ce qu'on peut voir depuis le lieu choisi les 7 prochaines nuits.

@@ -6,7 +6,7 @@ import {
 } from './astro.js';
 import { initDrawer, renderDetails, updateChartDot, renderMoonChart, updateMoonChartDot } from './details.js';
 import { biomeAt } from './biome.js';
-import { ENV_LIST, ENV_NAMES } from './envs.js';
+import { ENV_LIST, ENV_NAMES, tdcLoad, tdcReady } from './envs.js';
 import { ICONS, moonPhaseSVG, fillIcons } from './icons.js';
 import { CLOUD_ALL } from './clouds.js';
 import { exposureFor, lighting, skyRadiance, skyLum, sunTransmittance, NIGHT_GLOW } from './atmosphere.js';
@@ -1573,8 +1573,19 @@ const envThumb = (k) => 'assets/env/' + k + '.jpg';
 // décors marins : la vue se tourne vers la mer (Tête de Chien : Monaco en bas à gauche)
 const ENV_FACE = { PLG: [180, 8], PRV: [180, 8], TDC: [112, -8] };
 const SEA_ENVS = Object.keys(ENV_FACE);
+// Tête de Chien : le relief réel est chargé la première fois (environ 450 ko)
+let tdcWait = false;
 function applyBiome() {
-  sky.setBiome(envKey());
+  const k = envKey();
+  if (k === 'TDC' && !tdcReady()) {
+    if (tdcWait) return;
+    tdcWait = true;
+    const t = setTimeout(() => toast('Chargement du relief de la Côte d’Azur…'), 400);
+    tdcLoad().then(() => { tdcWait = false; clearTimeout(t); if (envKey() === 'TDC') { sky.setBiome('TDC'); dirty = true; needUpdate = true; } })
+      .catch(() => { tdcWait = false; clearTimeout(t); toast('Relief indisponible : vérifie la connexion'); });
+    return;
+  }
+  sky.setBiome(k);
   dirty = true;
 }
 const envWrap = $('#envSheet'), envSh = $('#envSheet .sheet');

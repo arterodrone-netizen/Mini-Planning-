@@ -4,7 +4,7 @@ import { GLSL_ATMOSPHERE, MS_NH, MS_NS, MS_DATA, phaseR, phaseM, NIGHT_GLOW, CD_
 import { STARS, CONST_LINES } from './skydata.js';
 import { CLOUD_TYPES, NOISE_SIZE, noiseFrag, cloudFrag } from './clouds.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { HEIGHT, ENV_SEA, shapeOf, groundColor, beachCoast, provCoast, parcel, tdcSeaAt, tdcDist, tdcScene, tdcReal, tdcGeo, TOWNS, MONACO, TDC_K, TDC_H } from './envs.js';
+import { HEIGHT, ENV_SEA, shapeOf, groundColor, beachCoast, provCoast, parcel, tdcSeaAt, tdcDist, tdcScene, tdcReal, tdcGeo, tdcLand, tdcCity, TOWNS, MONACO, TDC_K, TDC_H } from './envs.js';
 
 export const R = 200; // rayon du dôme céleste / du terrain
 const D2R = Math.PI / 180;
@@ -448,7 +448,7 @@ export class SkyScene {
     this.cloudBlank = blank;
     this.cloudU = { cloudTex: { value: blank }, cloudInv: { value: new THREE.Vector2(1, 1) }, cloudTexel: { value: new THREE.Vector2(1, 1) }, cloudOn: { value: 0 }, cloudHz: { value: 0 } };
 
-    this.cshU = { cshTex: { value: null }, cshOn: { value: 0 }, cshSpan: { value: 0.25 } };
+    this.cshU = { cshTex: { value: null }, cshOn: { value: 0 }, cshSpan: { value: 0.25 }, domeClip: { value: 0 } };
     this._buildLut();
     this._buildClouds();
     this._buildSky();
@@ -628,14 +628,11 @@ export class SkyScene {
     return HEIGHT[this.shape || 'plain'](x, z);
   }
 
-  _buildTerrain() {
-    const NR = 56, NT = 180;
+  // maillage du sol : anneaux autour de l'observateur (plus serrés près de lui)
+  _terrainGeo(NR, NT) {
     const radii = [];
     for (let i = 0; i <= NR; i++) radii.push(R * Math.pow(i / NR, 1.6));
     const pos = [], col = [], idx = [], vparam = [], xz = [];
-    this._terrainParam = vparam;
-    this._terrainXZ = xz;
-    this._terrainNT = NT;
     const c1 = new THREE.Color('#5f7f36'), c2 = new THREE.Color('#46692b'), c3 = new THREE.Color('#878a42'), cHill = new THREE.Color('#3b5e2d');
     const tmp = new THREE.Color();
     for (let i = 0; i <= NR; i++) {
@@ -669,8 +666,6 @@ export class SkyScene {
     // bord (vue dôme) : jupe de terre
     const outer = ringStart(NR);
     const base = pos.length / 3;
-    this._terrainSkirt = base;
-    this._terrainOuter = outer;
     const earth = new THREE.Color('#6b4a32');
     for (let j = 0; j < NT; j++) {
       const x = pos[(outer + j) * 3], z = pos[(outer + j) * 3 + 2];
@@ -692,6 +687,25 @@ export class SkyScene {
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     geo.setIndex(idx);
     geo.computeVertexNormals();
+    return { geo, xz, vparam, NT, outer, skirt: base };
+  }
+
+  _applyTerrain(T) {
+    this._terrainParam = T.vparam; this._terrainXZ = T.xz; this._terrainNT = T.NT; this._terrainOuter = T.outer; this._terrainSkirt = T.skirt;
+    if (this.terrain) this.terrain.geometry = T.geo;
+  }
+
+  // Tête de Chien : un maillage bien plus fin (falaise, Monaco, Cap-d'Ail), préparé la première fois
+  _useTerrain(hi) {
+    const T = hi ? (this._terrHi ||= this._terrainGeo(150, 480)) : this._terrLo;
+    if (this._terrainXZ !== T.xz) this._applyTerrain(T);
+  }
+
+  _buildTerrain() {
+    const T = this._terrainGeo(56, 180);
+    this._terrLo = T;
+    this._applyTerrain(T);
+    const geo = T.geo;
     const ground = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }));
     ground.receiveShadow = true;
     this.ground = ground;
@@ -1247,78 +1261,170 @@ export class SkyScene {
       const sb2 = sailboat('#e8e4da'); putAt(sb2, -110, 170, 0.9, 1.2, 1.2, 0); sb2.position.y = ENV_SEA.PRV;
     } else if (b === 'TDC') {
       const toScene = (xr, yr) => { const D = Math.hypot(xr, yr), sc = tdcScene(D), k = D > 1e-6 ? sc / D : 1 / TDC_K; return [xr * k, -yr * k, k]; };
-      // Monaco : immeubles serrés (couleurs pastel, quelques tours à Monte-Carlo)
-      const M = MONACO, list = [];
-      for (let k = 0; k < 12000 && list.length < 720; k++) {
-        const la = M.lat0 + rand() * (M.lat1 - M.lat0), lo = M.lon0 + rand() * (M.lon1 - M.lon0);
-        const [xr, yr] = tdcGeo(la, lo), r = tdcReal(xr, yr);
-        if (!r.land || r.d < 25 || r.h > 210) continue;
-        const tall = la > 43.737 && rand() < 0.05;
-        list.push([xr, yr, tall ? 55 + rand() * 70 : 9 + rand() * 22, 16 + rand() * 22, 14 + rand() * 18]);
+      const realH = (xr, yr) => tdcReal(xr, yr).h;
+      const k0 = 1 / TDC_K; // toute la zone détaillée est à moins de 2 km : échelle fixe
+      // ---- immeubles : corps + toits (instanciés : peu coûteux) ----
+      const bodies = [], roofs = [];
+      // pente locale : les immeubles suivent les courbes de niveau, comme les rues de Monaco
+      const along = (xr, yr) => { const e = 20, gx = realH(xr + e, yr) - realH(xr - e, yr), gy = realH(xr, yr + e) - realH(xr, yr - e); return Math.atan2(gx, gy); };
+      const seaNear = (xr, yr, r) => { for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; if (!tdcLand(xr + Math.cos(a) * r, yr + Math.sin(a) * r)) return true; } return false; };
+      const addB = (xr, yr, w, d, h, rot, col, roof) => {
+        // posé sur le point le plus bas de son emprise (rien ne flotte sur la pente)
+        let base = 1e9;
+        for (const [u, v] of [[0, 0], [0.5, 0.5], [-0.5, 0.5], [0.5, -0.5], [-0.5, -0.5]]) {
+          const cx = Math.cos(rot), sx = Math.sin(rot);
+          base = Math.min(base, realH(xr + (u * w * cx + v * d * sx), yr + (-u * w * sx + v * d * cx)));
+        }
+        bodies.push({ xr, yr, base: base - 2, w, d, h: h + 2, rot, col });
+        if (roof) roofs.push({ xr, yr, base: base + h, w: w * 1.08, d: d * 1.08, h: roof, rot, col: roof > 0 ? null : null });
+      };
+      const PAL = ['#e2d3b8', '#d6bf9c', '#e8dcc8', '#cfa883', '#dcc2a2', '#c9b08e', '#e4c9ad', '#d8bb99', '#c99f78', '#ebe4d8', '#d9b48c', '#e6d8c0'];
+      const TOWER = ['#ecebe5', '#dcdbd5', '#d2d4d2', '#e6ddcc', '#cfd5d9'];
+      const pick = (a) => a[Math.floor(rand() * a.length)];
+      // Monaco : une trame d'immeubles serrés, plus hauts à Monte-Carlo, des tours vers le Larvotto
+      const [mx0, my0] = tdcGeo(MONACO.lat0, MONACO.lon0), [mx1, my1] = tdcGeo(MONACO.lat1, MONACO.lon1);
+      const STEP = 46, ROCH = tdcGeo(43.7313, 7.4228), CAPA = tdcGeo(43.7222, 7.4015);
+      for (let yr = my0; yr < my1; yr += STEP) for (let xr = mx0; xr < mx1; xr += STEP) {
+        const x = xr + (rand() - 0.5) * STEP * 0.7, y = yr + (rand() - 0.5) * STEP * 0.7;
+        const h0 = realH(x, y), city = tdcCity(x, y, h0);
+        if (!city || seaNear(x, y, 20)) continue;
+        if (Math.hypot(x - ROCH[0], y - ROCH[1]) < 150) continue; // le Rocher : à part
+        if (rand() < (city === 1 ? 0.3 : 0.5)) continue; // jardins, places
+        const mc = city === 1 && y > tdcGeo(43.7372, 7.42)[1]; // Monte-Carlo et le Larvotto
+        const tower = mc && rand() < 0.2;
+        const h = tower ? 55 + rand() * 60 : city === 1 ? 16 + rand() * 22 : 12 + rand() * 18;
+        const w = tower ? 20 + rand() * 10 : 18 + rand() * 18, d = tower ? 18 + rand() * 8 : 14 + rand() * 14;
+        addB(x, y, w, d, h, along(x, y) + (rand() - 0.5) * 0.15, tower ? pick(TOWER) : pick(PAL), !tower && h < 32 && rand() < 0.6 ? 3 + rand() * 2 : 0);
       }
-      const ib = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), new THREE.MeshLambertMaterial(), list.length);
-      const pal = ['#efe6d6', '#e6c9a2', '#f0e9df', '#e2b98f', '#d9c7b0', '#eccdb4', '#d3b48e', '#e8c1a3', '#c9a07a'].map((c) => new THREE.Color(c));
-      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), vp = new THREE.Vector3(), vs = new THREE.Vector3();
-      list.forEach(([xr, yr, h, w, d], i) => {
-        const [x, z, k] = toScene(xr, yr);
-        vp.set(x, this.heightAt(x, z) - 0.3, z);
-        q.setFromEuler(e.set(0, 0.35 + Math.floor(rand() * 3) * 0.5, 0));
-        m4.compose(vp, q, vs.set(w * k, h * k + 0.3, d * k));
-        ib.setMatrixAt(i, m4);
-        ib.setColorAt(i, pal[Math.floor(rand() * pal.length)]);
-      });
-      ib.castShadow = ib.receiveShadow = true;
-      const ig = new THREE.Group(); ig.add(ib); ig.userData = { base: 1, domeK: 1 }; out.push(ig);
-      // port Hercule : digues et yachts
-      const port = [], boats = [];
-      for (const [la0, lo0, la1, lo1] of [[43.7337, 7.4268, 43.7345, 7.4288], [43.7368, 7.4282, 43.7352, 7.4292]]) {
+      // les grandes tours : Odéon (170 m) et Testimonio
+      for (const [la, lo, h, w] of [[43.7466, 7.4346, 170, 26], [43.7469, 7.4364, 118, 24], [43.7441, 7.4319, 80, 22]]) {
+        const [x, y] = tdcGeo(la, lo); addB(x, y, w, w * 0.8, h, along(x, y), '#eef0f0', 0);
+      }
+      // le Rocher : la vieille ville et le palais, entourés de jardins
+      for (let i = 0; i < 46; i++) {
+        const [x, y] = tdcGeo(43.7302 + rand() * 0.0024, 7.4205 + rand() * 0.0045), h0 = realH(x, y);
+        if (h0 < 38 || seaNear(x, y, 25)) continue;
+        addB(x, y, 12 + rand() * 14, 10 + rand() * 10, 8 + rand() * 9, along(x, y), pick(['#e9dcc4', '#e4cfa9', '#efe4cf', '#dcc29a']), rand() < 0.7 ? 3 : 0);
+      }
+      // Cap-d'Ail : villas et petits immeubles dans les pins
+      const [cx0, cy0] = tdcGeo(43.7175, 7.3925);
+      for (let i = 0, n = 0; i < 900 && n < 110; i++) {
+        const x = cx0 + rand() * 1700, y = cy0 + rand() * 1250, h0 = realH(x, y);
+        if (!tdcLand(x, y) || h0 > 150 || h0 < 3 || tdcCity(x, y, h0) || seaNear(x, y, 14)) continue;
+        if (Math.hypot(x, y) < 700) continue;
+        addB(x, y, 10 + rand() * 12, 9 + rand() * 9, 7 + rand() * (h0 < 40 ? 16 : 8), along(x, y), pick(PAL), rand() < 0.8 ? 2.5 + rand() * 1.5 : 0);
+        n++;
+      }
+      // La Turbie, derrière le rocher
+      for (let i = 0; i < 40; i++) {
+        const [x, y] = tdcGeo(43.7445 + (rand() - 0.5) * 0.006, 7.4005 + (rand() - 0.5) * 0.008);
+        addB(x, y, 9 + rand() * 8, 8 + rand() * 6, 6 + rand() * 5, along(x, y), pick(PAL), 2.5);
+      }
+      {
+        const inst = (list, geo, mat) => {
+          const im = new THREE.InstancedMesh(geo, mat, list.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), vp = new THREE.Vector3(), vs = new THREE.Vector3(), c = new THREE.Color();
+          list.forEach((o, i) => {
+            const [x, z] = toScene(o.xr, o.yr);
+            vp.set(x, (o.base - TDC_H) * k0, z);
+            m4.compose(vp, q.setFromEuler(e.set(0, o.rot, 0)), vs.set(o.w * k0, o.h * k0, o.d * k0));
+            im.setMatrixAt(i, m4);
+            im.setColorAt(i, o.col ? c.set(o.col) : c.set(pick(['#b8643c', '#a95a36', '#c0704a', '#9e5534'])));
+          });
+          im.castShadow = im.receiveShadow = true;
+          const g = new THREE.Group(); g.add(im); g.userData = { base: 1, domeK: 1 }; out.push(g);
+        };
+        inst(bodies, new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), new THREE.MeshLambertMaterial());
+        // toits à quatre pans, en tuiles
+        inst(roofs, new THREE.ConeGeometry(Math.SQRT1_2, 1, 4, 1).rotateY(Math.PI / 4).translate(0, 0.5, 0), new THREE.MeshLambertMaterial({ flatShading: true }));
+        // la nuit : fenêtres éclairées sur les façades
+        const P = [];
+        for (const o of bodies) {
+          const n = Math.max(1, Math.round(o.h * (o.w + o.d) / 260));
+          const [x, z] = toScene(o.xr, o.yr), c = Math.cos(o.rot), sn = Math.sin(o.rot);
+          for (let i = 0; i < n; i++) {
+            const side = rand() < 0.5, u = (rand() - 0.5) * (side ? o.w : 1.02 * o.w), v = side ? (rand() < 0.5 ? -0.51 : 0.51) * o.d : (rand() - 0.5) * o.d;
+            const uu = side ? u : (rand() < 0.5 ? -0.51 : 0.51) * o.w;
+            P.push(x + (uu * c + v * sn) * k0, (o.base + 3 + rand() * (o.h - 4) - TDC_H) * k0, z + (-uu * sn + v * c) * k0);
+          }
+        }
+        const pl = this._lightPoints(P, rand);
+        pl.userData = { base: 1, domeK: 1 }; out.push(pl);
+      }
+      // ---- port Hercule : digues, pontons et yachts ----
+      const port = [], boats = [], seaY = ENV_SEA.TDC;
+      const seg = (la0, lo0, la1, lo1, wid, hi, arr) => {
         const [x0, z0] = toScene(...tdcGeo(la0, lo0)), [x1, z1] = toScene(...tdcGeo(la1, lo1));
-        port.push(part(box, (x0 + x1) / 2, ENV_SEA.TDC + 0.4, (z0 + z1) / 2, Math.hypot(x1 - x0, z1 - z0), 0.9, 0.9, 0, -Math.atan2(z1 - z0, x1 - x0), 0));
+        arr.push(part(box, (x0 + x1) / 2, seaY + hi / 2 - 0.2, (z0 + z1) / 2, Math.hypot(x1 - x0, z1 - z0), hi, wid, 0, -Math.atan2(z1 - z0, x1 - x0), 0));
+      };
+      seg(43.7336, 7.4258, 43.7362, 7.4300, 2.6, 1.0, port); // la digue (semi-flottante)
+      seg(43.7381, 7.4268, 43.7369, 7.4293, 1.6, 0.9, port); // la contre-jetée
+      for (let i = 0; i < 6; i++) { const t = i / 5; seg(43.7344 + t * 0.0021, 7.4236 + t * 0.0004, 43.7340 + t * 0.0021, 7.4266 + t * 0.0004, 0.3, 0.3, port); } // pontons
+      for (let i = 0; i < 160 && boats.length < 85; i++) {
+        const la = 43.7337 + rand() * 0.0034, lo = 7.4232 + rand() * 0.0058, [xr, yr] = tdcGeo(la, lo);
+        if (tdcLand(xr, yr) || !seaNear(xr, yr, 60) && rand() < 0.6) continue;
+        const [x, z] = toScene(xr, yr), big = rand() < 0.15, L0 = (big ? 35 + rand() * 40 : 10 + rand() * 18) * k0;
+        boats.push(part(box, x, seaY + L0 * 0.08, z, L0, L0 * 0.22, L0 * 0.28, 0, 0.98 + (rand() - 0.5) * 0.1, 0));
+        if (big) boats.push(part(box, x, seaY + L0 * 0.25, z, L0 * 0.55, L0 * 0.14, L0 * 0.22, 0, 0.98, 0));
       }
-      for (let k = 0; k < 40; k++) {
-        const [xr, yr] = tdcGeo(43.7346 + rand() * 0.0017, 7.4232 + rand() * 0.0045);
-        if (tdcReal(xr, yr).land) continue;
-        const [x, z] = toScene(xr, yr);
-        boats.push(part(box, x, ENV_SEA.TDC + 0.15, z, 0.5 + rand() * 0.9, 0.35, 0.22 + rand() * 0.2, 0, 0.3, 0));
+      for (let k = 0; k < 18; k++) { // bateaux au large (quelques gros yachts et cargos)
+        const [xr, yr] = tdcGeo(43.705 + rand() * 0.028, 7.395 + rand() * 0.07);
+        if (tdcLand(xr, yr)) continue;
+        const [x, z, kk] = toScene(xr, yr), L0 = (25 + rand() * 60) * kk;
+        boats.push(part(box, x, -TDC_H * kk + L0 * 0.1, z, L0, L0 * 0.2, L0 * 0.22, 0, rand() * 3, 0));
       }
-      for (let k = 0; k < 14; k++) { // bateaux au large
-        const [xr, yr] = tdcGeo(43.70 + rand() * 0.03, 7.39 + rand() * 0.06);
-        if (tdcReal(xr, yr).land) continue;
-        const [x, z, kk] = toScene(xr, yr);
-        boats.push(part(box, x, -TDC_H * kk + 0.1, z, 30 * kk, 6 * kk, 8 * kk, 0, rand() * 3, 0));
-      }
-      out.push(Object.assign(merged(port, L('#cfc8b8')), { userData: { base: 1, domeK: 1 } }));
-      if (boats.length) out.push(Object.assign(merged(boats, L('#f4f3ef')), { userData: { base: 1, domeK: 1 } }));
-      // le Trophée d'Auguste, au-dessus de La Turbie
-      { const [x, z, k] = toScene(...tdcGeo(43.7426, 7.4006)); const tg = new THREE.Group(), st = L('#d8d0bd');
+      out.push(Object.assign(merged(port, L('#d9d3c6')), { userData: { base: 1, domeK: 1 } }));
+      if (boats.length) out.push(Object.assign(merged(boats, L('#f6f5f1')), { userData: { base: 1, domeK: 1 } }));
+      // ---- le Trophée d'Auguste, au-dessus de La Turbie ----
+      { const [x, z, k] = toScene(...tdcGeo(43.7427, 7.4003)); const tg = new THREE.Group(), st = L('#d8d0bd');
         const base = mesh(box, st); base.scale.set(32, 12, 32); base.position.y = 6; tg.add(base);
         const drum = mesh(new THREE.CylinderGeometry(13, 13, 14, 20), st); drum.position.y = 19; tg.add(drum);
         for (let i = 0; i < 16; i++) { const c = mesh(new THREE.CylinderGeometry(0.9, 0.9, 12, 6), L('#e6dfcf')); const a = (i / 16) * 6.28; c.position.set(Math.cos(a) * 14.5, 19, Math.sin(a) * 14.5); tg.add(c); }
         const top = mesh(new THREE.ConeGeometry(11, 9, 16), st); top.position.y = 30.5; tg.add(top);
         putAt(tg, x, z, 0, k, 1, 0.5); }
-      // La Turbie : maisons derrière
-      for (let i = 0; i < 26; i++) {
-        const [xr, yr] = tdcGeo(43.7435 + (rand() - 0.5) * 0.008, 7.400 + (rand() - 0.5) * 0.01), [x, z, k] = toScene(xr, yr);
-        putAt(house(12, 10, 8, 4, rand() > 0.5 ? '#e5d3b3' : '#dcc49c', '#b9643a', [], null), x, z, rand() * 3, k, 1, 0.3);
-      }
-      // le rocher : pierres calcaires, garrigue, pins d'Alep et chênes verts
-      const lime = [L('#cdc6b4'), L('#b9b19e'), L('#a8a08d')];
-      for (let k = 0; k < 14; k++) { const d = 2.5 + rand() * 10, az = rand() * 360; if (az > 100 && az < 250 && d > 4) continue; put(rock(lime[k % 3], 0.5 + rand() * 0.7), d, az, 1, 0.25); }
+      // ---- le bord de la falaise : gros blocs de calcaire blanc devant soi ----
+      const lime = [L('#ddd6c4'), L('#cbc3af'), L('#bdb5a1')];
+      for (const [d, az, w] of [[3.2, 95, 2.4], [2.6, 128, 1.8], [3.6, 158, 2.2], [4.4, 72, 1.6], [2.2, 182, 1.3], [5.2, 115, 1.5]]) put(rock(lime[Math.floor(rand() * 3)], w * 0.42), d, az, 1, 0.12);
+      for (let k = 0; k < 26; k++) { const d = 1.6 + rand() * 9, az = rand() * 360; if (az > 60 && az < 200 && d > 5.5) continue; put(rock(lime[k % 3], 0.15 + rand() * 0.35), d, az, 1, 0.1); }
+      // garrigue sur le rocher (romarin, chêne kermès)
       const gb = [];
-      for (let k = 0; k < 60; k++) {
-        const d = 3 + rand() * 22, az = -80 + rand() * 170, [x, z] = polar(d, az);
-        const w = 0.45 + rand() * 0.6;
-        gb.push(part(G.ico, x, this.heightAt(x, z) + 0.2 * w, z, 0.55 * w, 0.38 * w, 0.55 * w, 0, rand() * 6, 0));
+      for (let k = 0; k < 90; k++) {
+        const d = 2 + rand() * 16, az = rand() * 360; if (az > 65 && az < 195 && d < 4.5) continue;
+        const [x, z] = polar(d, az), w = 0.25 + rand() * 0.45;
+        gb.push(part(G.ico, x, this.heightAt(x, z) + 0.16 * w, z, 0.55 * w, 0.34 * w, 0.55 * w, 0, rand() * 6, 0));
       }
-      out.push(Object.assign(merged(gb, L('#56632f')), { userData: { base: 1, domeK: 1 } }));
-      for (let k = 0; k < 9; k++) { const [x, z] = polar(9 + rand() * 18, -70 + rand() * 150); putAt(southTree(['alep', 'oak', 'alep', 'par'][k % 4]), x, z, rand() * 6, 0.55 + rand() * 0.2); }
-      // pentes boisées sous la falaise
-      for (let k = 0, n = 0; k < 2000 && n < 220; k++) {
-        const [x, z] = polar(18 + rand() * 170, rand() * 360), h = this.heightAt(x, z);
-        if (h < ENV_SEA.TDC + 4 || h > -4) continue;
-        const D = tdcDist(Math.hypot(x, z)), xr = x * D / Math.hypot(x, z), yr = -z * D / Math.hypot(x, z);
-        if (xr > 700 && xr < 3400 && yr > -1300 && yr < 2000 && tdcReal(xr, yr).h < 200) continue; // pas dans Monaco
-        putAt(southTree(rand() > 0.5 ? 'alep' : 'oak'), x, z, rand() * 6, 0.45 + rand() * 0.2, 1); n++;
+      out.push(Object.assign(merged(gb, L('#4b5a2e')), { userData: { base: 1, domeK: 1 } }));
+      for (let k = 0; k < 6; k++) { const [x, z] = polar(7 + rand() * 9, 330 + rand() * 60); putAt(southTree(['alep', 'oak', 'alep'][k % 3]), x, z, rand() * 6, 0.5 + rand() * 0.2); }
+      // ---- pinède : des milliers de pins d'Alep sur les pentes, sous la falaise ----
+      {
+        const crown = new THREE.IcosahedronGeometry(1, 0).scale(1.15, 0.55, 1.15).translate(0, 1.55, 0);
+        const trunk = new THREE.CylinderGeometry(0.09, 0.13, 1.3, 5).translate(0, 0.65, 0);
+        const paint = (g, c) => { const col = new THREE.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([col.r, col.g, col.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g.toNonIndexed(); };
+        const tg = mergeGeometries([paint(crown, '#2f4424'), paint(trunk, '#4d3a28')]);
+        const pts = [];
+        for (let k = 0; k < 26000 && pts.length < 3200; k++) {
+          const s0 = 5 + Math.pow(rand(), 0.8) * 195, az = rand() * 360, [x, z] = polar(s0, az);
+          const D = tdcDist(s0), xr = x * D / s0, yr = -z * D / s0, r = tdcReal(xr, yr);
+          if (!r.land || r.h < 8 || r.h > 540 || tdcCity(xr, yr, r.h)) continue;
+          if (Math.hypot(xr - CAPA[0], yr - CAPA[1]) < 650 && r.h < 150 && rand() < 0.5) continue;
+          // forêt par taches, plus dense en bas ; pas sur les falaises
+          const dens = noise2(xr * 0.004 + 3, yr * 0.004) * 1.2 - smooth(380, 540, r.h) * 0.6;
+          if (rand() > dens) continue;
+          const e = 14, sl = Math.hypot(realH(xr + e, yr) - realH(xr - e, yr), realH(xr, yr + e) - realH(xr, yr - e)) / (2 * e);
+          if (sl > 1.1) continue;
+          pts.push([x, z, D / s0]);
+        }
+        const im = new THREE.InstancedMesh(tg, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), pts.length);
+        const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), vp = new THREE.Vector3(), vs = new THREE.Vector3(), c = new THREE.Color();
+        pts.forEach(([x, z, kr], i) => {
+          const sz = (7 + rand() * 7) / kr; // 7 à 14 m de haut
+          vp.set(x, this.heightAt(x, z) - 0.05 * sz, z);
+          const wd = sz * (0.26 + rand() * 0.12);
+          m4.compose(vp, q.setFromEuler(e.set((rand() - 0.5) * 0.12, rand() * 6.3, 0)), vs.set(wd, sz / 2.1, wd));
+          im.setMatrixAt(i, m4);
+          im.setColorAt(i, c.setRGB(0.8 + rand() * 0.35, 0.85 + rand() * 0.3, 0.75 + rand() * 0.3));
+        });
+        im.castShadow = true; im.receiveShadow = true;
+        const g = new THREE.Group(); g.add(im); g.userData = { base: 1, domeK: 1 }; out.push(g);
       }
     } else if (b === 'NRD') {
       const tr = L('#5a4330');
@@ -1388,7 +1494,7 @@ export class SkyScene {
   // ---- Tête de Chien : la côte au loin (au-delà du décor) et les lumières des villes ----
   _buildFarLand() {
     if (this.farLand) return;
-    const NR = 110, NT = 360, S1 = 2450;
+    const NR = 170, NT = 720, S1 = 2450;
     const pos = [], col = [], idx = [];
     for (let i = 0; i <= NR; i++) {
       const s = 199 + (S1 - 199) * Math.pow(i / NR, 1.45);
@@ -1415,7 +1521,7 @@ export class SkyScene {
     this.farLand = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
     this.farLand.frustumCulled = false;
     this.scene.add(this.farLand);
-    // lumières des villes (visibles la nuit)
+    // lumières des villes (visibles la nuit) ; Monaco a les siennes, sur ses immeubles
     const P = [], rand = rng(4242);
     const toScene = (xr, yr, lift = 0) => {
       const D = Math.hypot(xr, yr), sc = tdcScene(D), k = D > 1e-6 ? sc / D : 1 / TDC_K;
@@ -1427,38 +1533,40 @@ export class SkyScene {
       for (let k = 0, got = 0; k < n * 4 && got < n; k++) {
         const a = rand() * Math.PI * 2, q = Math.sqrt(rand()) * tr, xr = tx + Math.cos(a) * q, yr = ty + Math.sin(a) * q;
         const r = tdcReal(xr, yr);
-        if (!r.land || r.h > 420) continue;
+        if (!r.land || r.h > 420 || tdcCity(xr, yr, r.h)) continue;
         P.push(...toScene(xr, yr, 6)); got++;
       }
     }
-    // Monaco : très dense
-    const M = MONACO;
-    for (let k = 0, got = 0; k < 9000 && got < 1700; k++) {
-      const [xr, yr] = tdcGeo(M.lat0 + rand() * (M.lat1 - M.lat0), M.lon0 + rand() * (M.lon1 - M.lon0));
-      const r = tdcReal(xr, yr);
-      if (!r.land || r.h > 230) continue;
-      P.push(...toScene(xr, yr, 4 + rand() * 60)); got++;
+    this.cityLights = this._lightPoints(P, rand);
+    this.scene.add(this.cityLights);
+  }
+
+  // des points lumineux qui ne s'allument que la nuit (fenêtres, rues)
+  _lightPoints(P, rand) {
+    if (!this.lightMat) {
+      this.lightU = { night: { value: 0 }, px: this.satPx, fogD: { value: 0.0006 }, domeClip: this.cshU.domeClip };
+      this.lightMat = new THREE.ShaderMaterial({
+        uniforms: this.lightU,
+        vertexShader: `attribute float seed; uniform float px, fogD, domeClip; varying float vA; varying vec3 vC;
+          void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); float d = -mv.z;
+            vec3 wp = (modelMatrix * vec4(position, 1.0)).xyz;
+            vA = exp(-pow(d * fogD * 0.55, 2.0)) * (0.55 + 0.45 * seed) * (domeClip > 0.0 && length(wp.xz) > domeClip ? 0.0 : 1.0);
+            vC = mix(vec3(1.0, 0.72, 0.38), vec3(0.95, 0.93, 0.85), step(0.72, seed));
+            gl_Position = projectionMatrix * mv; gl_PointSize = px * (d < 300.0 ? 2.4 : 1.9); }`,
+        fragmentShader: `uniform float night; varying float vA; varying vec3 vC;
+          void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float a = smoothstep(1.0, 0.1, dot(q, q)) * vA * night; if (a < 0.01) discard; gl_FragColor = vec4(vC * a * 1.4, a); }`,
+        transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending,
+      });
     }
     const lg = new THREE.BufferGeometry();
     lg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
     const seed = new Float32Array(P.length / 3);
     for (let i = 0; i < seed.length; i++) seed[i] = rand();
     lg.setAttribute('seed', new THREE.BufferAttribute(seed, 1));
-    this.lightU = { night: { value: 0 }, px: this.satPx, fogD: { value: 0.0006 } };
-    this.cityLights = new THREE.Points(lg, new THREE.ShaderMaterial({
-      uniforms: this.lightU,
-      vertexShader: `attribute float seed; uniform float px, fogD; varying float vA; varying vec3 vC;
-        void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); float d = -mv.z;
-          vA = exp(-pow(d * fogD * 0.55, 2.0)) * (0.55 + 0.45 * seed);
-          vC = mix(vec3(1.0, 0.72, 0.38), vec3(0.95, 0.93, 0.85), step(0.78, seed));
-          gl_Position = projectionMatrix * mv; gl_PointSize = px * (d < 300.0 ? 2.6 : 1.9); }`,
-      fragmentShader: `uniform float night; varying float vA; varying vec3 vC;
-        void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float a = smoothstep(1.0, 0.1, dot(q, q)) * vA * night; if (a < 0.01) discard; gl_FragColor = vec4(vC * a * 1.4, a); }`,
-      transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending,
-    }));
-    this.cityLights.frustumCulled = false;
-    this.cityLights.renderOrder = 4;
-    this.scene.add(this.cityLights);
+    const pts = new THREE.Points(lg, this.lightMat);
+    pts.frustumCulled = false;
+    pts.renderOrder = 4;
+    return pts;
   }
 
   setBiome(b) {
@@ -1470,6 +1578,7 @@ export class SkyScene {
     if (shape !== (this.shape || 'plain') || sea !== this.seaLevel) {
       this.shape = shape;
       this.seaLevel = sea;
+      this._useTerrain(shape === 'tdc');
       this._reshapeTerrain();
       this._warpSea(shape === 'tdc' ? tdcSeaAt : null);
       this._syncSea();
@@ -1526,7 +1635,7 @@ export class SkyScene {
       PLG: [1, 1.5, ['#a9a462', '#bdb172', '#8f9354', '#c8bd84']],
       PRV: [0.45, 0.6, ['#6f7a40', '#86884e', '#5d6a38', '#8f8a5a']],
       NRD: [1, 1.1, ['#b8a455', '#a6994c', '#7a9640', '#c9b462']],
-      TDC: [0.5, 0.55, ['#6f7a40', '#86884e', '#5d6a38', '#8f8a5a']],
+      TDC: [0, 0.55, ['#6f7a40', '#86884e', '#5d6a38', '#8f8a5a']],
     }[b];
     // herbes seulement là où elles poussent (pas dans l'eau ni sur le sable mouillé)
     const grassOk = (x, z) => (shape === 'beach' ? beachCoast(x) - z > 17 : shape === 'prov' ? provCoast(x) - z > 8 : shape === 'tdc' ? this.heightAt(x, z) > -3 : true);
@@ -2082,7 +2191,8 @@ export class SkyScene {
   cshW = instanceMatrix * cshW;
   #endif
   vCshW = (modelMatrix * cshW).xyz;`);
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCshW;\nuniform sampler2D cshTex;\nuniform float cshOn;\nuniform float cshSpan;')
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCshW;\nuniform sampler2D cshTex;\nuniform float cshOn;\nuniform float cshSpan;\nuniform float domeClip;')
+        .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n  if (domeClip > 0.0 && dot(vCshW.xz, vCshW.xz) > domeClip * domeClip) discard;')
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
   if (cshOn > 0.5) {
     float tc = texture2D(cshTex, vec2(0.5)).r;
@@ -2499,6 +2609,7 @@ export class SkyScene {
     this.skyMat.uniforms.domeMode.value = dome ? 1 : 0;
     this.skyMat.needsUpdate = true;
     this.trees.children.forEach((t) => t.scale.setScalar(t.userData.base * (dome ? t.userData.domeK || 2.2 : 1)));
+    this.cshU.domeClip.value = dome ? R * 1.002 : 0; // en vue Dôme, rien ne dépasse du disque
     this._syncSea();
     this.starUniforms.pxScale.value = this.renderer.getPixelRatio() * (dome ? 0.8 : 1);
   }

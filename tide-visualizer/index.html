@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tide Visualizer</title>
+<meta name="claude:search" content="Application de marées pour tous les ports de France (Manche, Atlantique, Méditerranée, Corse, outre-mer) : hauteur d'eau en direct, courbe de marée interactive, coefficients, calendrier des grandes marées. Quatre profils (pêche à pied, navigation, surf, découverte) mettent en avant les créneaux utiles. Fond bleu nuit, mer animée, pages qui glissent en douceur. Semblable à un annuaire des marées ou à une table de marées.">
+<meta name="description" content="Tide Visualizer : les marées de tous les ports de France, simples à lire, pour la pêche à pied, la navigation, le surf et les curieux.">
+<meta name="theme-color" content="#0B2545">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Marées">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+<link rel="preload" href="fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <button id="portBtn" class="port-btn press" aria-label="Changer de port">
+      <span id="portZone" class="port-zone"></span>
+      <span class="port-line"><span id="portName" class="port-name">Brest</span><span class="chev"></span></span>
+    </button>
+    <button id="profileBtn" class="profile-pill press" aria-label="Changer de profil"></button>
+  </header>
+
+  <main id="views">
+    <section class="view" id="view-maree" aria-label="Marée">
+      <div class="stage">
+      <div class="hero" id="hero">
+        <canvas id="heroCanvas" aria-hidden="true"></canvas>
+        <div class="hero-ov">
+          <div class="hero-top">
+            <div class="hero-main">
+              <div class="hero-h"><span id="heroH">–</span><small>m</small></div>
+              <button id="nowBtn" class="when press" aria-label="Revenir à maintenant"><b id="whenTime">–</b><span class="when-l"><i></i><span id="whenLab">Maintenant</span></span></button>
+            </div>
+            <div id="coefBadge" class="coef-badge"><b>–</b><span></span></div>
+          </div>
+          <div class="hero-trend" id="heroTrend"></div>
+        </div>
+        <button id="playBtn" class="play press" aria-label="Lire la marée de la journée"></button>
+      </div>
+      <div id="chartTop" class="chart-top"></div>
+      </div>
+      <div id="tideBody" class="body"></div>
+    </section>
+    <section class="view body" id="view-calendrier" aria-label="Calendrier" hidden></section>
+    <section class="view body" id="view-comprendre" aria-label="Comprendre" hidden></section>
+    <section class="view body" id="view-ports" aria-label="Ports" hidden></section>
+  </main>
+
+  <nav class="tabbar" id="tabs" aria-label="Navigation"></nav>
+</div>
+
+<div id="backdrop" class="backdrop" hidden></div>
+<div class="sheet" id="sheetProfile" role="dialog" aria-modal="true" aria-labelledby="shProfT" hidden>
+  <div class="grip-zone"><span class="grip"></span></div>
+  <div class="sheet-head"><h2 id="shProfT">Ton profil</h2><button class="icon-btn press" data-close aria-label="Fermer"></button></div>
+  <div class="sheet-body"><p class="muted">L'appli met en avant ce qui compte pour ton activité.</p><div id="profList" class="prof-grid"></div></div>
+</div>
+<div class="sheet" id="sheetPort" role="dialog" aria-modal="true" aria-labelledby="shPortT" hidden>
+  <div class="grip-zone"><span class="grip"></span></div>
+  <div class="sheet-head"><h2 id="shPortT">Choisir un port</h2><button class="icon-btn press" data-close aria-label="Fermer"></button></div>
+  <div class="sheet-body">
+    <div class="search"><span></span><input id="sheetSearch" type="search" placeholder="Rechercher un port" autocomplete="off" aria-label="Rechercher un port"></div>
+    <div id="sheetPortList"></div>
+  </div>
+</div>
+<div id="toast" class="toast" role="status" hidden></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

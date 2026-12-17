@@ -1560,9 +1560,9 @@ $('#setNightPath').onchange = (e) => { state.nightPath = e.target.checked; save(
 $('#cloudQ').onclick = (e) => {
   const q = e.target.closest('button')?.dataset.q;
   if (!q || q === state.cloudQ) return;
-  state.cloudQ = q; save(); sky.setCloudQuality(q); syncSettings(); update();
+  state.cloudQ = q; save(); sky.setQuality(q); syncSettings(); dirty = true; update();
 };
-const CQ_SUB = { eco: 'Nuages plus simples, pour économiser la batterie', normal: 'Équilibre entre beauté et batterie', high: 'Rendu le plus spectaculaire : le téléphone peut chauffer en lecture prolongée' };
+const CQ_SUB = { eco: 'Rendu léger : décors simplifiés, sans ombres, 30 images/s, pour ménager la batterie', normal: 'Équilibre entre beauté et batterie', high: 'Décors très détaillés, ombres fines, nuages riches : l’appareil peut chauffer en lecture prolongée' };
 function syncSettings() {
   $('#cloudQ').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.q === state.cloudQ)));
   $('#cqSub').textContent = CQ_SUB[state.cloudQ];
@@ -1574,7 +1574,7 @@ function syncSettings() {
 const envKey = () => (state.env === 'auto' ? biomeAt(state.place.lat, state.place.lon) : state.env);
 const envThumb = (k) => 'assets/env/' + k + '.jpg';
 // décors marins : la vue se tourne vers la mer (Tête de Chien : Monaco en bas à gauche)
-const ENV_FACE = { PLG: [180, 8], PRV: [180, 8], TDC: [112, -8] };
+const ENV_FACE = { PLG: [268, 3], PRV: [180, 8], TDC: [112, -8], ALP: [200, -4] };
 const SEA_ENVS = Object.keys(ENV_FACE);
 // Tête de Chien : le relief réel est chargé la première fois (environ 450 ko)
 let tdcWait = false;
@@ -2472,7 +2472,9 @@ function frame(now) {
   // étoiles visibles : le scintillement demande de redessiner, mais 30 images/s suffisent (économie de batterie)
   const starsShowing = state.stars && cur && cur.lim > -1 && state.view !== 'moon' && now - lastRender > 32;
   const animShowing = sky.animating && now - lastRender > 66;
-  if ((dirty || starsShowing || animShowing || sky.resky || sky.probePending || sky.refineReady()) && now >= renderPauseUntil) {
+  // qualité Économie : jamais plus de 30 images/s
+  const capOk = state.cloudQ !== 'eco' || now - lastRender > 31;
+  if (capOk && (dirty || starsShowing || animShowing || sky.resky || sky.probePending || sky.refineReady()) && now >= renderPauseUntil) {
     lastRender = now;
     sky.render(now / 1000);
     placeLabels();
@@ -2492,7 +2494,7 @@ load();
 syncCloudBtn();
 syncToggles();
 syncSpeed();
-sky.setCloudQuality(state.cloudQ);
+sky.setQuality(state.cloudQ);
 applyBiome();
 recomputeDay();
 setView(state.view);

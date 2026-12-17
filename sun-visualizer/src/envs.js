@@ -297,7 +297,7 @@ export function tdcReal(x, y) {
 const TDC_CACHE = new Map();
 // hauteur dans la scène (x : est, z : sud)
 function tdc(x, z) {
-  const key = Math.round(x * 8) + ',' + Math.round(z * 8);
+  const key = Math.round(x * 64) * 524288 + Math.round(z * 64);
   const c = TDC_CACHE.get(key);
   if (c !== undefined) return c;
   const s = Math.hypot(x, z), D = tdcDist(s), k = s > 1e-6 ? D / s : TDC_K;
@@ -353,4 +353,75 @@ export function tdcColor(x, y, h, ny, n, n2) {
     c = mix(c, u, t * (0.85 - 0.25 * (1 - far)) * smooth(-20, 40, h) * smooth(500, 260, h));
   }
   return c;
+}
+
+// ---- routes de la Tête de Chien : les trois corniches suivent les courbes de niveau,
+// une route en lacets descend de La Turbie vers Monaco ----
+export function tdcRoads() {
+  const H = (x, y) => demRaw(x, y);
+  const grad = (x, y, e = 9) => [(H(x + e, y) - H(x - e, y)) / (2 * e), (H(x, y + e) - H(x, y - e)) / (2 * e)];
+  // ramène un point sur l'altitude visée (le long de la pente)
+  const snap = (p, h0) => {
+    for (let i = 0; i < 5; i++) {
+      const h = H(p[0], p[1]), g = grad(p[0], p[1]), g2 = g[0] * g[0] + g[1] * g[1];
+      if (g2 < 1e-4) return false;
+      let c = (h - h0) / g2;
+      const lim = 25 / Math.sqrt(g2); c = Math.max(-lim, Math.min(lim, c));
+      p[0] -= c * g[0]; p[1] -= c * g[1];
+    }
+    return Math.abs(H(p[0], p[1]) - h0) < 6;
+  };
+  // une route : on avance le long de la courbe de niveau (dir = ±1), en descendant de « grade » par mètre
+  const walk = (p0, sgn, h0, { grade = 0, len = 6000, step = 14, legs = 0, hMin = 20, stop = null } = {}) => {
+    const pts = [[p0[0], p0[1]]];
+    let p = [p0[0], p0[1]], h = h0, s = sgn, leg = 0, legLen = legs, prevT = null;
+    for (let d = 0; d < len; d += step) {
+      const g = grad(p[0], p[1]), gl = Math.hypot(g[0], g[1]);
+      if (gl < 0.01) break;
+      let t = [(-g[1] / gl) * s, (g[0] / gl) * s];
+      // virage en épingle : on repart dans l'autre sens
+      if (legs && (leg += step) > legLen) { s = -s; t = [-t[0], -t[1]]; leg = 0; legLen = legs * (0.75 + 0.5 * ((d * 0.618) % 1)); }
+      else if (prevT && t[0] * prevT[0] + t[1] * prevT[1] < 0.2) break; // la courbe se replie : on s'arrête
+      const q = [p[0] + t[0] * step, p[1] + t[1] * step];
+      h -= grade * step;
+      if (h < hMin || !snap(q, h) || H(q[0], q[1]) < 2) break;
+      if (stop && stop(q, h)) { pts.push(q); break; }
+      prevT = [(q[0] - p[0]) / step, (q[1] - p[1]) / step];
+      p = q; pts.push([p[0], p[1]]);
+    }
+    return pts;
+  };
+  // départ : le long d'un relèvement, là où l'on passe sous l'altitude visée
+  const startAt = (bearing, h0, r0 = 60) => {
+    const a = (bearing * Math.PI) / 180, sx = Math.sin(a), sy = Math.cos(a);
+    let prev = H(sx * r0, sy * r0);
+    for (let r = r0 + 10; r < 6000; r += 10) {
+      const h = H(sx * r, sy * r);
+      if (prev >= h0 && h < h0) { const p = [sx * r, sy * r]; return snap(p, h0) ? p : null; }
+      prev = h;
+    }
+    return null;
+  };
+  const roads = [];
+  const both = (p, h0, o, w, kind) => {
+    if (!p) return;
+    const a = walk(p, 1, h0, o), b = walk(p, -1, h0, o);
+    const pts = b.reverse().concat(a.slice(1));
+    if (pts.length > 4) roads.push({ pts, w, kind });
+  };
+  // Grande Corniche (au-dessus de La Turbie), Moyenne Corniche, Basse Corniche au bord de l'eau
+  both(startAt(255, 470, 30), 470, { len: 5500 }, 8, 'grande');
+  both(startAt(170, 300, 120), 300, { len: 6500 }, 9, 'moyenne');
+  both(startAt(150, 45, 300), 45, { len: 6500, hMin: 5 }, 9, 'basse');
+  // les lacets : de La Turbie vers Beausoleil
+  const [tx, ty] = geo(43.7448, 7.4025);
+  const ht = H(tx, ty);
+  if (ht > 200) {
+    const g = grad(tx, ty), gl = Math.hypot(g[0], g[1]) || 1;
+    // le sens qui part vers l'est (Monaco)
+    const sgn = (-g[1] / gl) > 0 ? 1 : -1;
+    const pts = walk([tx, ty], sgn, ht, { grade: 0.085, len: 5200, step: 10, legs: 210, hMin: 70 });
+    if (pts.length > 4) roads.push({ pts, w: 6.5, kind: 'lacets' });
+  }
+  return roads;
 }

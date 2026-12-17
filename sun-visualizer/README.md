@@ -50,6 +50,20 @@ supposé parfaitement dégagé : pas de nuages ni de pollution.
 - Flèches de date : la date et le ciel suivent immédiatement ; le calcul complet de la journée attend la fin des appuis. Décalages horaires mémorisés (Intl est lent sur Safari).
 - Nuages : recalculés seulement si le ciel change vraiment ; l'affinage à l'arrêt attend qu'on ne touche plus l'écran et se fait par petites images (1/9 ou 1/16 des points) recopiées dans l'image finale, au lieu d'un motif en damier qui coûtait une image entière à chaque passe ; calcul léger pendant le mouvement.
 
+## Version 29 (qualité du rendu, paysages réalistes)
+
+- Réglages : « Qualité des nuages » devient **« Qualité du rendu »** et agit sur tout : netteté de l'image, ombres, nuages, densité des arbres et des herbes, finesse du relief, vagues de la mer.
+  - **Économie** : rendu léger (sans ombres, décors simplifiés, 30 images/s au plus) pour ménager la batterie.
+  - **Normale** (au premier lancement) : l'équilibre.
+  - **Haute** : forêts plus denses, ombres plus fines, relief et sol plus détaillés.
+  Le choix est gardé en mémoire.
+- **Plage** : la côte landaise vers Bordeaux. On est en haut de la dune face à l'océan à l'ouest : rouleaux de l'Atlantique avec leur écume, sable mouillé, oyats et ganivelles, pinède des Landes derrière, dune du Pilat au sud.
+- **Alpes** : un sommet imaginaire de 4 210 m, le plus haut de tous ; autour, des crêtes enneigées plus basses, de grandes vallées glaciaires, des forêts de sapins et de mélèzes, des chalets, un lac. L'horizon s'abaisse comme en vraie altitude.
+- **Désert, savane, tropical, forêt du Nord, toundra, polaire** : reliefs en vraies distances (dunes sinueuses et mesas, kopje et volcan, collines de jungle et brume, lacs et granite, toundra et montagnes, falaise de glace et banquise), des milliers d'arbres et de plantes, une vue dégagée autour de l'observateur.
+- **Sud de la France** : vignes et village perché. **Nord de la France** : bosquets et hameau.
+- **Tête de Chien** : les routes — Grande, Moyenne et Basse Corniche qui suivent le relief, et les lacets de La Turbie vers Monaco, éclairés la nuit.
+- Le tempéré ne change pas.
+
 ## Version 28 (iPad)
 
 - Sur iPad (et grand écran), textes, boutons, menus et fenêtres sont agrandis pour rester très lisibles.

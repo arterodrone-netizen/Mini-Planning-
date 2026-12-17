@@ -41,29 +41,19 @@ function local(place, utc) {
 const dayKey = (l) => l.y + '-' + l.m + '-' + l.d;
 
 const t = (m) => (m == null ? '—' : fmtMin(m));
-const range = (a, b) => (a == null || b == null ? '—' : `${fmtMin(a)}<i>–</i>${fmtMin(b)}`);
-function diffText(sec) {
-  const s = Math.round(Math.abs(sec));
-  const sign = sec >= 0 ? '+' : '−';
-  if (s < 60) return `${sign}${s} s`;
-  const m = Math.floor(s / 60), r = s % 60;
-  return `${sign}${m} min${r ? ' ' + r + ' s' : ''}`;
-}
-
 function build(place) {
   const now = Date.now();
   const L = local(place, now);
   const day = analyseDay(L.y, L.m, L.d, place);
-  const yd = new Date(Date.UTC(L.y, L.m - 1, L.d - 1)), td = new Date(Date.UTC(L.y, L.m - 1, L.d + 1));
-  const prev = analyseDay(yd.getUTCFullYear(), yd.getUTCMonth() + 1, yd.getUTCDate(), place);
+  const td = new Date(Date.UTC(L.y, L.m - 1, L.d + 1));
   const next = analyseDay(td.getUTCFullYear(), td.getUTCMonth() + 1, td.getUTCDate(), place);
   const moon = analyseMoon(L.y, L.m, L.d, place);
   const mo = moonHorizontal(now, place.lat, place.lon);
-  const full = findPhase(now, 180, 1), nw = findPhase(now, 0, 1);
+  const full = findPhase(now, 180, 1);
   const when = (u) => {
     if (u == null) return '—';
     const l = local(place, u);
-    return `${JOURS_C[l.wd]} ${l.d} ${MOIS_C[l.m - 1]} · ${fmtMin(l.min)}`;
+    return `${JOURS_C[l.wd]} ${l.d} ${MOIS_C[l.m - 1]}`;
   };
 
   // Soleil : les trois grandes heures
@@ -72,44 +62,35 @@ function build(place) {
   else if (day.polarNight) big = `<div class="wl-polar">Le Soleil ne se lève pas aujourd’hui<small>Nuit polaire</small></div>`;
   else {
     big = `<div class="wl-big">
-      <div><small>${ICONS.sunUp}Lever</small><b>${t(day.sunrise)}</b><span>${day.sunriseAz != null ? directionName(day.sunriseAz) : ''}</span></div>
-      <div><small>Midi solaire</small><b>${t(day.noon)}</b><span>hauteur ${Math.round(day.maxAlt)}°</span></div>
-      <div><small>${ICONS.sunDown}Coucher</small><b>${t(day.sunset)}</b><span>${day.sunsetAz != null ? directionName(day.sunsetAz) : ''}</span></div>
+      <div><small>${ICONS.sunUp}Lever</small><b>${t(day.sunrise)}</b></div>
+      <div><small>Midi solaire</small><b>${t(day.noon)}</b></div>
+      <div><small>${ICONS.sunDown}Coucher</small><b>${t(day.sunset)}</b></div>
     </div>`;
   }
-  const dl = (day.dayLength - prev.dayLength) * 60;
-  const lenRow = day.polarDay || day.polarNight ? '' : `<div class="wl-len"><span>Durée du jour</span><b>${fmtDuration(day.dayLength)}</b><em>${diffText(dl)} par rapport à hier</em></div>`;
+  const lenRow = day.polarDay || day.polarNight ? '' : `<div class="wl-len"><span>Durée du jour</span><b>${fmtDuration(day.dayLength)}</b></div>`;
 
-  // Nuit aéronautique (France) : de 30 min après le coucher à 30 min avant le lever
-  const aero = day.sunset != null && next.sunrise != null
-    ? `<b>${fmtMin(day.sunset + 30)}</b><i>→</i><b>${fmtMin(next.sunrise - 30)}</b> <small>demain</small>`
-    : '—';
-
-  const tbl = `<table class="wl-tbl">
-    <tr><th></th><th>Matin</th><th>Soir</th></tr>
-    <tr><td><i class="d" style="background:#ffc24a"></i>Heure dorée</td><td>${range(day.sunrise, day.goldenEndMorning)}</td><td>${range(day.goldenStartEvening, day.sunset)}</td></tr>
-    <tr><td><i class="d" style="background:#6f8cff"></i>Heure bleue</td><td>${range(day.civilDawn, day.blueStartMorning)}</td><td>${range(day.blueEndEvening, day.civilDusk)}</td></tr>
-    <tr><td><i class="d" style="background:#e58a7a"></i>Crépuscule civil</td><td>${t(day.civilDawn)}</td><td>${t(day.civilDusk)}</td></tr>
-    <tr><td><i class="d" style="background:#9a6fc4"></i>Crépuscule naut.</td><td>${t(day.nauticalDawn)}</td><td>${t(day.nauticalDusk)}</td></tr>
-    <tr><td><i class="d" style="background:#3e4f9a"></i>Crépuscule astro.</td><td>${t(day.astroDawn)}</td><td>${t(day.astroDusk)}</td></tr>
-    <tr class="aero"><td><i class="d" style="background:#1d2550;box-shadow:0 0 0 1px rgba(255,255,255,.4)"></i>Nuit aéronautique</td><td colspan="2">${aero}</td></tr>
-  </table>`;
+  // les moments du jour en grandes cases : le matin à gauche, le soir à droite
+  const tile = (col, name, v) => `<div class="wl-tile" style="--c:${col}"><small>${name}</small><b>${v}</b></div>`;
+  const pair = (col, nm, ns, m, e) => tile(col, nm, m) + tile(col, ns, e);
+  const tiles = `<div class="wl-cols"><span>${ICONS.sunUp}Matin</span><span>${ICONS.sunDown}Soir</span></div>
+    <div class="wl-tiles">
+      ${pair('#ffc24a', 'Fin de l’heure dorée', 'Début de l’heure dorée', t(day.goldenEndMorning), t(day.goldenStartEvening))}
+      ${pair('#e58a7a', 'Aube civile', 'Crépuscule civil', t(day.civilDawn), t(day.civilDusk))}
+      ${pair('#9a6fc4', 'Aube nautique', 'Crépuscule nautique', t(day.nauticalDawn), t(day.nauticalDusk))}
+      ${pair('#5d6fd0', 'Aube astronomique', 'Crépuscule astro.', t(day.astroDawn), t(day.astroDusk))}
+      ${day.sunset != null && next.sunrise != null ? pair('#8ea0ff', 'Fin nuit aéronautique', 'Début nuit aéronautique', fmtMin(day.sunrise - 30), fmtMin(day.sunset + 30)) : ''}
+    </div>`;
 
   // Lune
-  const mRise = moon.rise != null ? fmtMin(moon.rise) : moon.alwaysUp ? 'levée toute la journée' : 'pas aujourd’hui';
-  const mSet = moon.set != null ? fmtMin(moon.set) : moon.neverUp ? 'pas visible aujourd’hui' : 'pas aujourd’hui';
-  const moonHtml = `<div class="wl-ph">${moonPhaseSVG(mo.elong)}<div><b>${moonPhaseName(mo.elong)}</b><span>éclairée à ${Math.round(mo.illum * 100)} %</span></div></div>
-    <table class="wl-tbl wl-mt">
-      <tr><td>${ICONS.moonRise}Lever</td><td>${mRise}</td></tr>
-      <tr><td>${ICONS.moonSet}Coucher</td><td>${mSet}</td></tr>
-      <tr><td><i class="d" style="background:#f3eedf"></i>Prochaine pleine lune</td><td>${when(full)}</td></tr>
-      <tr><td><i class="d" style="background:#2c3346;box-shadow:0 0 0 1px rgba(255,255,255,.4)"></i>Prochaine nouvelle lune</td><td>${when(nw)}</td></tr>
-    </table>`;
+  const mRise = moon.rise != null ? fmtMin(moon.rise) : moon.alwaysUp ? 'toute la journée' : '—';
+  const mSet = moon.set != null ? fmtMin(moon.set) : '—';
+  const moonHtml = `<div class="wl-ph">${moonPhaseSVG(mo.elong)}<div><b>${moonPhaseName(mo.elong)}</b><span>éclairée à ${Math.round(mo.illum * 100)} % · pleine lune ${when(full)}</span></div></div>
+    <div class="wl-tiles">${tile('#f3eedf', 'Lever de la Lune', mRise)}${tile('#b8b2a2', 'Coucher de la Lune', mSet)}</div>`;
 
   return {
     key: dayKey(L),
     date: `${JOURS[L.wd]} ${L.d} ${MOIS[L.m - 1]}`,
-    html: `<section><h2>${ICONS.sun}Soleil</h2>${big}${lenRow}${tbl}</section>
+    html: `<section><h2>${ICONS.sun}Soleil</h2>${big}${lenRow}${tiles}</section>
       <section><h2>${ICONS.moon}Lune</h2>${moonHtml}</section>`,
   };
 }

@@ -544,10 +544,6 @@ body.passmode .lbl.sat.minor,body.passmode .lbl.hour{display:none!important}
 .envgrid small{display:block;font-size:11px;font-weight:500;color:var(--soft);margin-top:1px}
 .envgrid button.on{box-shadow:inset 0 0 0 2.5px #ffc95a}
 .envgrid button.on::after{content:'✓';position:absolute;top:7px;right:7px;width:22px;height:22px;border-radius:50%;background:#ffc95a;color:#1a1205;font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center}
-.envgrid button.soon{cursor:default;opacity:.78}
-.envgrid button.soon:active{transform:none}
-.envgrid button.soon img{filter:saturate(.85)}
-.envgrid button.soon em{position:absolute;top:7px;left:7px;padding:3px 9px;border-radius:10px;background:rgba(10,14,28,.72);color:#ffc95a;font-style:normal;font-size:11px;font-weight:750;letter-spacing:.3px;box-shadow:inset 0 0 0 1px rgba(255,201,90,.45)}
 .envgrid .sec{grid-column:1/-1;font-size:11px;letter-spacing:.5px;text-transform:uppercase;color:var(--soft);margin:6px 2px 0}
 @media (orientation:landscape) and (max-height:500px){.envgrid{grid-template-columns:repeat(4,1fr)}}
 /* ---------- À observer (ciel profond) ---------- */
@@ -673,6 +669,14 @@ body.obsmode .lbl.hour,body.obsmode .lbl.sat.minor,body.obsmode .lbl.ghost{displ
 .wl-tbl tr.aero td:last-child b{font-weight:600}.wl-tbl tr.aero small{color:var(--dim);font-size:11px}
 .wl-tbl td .ic{width:15px;height:15px;margin:-2px 6px 0 -3px}
 .wl-card i.d{display:inline-block;width:8px;height:8px;border-radius:50%;margin:0 7px 1px 0;vertical-align:middle}
+.wl-cols{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 2px 5px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--soft)}
+.wl-cols .ic{width:15px;height:15px;margin:-2px 5px 0 0}
+.wl-tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.wl-tile{position:relative;border-radius:14px;padding:8px 11px 7px 14px;background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.05));box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 2px 8px rgba(0,0,0,.18);overflow:hidden}
+.wl-tile::before{content:'';position:absolute;left:0;top:8px;bottom:8px;width:4px;border-radius:0 3px 3px 0;background:var(--c)}
+.wl-tile small{display:block;font-size:12px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wl-tile b{display:block;font-size:23px;font-weight:720;font-variant-numeric:tabular-nums;margin-top:1px;letter-spacing:-.01em}
+.wl-ph+.wl-tiles{margin-top:8px}
 .wl-ph{display:flex;align-items:center;gap:11px;margin-bottom:2px}
 .wl-ph .moonph{width:40px;height:40px;flex:none}
 .wl-ph b{display:block;font-size:15px}.wl-ph span{display:block;font-size:12.5px;color:var(--soft)}
@@ -940,7 +944,7 @@ body.obsmode .lbl.hour,body.obsmode .lbl.sat.minor,body.obsmode .lbl.ghost{displ
     <section class="moononly"><h4>Phases à venir</h4><div class="tl" id="tlPhases"></div></section>
     <section class="moononly"><h4>Distance et taille</h4><div class="tl" id="tlDist"></div></section>
     <section class="moononly"><h4>Lunaison</h4><div class="tl" id="tlLun"></div></section>
-    <p class="note"><span class="sunonly">Heures calculées pour un horizon dégagé, en heure locale du lieu.<br></span><span class="moononly">Heures en heure locale du lieu, pour un horizon dégagé.<br></span>Sun Visualizer · version 30<br>Carte de la Lune : NASA / LRO</p>
+    <p class="note"><span class="sunonly">Heures calculées pour un horizon dégagé, en heure locale du lieu.<br></span><span class="moononly">Heures en heure locale du lieu, pour un horizon dégagé.<br></span>Sun Visualizer · version 31<br>Carte de la Lune : NASA / LRO</p>
   </div>
 </div>
 
@@ -1019,6 +1023,6 @@ body.obsmode .lbl.hour,body.obsmode .lbl.sat.minor,body.obsmode .lbl.ghost{displ
 
 <div id="fatal" hidden><div><h2><i data-ic="sun"></i> Sun Visualizer</h2><p>Ton navigateur ne prend pas en charge l'affichage 3D (WebGL 2). Essaie avec Safari ou Chrome à jour.</p></div></div>
 
-<script type="module" src="app.js?v=30"></script>
+<script type="module" src="app.js?v=31"></script>
 </body>
 </html>

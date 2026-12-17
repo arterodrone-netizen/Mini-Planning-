@@ -26,7 +26,7 @@ const ridged = (x, y) => 1 - Math.abs(2 * noise2(x, y) - 1);
 // Liste des environnements proposés (ordre d'affichage)
 export const ENV_LIST = [
   ['M', 'Tempéré'], ['D', 'Désert'], ['S', 'Savane'], ['T', 'Tropical'], ['B', 'Forêt du Nord'], ['N', 'Toundra'], ['P', 'Polaire'],
-  ['ALP', 'Sommet des Alpes'], ['PLG', 'Plage'], ['PRV', 'Sud de la France'], ['NRD', 'Nord de la France'],
+  ['PAR', 'Balcon à Paris'], ['BZH', 'Falaises de Bretagne'], ['CNY', 'Grand canyon'], ['ALP', 'Sommet des Alpes'], ['PLG', 'Plage'], ['PRV', 'Sud de la France'], ['NRD', 'Nord de la France'],
 ];
 export const ENV_NAMES = Object.fromEntries(ENV_LIST);
 

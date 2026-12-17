@@ -1574,7 +1574,7 @@ function syncSettings() {
 const envKey = () => (state.env === 'auto' ? biomeAt(state.place.lat, state.place.lon) : state.env);
 const envThumb = (k) => 'assets/env/' + k + '.jpg';
 // décors marins : la vue se tourne vers la mer (Tête de Chien : Monaco en bas à gauche)
-const ENV_FACE = { PLG: [268, 3], PRV: [180, 8], TDC: [112, -8], ALP: [200, -4] };
+const ENV_FACE = { PLG: [268, 3], PRV: [180, 8], TDC: [112, -8], ALP: [200, -4], PAR: [252, 2], BZH: [268, -7], CNY: [2, -21] };
 const SEA_ENVS = Object.keys(ENV_FACE);
 // Tête de Chien : le relief réel est chargé la première fois (environ 450 ko)
 let tdcWait = false;
@@ -1597,13 +1597,9 @@ function renderEnv() {
   const card = (k, name, sub, img) => `<button data-e="${k}" class="${state.env === k ? 'on' : ''}"><img src="${img}" alt="" loading="lazy"><span>${name}${sub ? `<small>${sub}</small>` : ''}</span></button>`;
   let h = card('auto', 'Automatique', 'Selon le lieu · ici : ' + ENV_NAMES[auto].toLowerCase(), envThumb(auto));
   h += '<div class="sec">Lieux</div>';
-  h += ['ALP', 'PLG', 'PRV', 'TDC', 'NRD'].map((k) => card(k, ENV_NAMES[k], '', envThumb(k))).join('');
+  h += ['PAR', 'BZH', 'CNY', 'ALP', 'PLG', 'PRV', 'TDC', 'NRD'].map((k) => card(k, ENV_NAMES[k], '', envThumb(k))).join('');
   h += '<div class="sec">Paysages du monde</div>';
   h += ENV_LIST.filter(([k]) => k.length === 1).map(([k, n]) => card(k, n, '', envThumb(k))).join('');
-  // à venir : de simples rappels, pas encore de décor
-  h += '<div class="sec">Bientôt</div>';
-  h += [['PAR', 'Paris', 'Un balcon, la tour Eiffel au loin'], ['BZH', 'Bretagne', 'En haut des falaises, la mer en contrebas'], ['CNY', 'Canyon', 'Au bord du canyon, la rivière au fond']]
-    .map(([k, n, sub]) => `<button class="soon" disabled aria-disabled="true"><img src="assets/env/soon_${k}.jpg" alt="" loading="lazy"><em>Bientôt</em><span>${n}<small>${sub}</small></span></button>`).join('');
   $('#envGrid').innerHTML = h;
 }
 // la vue se tourne doucement vers la mer (au sud)

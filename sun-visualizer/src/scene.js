@@ -749,6 +749,9 @@ export class SkyScene {
     this._buildSea();
   }
 
+  // plancher de l'observateur (le sol, ou un balcon)
+  floorY() { const g = GEO[this.shape]; return g && g.Hobs != null ? 0 : this.heightAt(0, 0); }
+
   // relief recalculé pour un autre décor (même maillage)
   _reshapeTerrain() {
     const geo = this.terrain.geometry, pos = geo.attributes.position, xz = this._terrainXZ;
@@ -777,9 +780,9 @@ export class SkyScene {
     geo.computeBoundingSphere();
     // l'œil à hauteur d'homme, quelle que soit l'échelle du décor
     const gq = GEO[this.shape];
-    this.eyeHeight = this.heightAt(0, 0) + (gq ? Math.max(0.2, 1.7 / gq.K) : 1.7);
+    this.eyeHeight = this.floorY() + (gq ? Math.max(0.2, 1.7 / gq.K) : 1.7);
     this._domePts = null;
-    const h0 = this.heightAt(0, 0);
+    const h0 = this.floorY();
     if (this.person) this.person.position.y = h0;
     if (this.domeHorizon) this.domeHorizon.position.y = h0 - this._domeH0;
     // herbe posée sur le nouveau sol
@@ -1629,7 +1632,9 @@ export class SkyScene {
     const q = this.Q, key = shape + '@' + q;
     if (this.farLand && this.farLand.userData.key === key) return;
     if (this.farLand) { this.scene.remove(this.farLand); this.farLand.geometry.dispose(); this.farLand = null; }
-    const NR = q === 'eco' ? 90 : q === 'high' ? 210 : 150, NT = q === 'eco' ? 400 : q === 'high' ? 900 : 640, S1 = 2450;
+    // le canyon et les falaises demandent un maillage plus fin au loin
+    const fk = { canyon: 1.35 }[shape] || 1;
+    const NR = Math.round((q === 'eco' ? 90 : q === 'high' ? 210 : 150) * fk), NT = Math.round((q === 'eco' ? 400 : q === 'high' ? 900 : 640) * fk), S1 = 2450;
     const geoE = GEO[shape];
     const pos = [], col = [], idx = [];
     for (let i = 0; i <= NR; i++) {
@@ -1687,17 +1692,22 @@ export class SkyScene {
   }
 
   // rouleaux de l'Atlantique : une bande d'écume animée le long du rivage (plage landaise)
-  _buildSurf(G) {
-    if (this.surf) { this.surf.visible = this.biome === 'PLG' && this.view === 'field'; return; }
+  _buildSurf(G, key = 'PLG', coast = plgCoast, zone = [-140, -95, -5, -0.5]) {
+    this.surfs ||= {};
+    if (this.surfs[key]) { this._surfVis(); return; }
     const ds = [], ys = [];
-    for (let d = -150; d <= 9; d += d < -20 ? 5 : 1.5) ds.push(d);
+    for (let d = zone[0] - 10; d <= 9; d += d < -20 ? 5 : 1.5) ds.push(d);
     for (let y = -14000; y <= 14000;) { ys.push(y); y += Math.max(2, Math.abs(y) * 0.035); }
     const pos = [], dd = [], yy = [], idx = [];
-    const seaY = ENV_SEA.PLG;
-    for (const y of ys) for (const d of ds) {
-      const xr = plgCoast(y) + d, D = Math.hypot(xr, y), s = G.scene(D), k = D / s, x = xr / k, z = -y / k;
-      const sy = seaY + G.seaAt(s) + 0.02, ty = this.heightAt(x, z) + 0.03;
-      pos.push(x, d > -2 ? Math.max(sy, ty) : sy, z); dd.push(d); yy.push(y);
+    const seaY = ENV_SEA[key];
+    for (const y of ys) {
+      // la normale au rivage (vers la terre)
+      const c0 = coast(y), dc = (coast(y + 1) - coast(y - 1)) / 2, nl = Math.hypot(1, dc), nx = 1 / nl, ny = -dc / nl;
+      for (const d of ds) {
+        const xr = c0 + d * nx, yr = y + d * ny, D = Math.hypot(xr, yr), s = G.scene(D), k = D / s, x = xr / k, z = -yr / k;
+        const sy = seaY + G.seaAt(s) + 0.02 / Math.max(1, G.K), ty = this.heightAt(x, z) + 0.03;
+        pos.push(x, d > -2 ? Math.max(sy, ty) : sy, z); dd.push(d); yy.push(y);
+      }
     }
     const nd = ds.length;
     for (let j = 0; j < ys.length - 1; j++) for (let i = 0; i < nd - 1; i++) { const a = j * nd + i, b = a + nd; idx.push(a, b, a + 1, a + 1, b, b + 1); }
@@ -1706,12 +1716,12 @@ export class SkyScene {
     geo.setAttribute('dd', new THREE.Float32BufferAttribute(dd, 1));
     geo.setAttribute('yy', new THREE.Float32BufferAttribute(yy, 1));
     geo.setIndex(idx);
-    this.surfU = { time: this.seaU.time, fogD: this.seaU.fogD, hzCol: this.seaU.hzCol, foamCol: { value: new THREE.Color(1, 1, 1) }, domeClip: this.cshU.domeClip, sQ: { value: 1 } };
+    this.surfU ||= { time: this.seaU.time, fogD: this.seaU.fogD, hzCol: this.seaU.hzCol, foamCol: { value: new THREE.Color(1, 1, 1) }, domeClip: this.cshU.domeClip, sQ: { value: 1 } };
     const mat = new THREE.ShaderMaterial({
-      uniforms: this.surfU,
+      uniforms: { ...this.surfU, zone: { value: new THREE.Vector4(...zone) }, swK: { value: key === 'PLG' ? 1 : 0.35 } },
       vertexShader: `attribute float dd, yy; varying float vD, vY; varying vec3 vW;
         void main() { vD = dd; vY = yy; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-      fragmentShader: `uniform float time, fogD, domeClip, sQ; uniform vec3 hzCol, foamCol; varying float vD, vY; varying vec3 vW;
+      fragmentShader: `uniform float time, fogD, domeClip, sQ; uniform vec3 hzCol, foamCol; uniform vec4 zone; uniform float swK; varying float vD, vY; varying vec3 vW;
         float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
           return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y); }
@@ -1722,17 +1732,17 @@ export class SkyScene {
           float ph = (d + t * 3.4) / 27.0, k = floor(ph), f = fract(ph);
           float crest = smoothstep(0.0, 0.02, f) * (1.0 - smoothstep(0.02, 0.3, f));
           float brk = smoothstep(0.3, 0.6, vn(vec2(y * 0.016, k * 3.1)) + 0.3 * vn(vec2(y * 0.08, d * 0.04)));
-          float zone = smoothstep(-140.0, -95.0, d) * (1.0 - smoothstep(-5.0, -0.5, d));
+          float zn = smoothstep(zone.x, zone.y, d) * (1.0 - smoothstep(zone.z, zone.w, d));
           // texture de l'écume : des filaments et des trous
           float tx = vn(vec2(y * 0.35, d * 0.5 - t * 0.6)) * 0.6 + vn(vec2(y * 1.3, d * 1.7 + t)) * 0.4;
-          float foam = crest * brk * zone * smoothstep(0.15, 0.55, tx + crest * 0.25) * 1.3;
+          float foam = crest * brk * zn * smoothstep(0.15, 0.55, tx + crest * 0.25) * 1.3;
           // écume qui traîne entre les vagues
-          foam += zone * 0.5 * smoothstep(0.62, 0.9, vn(vec2(y * 0.07 + t * 0.04, d * 0.13 - t * 0.33)) * 0.7 + tx * 0.35) * smoothstep(-90.0, -25.0, d);
-          if (sQ > 1.5) foam += zone * crest * 0.3 * vn(vec2(y * 2.6, d * 2.6 + t));
+          foam += zn * 0.5 * smoothstep(0.62, 0.9, vn(vec2(y * 0.07 + t * 0.04, d * 0.13 - t * 0.33)) * 0.7 + tx * 0.35) * smoothstep(mix(zone.x, zone.y, 1.0) + 5.0, zone.z - 20.0, d);
+          if (sQ > 1.5) foam += zn * crest * 0.3 * vn(vec2(y * 2.6, d * 2.6 + t));
           // le jet de rive : la nappe qui monte sur le sable puis redescend
           float sw = 1.0 + 5.0 * (0.5 + 0.5 * sin(t * 0.45 + vn(vec2(y * 0.012, 1.0)) * 6.0));
           float swash = (1.0 - smoothstep(sw - 1.2, sw, d)) * smoothstep(-8.0, -1.0, d);
-          foam = max(foam, swash * smoothstep(0.25, 0.7, tx));
+          foam = max(foam * (0.4 + 0.6 * swK), swash * swK * smoothstep(0.25, 0.7, tx));
           float a = clamp(foam, 0.0, 0.92);
           if (a < 0.01) discard;
           vec3 col = foamCol;
@@ -1742,11 +1752,15 @@ export class SkyScene {
         }`,
       transparent: true, depthWrite: false, side: THREE.DoubleSide,
     });
-    this.surf = new THREE.Mesh(geo, mat);
-    this.surf.frustumCulled = false;
-    this.surf.renderOrder = 2;
-    this.scene.add(this.surf);
+    const m = this.surfs[key] = new THREE.Mesh(geo, mat);
+    m.frustumCulled = false;
+    m.renderOrder = 2;
+    this.scene.add(m);
+    this._surfVis();
     this._tintFx();
+  }
+  _surfVis() {
+    for (const [k, m] of Object.entries(this.surfs || {})) m.visible = this.biome === k && this.view === 'field';
   }
   // brume dans les vallées (jungle) : une nappe translucide qui suit la perspective
   _buildMist(G, hm) {
@@ -1857,7 +1871,7 @@ export class SkyScene {
     const Hobs = geo ? geo.H : shape === 'tdc' ? TDC_H : 0;
     this.skyMat.uniforms.skyDip.value = Math.sqrt((2 * Math.max(0, Hobs)) / (6371000 * 1.15)) * 0.92;
     // air plus limpide en montagne et au bord de la mer ; les lointains des grands paysages
-    this.fog.density = { ALP: 0.00048, PLG: 0.00075, PRV: 0.0022, TDC: 0.00058, D: 0.0006, S: 0.0007, T: 0.0011, B: 0.0008, N: 0.0006, P: 0.0005 }[b] ?? 0.0032;
+    this.fog.density = { ALP: 0.00048, PLG: 0.00075, PRV: 0.0022, TDC: 0.00058, PAR: 0.0007, BZH: 0.0009, CNY: 0.00042, D: 0.0006, S: 0.0007, T: 0.0011, B: 0.0008, N: 0.0006, P: 0.0005 }[b] ?? 0.0032;
     const grid = this._gridFor(shape).join('x');
     if (force || shape !== (this.shape || 'plain') || sea !== this.seaLevel || grid !== this._grid) {
       this.shape = shape;
@@ -1874,11 +1888,11 @@ export class SkyScene {
     // relief lisse et grain fin du sol pour les paysages détaillés (le tempéré garde son style)
     const flat = shape === 'plain';
     if (this.terrain.material.flatShading !== flat) { this.terrain.material.flatShading = flat; this.terrain.material.needsUpdate = true; }
-    this.detailU.detailK.value = shape === 'plain' || this.Q === 'eco' ? 0 : { beach: 0.55, desert: 0.5, polar: 0.25 }[shape] ?? 0.42;
+    this.detailU.detailK.value = shape === 'plain' || this.Q === 'eco' ? 0 : { beach: 0.55, desert: 0.5, polar: 0.25, paris: 0.3, canyon: 0.5 }[shape] ?? 0.42;
     this.detailU.detailQ.value = this.Q === 'high' ? 2 : 1;
     // teinte de l'eau : l'Atlantique plus vert, les lacs du Nord plus sombres
-    this.seaTint = { PLG: [1.5, 1.25, 0.8], B: [0.7, 0.95, 0.85], N: [0.8, 1, 1], P: [0.6, 0.9, 1.1] }[b] || [1, 1, 1];
-    if (this.surf) this.surf.visible = b === 'PLG' && this.view === 'field';
+    this.seaTint = { CNY: [0.55, 1.0, 0.72], BZH: [0.85, 1.15, 1.05], PAR: [0.72, 0.85, 0.72], PLG: [1.5, 1.25, 0.8], B: [0.7, 0.95, 0.85], N: [0.8, 1, 1], P: [0.6, 0.9, 1.1] }[b] || [1, 1, 1];
+    this._surfVis();
     if (this.mist) this.mist.visible = b === 'T' && this.view === 'field';
     const P = {
       M: ['#5f7f36', '#46692b', '#878a42', '#3b5e2d', '#6b4a32', 0.2],
@@ -1893,6 +1907,9 @@ export class SkyScene {
       PRV: ['#6e7a42', '#6e7a42', '#6e7a42', '#6e7a42', '#b9ae98', 0.22],
       NRD: ['#6c8c39', '#6c8c39', '#6c8c39', '#6c8c39', '#6b4a32', 0.2],
       TDC: ['#55683b', '#55683b', '#55683b', '#55683b', '#b9ae98', 0.2],
+      PAR: ['#56575a', '#56575a', '#56575a', '#56575a', '#6b6458', 0.18],
+      BZH: ['#6b8a3d', '#6b8a3d', '#6b8a3d', '#6b8a3d', '#8a8478', 0.25],
+      CNY: ['#b39572', '#b39572', '#b39572', '#b39572', '#9c6a4a', 0.3],
     }[b];
     const c1 = new THREE.Color(P[0]), c2 = new THREE.Color(P[1]), c3 = new THREE.Color(P[2]), cH = new THREE.Color(P[3]), earth = new THREE.Color(P[4]);
     this.groundAlb = P[5];
@@ -1930,10 +1947,13 @@ export class SkyScene {
       PRV: [0.45, 0.6, ['#6f7a40', '#86884e', '#5d6a38', '#8f8a5a']],
       NRD: [1, 1.1, ['#b8a455', '#a6994c', '#7a9640', '#c9b462']],
       TDC: [0, 0.55, ['#6f7a40', '#86884e', '#5d6a38', '#8f8a5a']],
+      PAR: [0, 1, ['#fff', '#fff', '#fff', '#fff']],
+      BZH: [1, 0.75, ['#6b8a3d', '#7d9547', '#5f7a36', '#8a9a50']],
+      CNY: [0.35, 0.7, ['#9a9466', '#a89a6a', '#8a8a5a', '#b8a476']],
     }[b];
     // herbes seulement là où elles poussent (pas dans l'eau ni sur le sable mouillé)
     const grassOk = (x, z) => {
-      if (geo) { const k = geo.kAt(Math.hypot(x, z)), r = geo.real(x * k, -z * k); return shape === 'beach' ? r.d > 57 && fbm(x / 14, -z / 14, 3) > 0.38 : shape === 'boreal' ? r.h > 1 && Math.hypot(x, z) > 9 : shape === 'tundra' || shape === 'polar' ? r.h > 0.3 : true; }
+      if (geo) { const k = geo.kAt(Math.hypot(x, z)), r = geo.real(x * k, -z * k); return shape === 'beach' ? r.d > 57 && fbm(x / 14, -z / 14, 3) > 0.38 : shape === 'boreal' ? r.h > 1 && Math.hypot(x, z) > 9 : shape === 'tundra' || shape === 'polar' ? r.h > 0.3 : shape === 'bretagne' ? r.d > 15 && r.stack < 0.05 : shape === 'canyon' ? r.plat && r.u > 1.004 : shape !== 'paris'; }
       return shape === 'prov' ? provCoast(x) - z > 8 : shape === 'tdc' ? this.heightAt(x, z) > -3 : true;
     };
     const gc = GR[2].map((c) => new THREE.Color(c));
@@ -1956,6 +1976,7 @@ export class SkyScene {
     const dome = this.view === 'dome';
     set.forEach((o) => { o.scale.setScalar(o.userData.base * (dome ? o.userData.domeK || 2.2 : 1)); this.trees.add(o); });
     this._spin = set.flatMap((o) => o.userData.spin || []);
+    this._beams = set.flatMap((o) => o.userData.beam || []);
     this._patchAllShadows(this.trees);
     this.shadowDirty = true;
     this.resky = true;
@@ -1985,11 +2006,11 @@ export class SkyScene {
     this.domeGroup.add(this.domeGrid);
     // horizon
     const hp = [];
-    for (let a = 0; a <= 360; a += 2) hp.push(dirFromAltAz(0, a, v).clone().multiplyScalar(R * 1.002).setY(this.heightAt(0, 0) + 0.5));
+    for (let a = 0; a <= 360; a += 2) hp.push(dirFromAltAz(0, a, v).clone().multiplyScalar(R * 1.002).setY(this.floorY() + 0.5));
     const horizon = new THREE.Line(new THREE.BufferGeometry().setFromPoints(hp), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, toneMapped: false }));
     this.domeGroup.add(horizon);
     this.domeHorizon = horizon;
-    this._domeH0 = this.heightAt(0, 0);
+    this._domeH0 = this.floorY();
 
     // Soleil « objet » pour la vue dôme
     const sunGeo = new THREE.SphereGeometry(R * 0.04, 32, 16);
@@ -2021,7 +2042,7 @@ export class SkyScene {
     person.add(body, legs, head);
     person.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     person.scale.setScalar(7);
-    person.position.y = this.heightAt(0, 0);
+    person.position.y = this.floorY();
     this.person = person;
     this.domeGroup.add(person);
 
@@ -2777,6 +2798,10 @@ export class SkyScene {
     }
     // fenêtres éclairées à la tombée de la nuit
     if (this.lightU) this.lightU.night.value = smooth(-1, -7, sunAlt);
+    if (this.nightMats) {
+      const f = smooth(-2, -8, sunAlt);
+      for (const [m, c] of this.nightMats) (m.isMeshBasicMaterial ? m.color : m.emissive).setRGB(c[0] * f, c[1] * f, c[2] * f);
+    }
     if (this.winMat) {
       const f = smooth(-2, -8, sunAlt);
       this.winMat.emissive.setRGB(1.0 * f * 0.85, 0.62 * f * 0.85, 0.28 * f * 0.85);
@@ -2834,7 +2859,7 @@ export class SkyScene {
     this.sunGlow.position.copy(this.sunBall.position);
     this.sunBall.visible = this.sunGlow.visible = sunAlt > -2;
     const rp = this.sunRay.geometry.attributes.position;
-    rp.setXYZ(0, 0, this.heightAt(0, 0) + 8, 0);
+    rp.setXYZ(0, 0, this.floorY() + 8, 0);
     rp.setXYZ(1, this.sunBall.position.x, this.sunBall.position.y, this.sunBall.position.z);
     rp.needsUpdate = true;
     this.sunRay.computeLineDistances();
@@ -3026,7 +3051,7 @@ export class SkyScene {
     this.sea.visible = !!this.seaOn && !mv;
     if (this.farLand) this.farLand.visible = this.farLand.userData.shape === this.shape && this.view === 'field';
     if (this.cityLights) this.cityLights.visible = this.shape === 'tdc' && !mv;
-    if (this.surf) this.surf.visible = this.biome === 'PLG' && this.view === 'field';
+    this._surfVis();
     if (this.mist) this.mist.visible = this.biome === 'T' && this.view === 'field';
     this.sky.visible = !mv;
     this.stars.visible = !mv;
@@ -3243,6 +3268,7 @@ export class SkyScene {
     this.starUniforms.time.value = t;
     this.seaU.time.value = t % 1000;
     if (this._spin) for (const s of this._spin) s.rotation.z = -t * 1.1 + s.userData.ph;
+    if (this._beams) for (const b of this._beams) b.rotation.y = t * (b.userData.w || 0.8);
     this.updateCamera();
     this._renderClouds();
     const r = this.renderer;

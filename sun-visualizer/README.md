@@ -50,6 +50,14 @@ supposé parfaitement dégagé : pas de nuages ni de pollution.
 - Flèches de date : la date et le ciel suivent immédiatement ; le calcul complet de la journée attend la fin des appuis. Décalages horaires mémorisés (Intl est lent sur Safari).
 - Nuages : recalculés seulement si le ciel change vraiment ; l'affinage à l'arrêt attend qu'on ne touche plus l'écran et se fait par petites images (1/9 ou 1/16 des points) recopiées dans l'image finale, au lieu d'un motif en damier qui coûtait une image entière à chaque passe ; calcul léger pendant le mouvement.
 
+## Version 31 (Paris, Bretagne, Canyon ; écran d'accueil)
+
+- **Balcon à Paris** : au dernier étage d'un immeuble du quai, garde-corps en fer forgé, fleurs et table de bistrot. En face, la Seine, ses quais, ses ponts, ses platanes, ses bouquinistes et ses péniches ; Notre-Dame sur l'île de la Cité ; des îlots haussmanniens (façades dessinées, combles de zinc) puis la mer de toits jusqu'aux collines. La tour Eiffel au loin à l'ouest, avec le Panthéon, les Invalides, la tour Montparnasse, le Sacré-Cœur, l'Arc de Triomphe et la Défense. La nuit, les fenêtres et les quais s'allument, la tour Eiffel devient dorée et son phare tourne.
+- **Falaises de Bretagne** : en haut d'une falaise de 60 m, face à l'ouest. Une crique en contrebas, des falaises blanches rayées de chaque côté, des aiguilles de roche, l'écume au pied des parois, la lande de bruyère et d'ajoncs, le sentier côtier, le bocage derrière, des voiliers, et un phare dont le faisceau tourne la nuit.
+- **Grand canyon** : au bord du plateau, derrière un muret. 1 400 m plus bas, la rivière ; les falaises en gradins gardent leurs couches de roche (calcaire clair, grès, falaises rouges, schistes sombres), des buttes isolées, le plateau de pins et de genévriers.
+- Les trois décors suivent la « Qualité du rendu » (densité, maillage, ombres).
+- **Écran d'accueil** allégé : les heures clés (heure dorée, aubes et crépuscules civil, nautique, astronomique, nuit aéronautique) dans de grandes cases Matin / Soir lisibles d'un coup d'œil, puis le lever et le coucher de la Lune.
+
 ## Version 30 (tirette iPad, environnements à venir)
 
 - **iPad en paysage** : une tirette en haut du panneau latéral. En le tirant vers le bas (ou d'une touche), il se réduit à une petite barre du temps en bas à droite — lecture, heure et curseur — et la vue Champ, Dôme ou Lune occupe tout l'écran. On le remonte de la même façon. Le choix est gardé.

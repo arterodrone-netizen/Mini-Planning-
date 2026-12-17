@@ -1,0 +1,19 @@
+{
+  "name": "tide-visualizer",
+  "version": "1.0.0",
+  "description": "Tide Visualizer : les marées de la Manche et de l'Atlantique, simples à lire",
+  "scripts": {
+    "build": "esbuild src/main.js --bundle --minify --format=esm --target=es2020,safari15 --outfile=app.js --legal-comments=none --loader:.woff2=file --asset-names=fonts/[name]"
+  },
+  "license": "ISC",
+  "devDependencies": {
+    "@fontsource-variable/fraunces": "^5.3.2",
+    "@fontsource-variable/manrope": "^5.3.2",
+    "esbuild": "^0.25.12"
+  },
+  "dependencies": {
+    "@neaps/tide-predictor": "^0.11.0"
+  },
+  "type": "module",
+  "private": true
+}

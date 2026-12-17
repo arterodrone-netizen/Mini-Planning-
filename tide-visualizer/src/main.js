@@ -8,7 +8,7 @@ import { Hero } from './hero.js';
 import { PROFILES, profileById, MODULES, FACTS, coefLabel, coefClass, around } from './profiles.js';
 import { renderCalendar } from './calendar.js';
 import { renderLearn } from './learn.js';
-import { renderPorts, portListHTML, distKm } from './ports.js';
+import { renderPorts, portListHTML } from './ports.js';
 import { dayStart, addDays, hm, dayLong, dayShort, duration, meters, num, parts, sameDay, weekdayLetter, HOUR } from './time.js';
 
 // ——— Données ———
@@ -18,7 +18,7 @@ T.prepare(ports);
 
 // ——— État ———
 const st = {
-  profile: store.get('profile', null),
+  profile: store.get('profile', 'decouverte'),
   port: store.get('port', 'brest'),
   favs: store.get('favs', []),
   voile: store.get('voile', { draft: 1.5, pilot: 0.5, sonde: 0 }),
@@ -61,8 +61,11 @@ function compute() {
   const r = port.ram;
   const ymin = Math.min(0, ...tl.map(p => p.h)) , ymax = Math.max(r ? r.phma : 0, ...tl.map(p => p.h)) + 0.2;
   const coefDay = Math.max(...coefs.filter(c => c.t >= day && c.t < end).map(c => c.c));
+  const dh = tl.filter(p => p.t >= day && p.t < end).map(p => p.h);
+  const hy = [Math.max(Math.floor(ymin), Math.floor(Math.min(...dh) - 0.8)), Math.ceil(Math.max(...dh) + 0.6)];
   let upCache = null;
   X = {
+    hy,
     port, tz, day, end, tl, ex, exDay, coefAt, sun, ymin: Math.floor(ymin), ymax, st, save, now: app.now,
     get cursor() { return app.cursor ?? (app.now >= day && app.now < end ? app.now : day + 12 * HOUR); },
     coefDay: isFinite(coefDay) ? coefDay : coefAt(day + 12 * HOUR),
@@ -77,24 +80,100 @@ function compute() {
 
 // ——— Bandeau ———
 let hero;
-function updateHero() {
+const ORD = ['1re', '2e', '3e', '4e', '5e', '6e'];
+function updateHero(fast = false) {
   const x = X, t = x.cursor, live = app.cursor == null && app.now >= x.day && app.now < x.end;
   const tl = x.tl;
   const h = interp(tl, t);
   const rate = (interp(tl, t + HOUR / 4) - interp(tl, t - HOUR / 4)) * 2;
-  const { next } = around(x.ex, t);
-  hero.set({ h, ymin: x.ymin, ymax: x.ymax, sunAlt: A.sunAltitude(t, x.port.lat, x.port.lon), elong: A.elongation(t) });
-  countTo($('#heroH'), h, v => num(v));
+  const { prev, next } = around(x.ex, t);
+  hero.set({ h, ymin: x.hy[0], ymax: x.hy[1], sunAlt: A.sunAltitude(t, x.port.lat, x.port.lon), elong: A.elongation(t),
+    marks: dayMarks(x) });
+  if (fast) { $('#heroH').textContent = num(h); $('#heroH')._v = h; } else countTo($('#heroH'), h, v => num(v));
   $('#whenLab').textContent = live ? 'Maintenant' : `${sameDay(x.tz, t, app.now) ? 'Aujourd\'hui' : dayShort(x.tz, t)} · ${hm(x.tz, t)}`;
   $('#nowBtn').classList.toggle('live', live);
   const up = rate > 0.02, down = rate < -0.02;
   $('#heroTrend').innerHTML = `<i class="${up ? 'u' : down ? 'd' : 'e'}">${up ? I.up : down ? I.down : I.clock}</i>${up ? 'La mer monte' : down ? 'La mer descend' : 'Étale'} <span>${up || down ? `${rate > 0 ? '+' : '−'}${Math.abs(Math.round(rate * 100))} cm/h` : ''}</span>`;
+  // Heure de marée (règle des douzièmes) : 6 cases, la case en cours clignote
+  let hh = '';
+  if (prev && next) {
+    const k = (t - prev.t) / (next.t - prev.t), n = Math.min(5, Math.floor(k * 6));
+    const strong = n === 2 || n === 3, weak = n === 0 || n === 5;
+    hh = `<span class="hh-bar ${next.high ? 'up' : 'dn'}">${[0, 1, 2, 3, 4, 5].map(i => `<i class="${i < n ? 'f' : i === n ? 'c' : ''}" style="--w:${[1, 2, 3, 3, 2, 1][i]}"></i>`).join('')}</span><span>${ORD[n]} heure de ${next.high ? 'montée' : 'descente'}${strong ? ' · <b>courant fort</b>' : weak ? ' · courant faible' : ''}</span>`;
+  }
+  $('#heroHour').innerHTML = hh;
   $('#heroNext').innerHTML = next ? `${next.high ? 'Pleine mer' : 'Basse mer'} dans <b>${duration(next.t - t)}</b> · ${hm(x.tz, next.t)} · ${meters(next.h)}` : '';
   const c = x.coefAt(t);
   const cb = $('#coefBadge');
   cb.className = 'coef-badge ' + coefClass(c);
-  countTo(cb.querySelector('b'), c, v => Math.round(v));
+  if (fast) { cb.querySelector('b').textContent = c; cb.querySelector('b')._v = c; } else countTo(cb.querySelector('b'), c, v => Math.round(v));
   cb.querySelector('span').textContent = coefLabel(c);
+  // Piste du temps sous la mer
+  const f = Math.max(0, Math.min(1, (t - x.day) / (x.end - x.day)));
+  $('#heroTrackFill').style.width = (f * 100).toFixed(2) + '%';
+  $('#heroTrackLab').textContent = playing ? `Lecture de la journée · ${hm(x.tz, t)}` : live ? 'Glisse sur la mer ou lance la journée' : 'Touche « Maintenant » pour revenir';
+}
+
+// Repères sur la mer : la plus haute et la plus basse eau du jour
+function dayMarks(x) {
+  const hi = x.exDay.filter(e => e.high), lo = x.exDay.filter(e => !e.high);
+  const out = [];
+  if (hi.length) { const e = hi.reduce((a, b) => b.h > a.h ? b : a); out.push({ h: e.h, high: true, label: `Pleine mer ${num(e.h)} m` }); }
+  if (lo.length) { const e = lo.reduce((a, b) => b.h < a.h ? b : a); out.push({ h: e.h, high: false, label: `Basse mer ${num(e.h)} m` }); }
+  return out;
+}
+
+// Lecture accélérée de la journée : 24 h en 12 s
+let playing = null;
+function setCursorAll(t, fast) {
+  app.cursor = t;
+  chartApi?.setCursor(t);
+  updateHero(fast);
+}
+function stopPlay() {
+  if (!playing) return;
+  cancelAnimationFrame(playing.raf); playing = null;
+  $('#playBtn').innerHTML = I.play; $('#playBtn').classList.remove('on');
+  rerenderProfile(false); updateHero();
+}
+function togglePlay() {
+  if (playing) return stopPlay();
+  const x = X;
+  let t = x.cursor;
+  if (t >= x.end - 15 * 6e4) t = x.day;
+  playing = { last: performance.now() };
+  $('#playBtn').innerHTML = I.pause; $('#playBtn').classList.add('on');
+  const step = now => {
+    const dt = now - playing.last; playing.last = now;
+    t += dt * (24 * HOUR / 12000);
+    if (t >= X.end - 6e4) { setCursorAll(X.end - 6e4, true); return stopPlay(); }
+    setCursorAll(t, true);
+    playing.raf = requestAnimationFrame(step);
+  };
+  playing.raf = requestAnimationFrame(step);
+}
+// Glisser horizontalement sur la mer : toute la largeur = 12 h
+function installHeroDrag() {
+  const el = $('#hero');
+  let s = null;
+  el.addEventListener('pointerdown', e => {
+    if (e.target.closest('button')) return;
+    s = { x: e.clientX, y: e.clientY, t: X.cursor, on: false, id: e.pointerId };
+  });
+  el.addEventListener('pointermove', e => {
+    if (!s) return;
+    const dx = e.clientX - s.x, dy = e.clientY - s.y;
+    if (!s.on) {
+      if (Math.abs(dx) < 8) return;
+      if (Math.abs(dy) > Math.abs(dx)) { s = null; return; }
+      s.on = true; stopPlay(); el.setPointerCapture(s.id); el.classList.add('dragging');
+    }
+    let t = s.t + dx / el.clientWidth * 12 * HOUR;
+    t = Math.round(Math.max(X.day, Math.min(X.end - 6e4, t)) / 6e4) * 6e4;
+    setCursorAll(t, true);
+  });
+  const end = () => { if (s?.on) { el.classList.remove('dragging'); rerenderProfile(false); updateHero(); } s = null; };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
 }
 
 // ——— Page Marée ———
@@ -116,22 +195,32 @@ function dayStrip(x) {
 }
 
 function renderTide(animate = true) {
+  stopPlay();
   const x = compute();
   const prof = profileById(st.profile), mod = MODULES[prof.id];
   const today = dayStart(x.tz, app.now);
   const body = $('#tideBody');
   const sun = x.sun, elong = A.elongation(x.day + 12 * HOUR);
-  body.innerHTML = `
-  <div class="daybar">
+  const hs = x.tl.filter(p => p.t >= x.day && p.t < x.end);
+  let vmax = { r: 0, t: x.day };
+  for (let i = 3; i < hs.length - 3; i++) { const r = (hs[i + 3].h - hs[i - 3].h) * 2; if (Math.abs(r) > Math.abs(vmax.r)) vmax = { r, t: hs[i].t }; }
+  const hiH = Math.max(...hs.map(p => p.h)), loH = Math.min(...hs.map(p => p.h));
+  $('#dayTop').innerHTML = `  <div class="daybar">
     <button class="icon-btn press" data-shift="-1" aria-label="Jour précédent">${I.chevronLeft}</button>
     <div class="days" id="dayStrip">${dayStrip(x)}</div>
     <button class="icon-btn press" data-shift="1" aria-label="Jour suivant">${I.chevronRight}</button>
-  </div>
+  </div>`;
+  body.innerHTML = `
   <section class="card chart-card">
     <div class="chart-head"><h2>${x.day === today ? 'Aujourd\'hui' : dayLong(x.tz, x.day + 12 * HOUR)}</h2><span class="muted small">${x.day === today ? dayLong(x.tz, x.day + 12 * HOUR) : ''}</span></div>
     <svg id="chart" class="chart" role="img" aria-label="Courbe de marée de la journée"></svg>
-    <p class="chart-help">${I.tide}<span>Fais glisser ton doigt sur la courbe pour voir la hauteur d'eau à chaque instant.</span></p>
+    <p class="chart-help">${I.tide}<span>Fais glisser ton doigt sur la courbe : la mer au-dessus suit en direct.</span></p>
   </section>
+  <div class="kpis">
+    <div class="kpi"><span class="k-k">Marnage du jour</span><b>${num(hiH - loH)}<small> m</small></b><span class="k-s">écart entre la plus haute et la plus basse eau</span></div>
+    <div class="kpi"><span class="k-k">Courant le plus fort</span><b>${Math.abs(Math.round(vmax.r * 100))}<small> cm/h</small></b><span class="k-s">${vmax.r > 0 ? 'en montée' : 'en descente'} vers ${hm(x.tz, vmax.t)}</span></div>
+    <div class="kpi ${coefClass(x.coefDay)}"><span class="k-k">Coefficient max</span><b class="kc">${x.coefDay}</b><span class="k-s">${coefLabel(x.coefDay).toLowerCase()}</span></div>
+  </div>
   <div class="extremes">${x.exDay.map(e => { const c = x.coefAt(e.t); return `<div class="ext-tile ${e.high ? 'hi' : 'lo'}"><span class="et-k">${e.high ? 'Pleine mer' : 'Basse mer'}</span><b>${hm(x.tz, e.t)}</b><span class="et-h">${meters(e.h)}</span>${e.high ? `<span class="pill ${coefClass(c)}">coef ${c}</span>` : ''}</div>`; }).join('')}</div>
   <div id="profileArea">${mod.render(x)}</div>
   <section class="card sunmoon">
@@ -143,16 +232,16 @@ function renderTide(animate = true) {
   drawChart(animate);
   mod.bind?.(body, x, rerenderProfile);
   updateHero();
-  const sel = body.querySelector('.dchip.sel');
+  const sel = $('#dayTop .dchip.sel');
   if (sel) { const s = $('#dayStrip'); s.scrollLeft = sel.offsetLeft - s.clientWidth / 2 + sel.clientWidth / 2; }
-  if (animate) stagger(body);
+  if (animate) { stagger(body); stagger($('#dayTop'), '.dchip'); }
 }
 function drawChart(animate) {
   const x = X, prof = profileById(st.profile), mod = MODULES[prof.id];
   chartApi = tideChart($('#chart'), {
     tz: x.tz, start: x.day, end: x.end, tl: x.tl, ex: x.ex, ymin: x.ymin, ymax: x.ymax, sun: x.sun, now: app.now,
     cursor: app.cursor, bands: mod.bands(x), threshold: mod.threshold?.(x) ?? null, animate,
-    onScrub: t => { app.cursor = t; updateHero(); },
+    onScrub: t => { stopPlay(); app.cursor = t; updateHero(true); },
     onScrubEnd: () => rerenderProfile(false),
   });
 }
@@ -174,6 +263,7 @@ function renderTab(tab) {
   else if (tab === 'ports') { renderPorts(root, app); stagger(root, '.view-head, .search, .btn, .group-t, .port-row'); }
 }
 function go(tab, push = true) {
+  stopPlay();
   if (!TABS.includes(tab)) tab = 'maree';
   const prev = app.tab;
   const from = $(`#view-${prev}`), to = $(`#view-${tab}`);
@@ -236,55 +326,10 @@ function locate(cb) {
   }, () => toast('Localisation refusée ou indisponible.'), { timeout: 10000, maximumAge: 600000 });
 }
 
-// ——— Accueil (premier lancement) ———
-function onboarding() {
-  const o = $('#onb');
-  o.hidden = false;
-  o.innerHTML = `
-  <div class="onb-step" id="onb1">
-    <img src="icons/icon.svg" alt="" class="onb-logo" width="88" height="88">
-    <h1>Les marées,<br>enfin lisibles.</h1>
-    <p class="muted">Dis-nous ce que tu fais au bord de l'eau : l'appli mettra en avant ce qui compte pour toi.</p>
-    <div class="prof-grid">${profileCards(null)}</div>
-  </div>
-  <div class="onb-step" id="onb2" hidden>
-    <h1>Ton port</h1>
-    <p class="muted">Tu pourras en changer à tout moment.</p>
-    <button class="btn ghost press" data-locate-onb>${I.locate} Me localiser</button>
-    <div class="search"><span>${I.search}</span><input id="onbSearch" type="search" placeholder="Rechercher un port" aria-label="Rechercher un port"></div>
-    <div id="onbList">${portListHTML(app)}</div>
-  </div>`;
-  o.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400 });
-  stagger(o, '.onb-logo, h1, p, .prof-card');
-  o.addEventListener('click', e => {
-    const pc = e.target.closest('[data-profile]');
-    if (pc) {
-      st.profile = pc.dataset.profile; save(); renderHeader();
-      pc.classList.add('on');
-      setTimeout(() => {
-        swapViews($('#onb1'), $('#onb2'), 1);
-        stagger($('#onb2'), '.group-t, .port-row');
-      }, reduced() ? 0 : 260);
-      return;
-    }
-    if (e.target.closest('[data-locate-onb]')) { locate(() => { $('#onbList').innerHTML = portListHTML(app); }); return; }
-    const pp = e.target.closest('[data-port]');
-    if (pp) {
-      e.stopPropagation();
-      st.port = pp.dataset.port; save();
-      app.day = dayStart(app.port.tz, app.now);
-      renderHeader(); go('maree');
-      o.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(1.04)' }], { duration: reduced() ? 1 : 380, easing: 'cubic-bezier(.4,0,.2,1)' }).onfinish = () => { o.hidden = true; o.innerHTML = ''; };
-    }
-  });
-  o.addEventListener('input', e => { if (e.target.id === 'onbSearch') $('#onbList').innerHTML = portListHTML(app, e.target.value); });
-}
-
 // ——— Événements ———
 function bind() {
   document.addEventListener('click', e => {
     const t = e.target;
-    if (t.closest('#onb')) return;
     let b;
     if ((b = t.closest('.tab'))) return go(b.dataset.tab);
     if ((b = t.closest('[data-tab]'))) return go(b.dataset.tab);
@@ -313,6 +358,7 @@ function bind() {
       if (!reduced()) root.querySelector('.coefwrap').animate([{ opacity: 0, transform: `translateX(${+b.dataset.month * 24}px)` }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2,.9,.25,1)' });
       return;
     }
+    if (t.closest('#playBtn')) return togglePlay();
     if (t.closest('#nowBtn')) { app.cursor = null; app.day = dayStart(app.port.tz, app.now); return app.tab === 'maree' ? renderTide(true) : go('maree'); }
   });
   $('#sheetSearch').addEventListener('input', e => { $('#sheetPortList').innerHTML = portListHTML(app, e.target.value); });
@@ -338,6 +384,8 @@ function start() {
   $('#sheetPort .search span').innerHTML = I.search;
   installPress(); installSheets(); bind();
   hero = new Hero($('#heroCanvas'));
+  $('#playBtn').innerHTML = I.play;
+  installHeroDrag();
   app.day = dayStart(app.port.tz, app.now);
   renderHeader();
   const tab = location.hash.slice(1);
@@ -346,7 +394,6 @@ function start() {
   go(app.tab, false);
   requestAnimationFrame(moveIndicator);
   document.fonts?.ready.then(moveIndicator);
-  if (!st.profile) onboarding();
   if ('serviceWorker' in navigator && location.protocol === 'https:' && !location.hostname.endsWith('claude.ai') && !location.hostname.endsWith('claudeusercontent.com')) {
     navigator.serviceWorker.register('sw.js').catch(() => { });
   }

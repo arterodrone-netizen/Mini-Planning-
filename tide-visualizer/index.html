@@ -29,6 +29,7 @@
 
   <main id="views">
     <section class="view" id="view-maree" aria-label="Marée">
+      <div id="dayTop" class="daytop"></div>
       <div class="hero" id="hero">
         <canvas id="heroCanvas" aria-hidden="true"></canvas>
         <div class="hero-ov">
@@ -38,7 +39,12 @@
           </div>
           <div class="hero-h"><span id="heroH">–</span><small>m</small></div>
           <div class="hero-trend" id="heroTrend"></div>
+          <div class="hero-hour" id="heroHour"></div>
           <div class="hero-next" id="heroNext"></div>
+        </div>
+        <div class="hero-play">
+          <button id="playBtn" class="play press" aria-label="Lire la marée de la journée"></button>
+          <div class="hero-track" id="heroTrack" aria-hidden="true"><i id="heroTrackFill"></i><span id="heroTrackLab">Glisse sur la mer pour avancer dans le temps</span></div>
         </div>
       </div>
       <div id="tideBody" class="body"></div>
@@ -65,7 +71,6 @@
     <div id="sheetPortList"></div>
   </div>
 </div>
-<div id="onb" class="onb" hidden></div>
 <div id="toast" class="toast" role="status" hidden></div>
 <script type="module" src="app.js"></script>
 </body>

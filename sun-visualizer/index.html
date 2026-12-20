@@ -436,6 +436,17 @@ body:not(.ready) .panel,body:not(.ready) .top{opacity:0}
 
 #sysView{position:fixed;inset:0;z-index:3;background:#03050b;touch-action:none;-webkit-user-select:none;user-select:none}
 #sysView[hidden]{display:none}
+#sysReset{position:absolute;transform:translateX(-50%);height:36px;padding:0 14px;border-radius:18px;font-size:13px;font-weight:650;z-index:2;animation:pmIn .25s ease-out}
+#sysCard{position:absolute;left:calc(8px + var(--sl));right:calc(8px + var(--sr));bottom:calc(8px + var(--sb));z-index:6;max-width:520px;margin:0 auto;border-radius:24px;padding:4px 16px 14px;background:rgba(18,22,40,.94);transform:translateY(120%);transition:transform .26s cubic-bezier(.2,.8,.2,1);touch-action:none}
+#sysCard.open{transform:none}
+#sysCard .grab{height:18px;display:flex;justify-content:center;align-items:center}#sysCard .grab::before{content:'';width:38px;height:5px;border-radius:3px;background:rgba(255,255,255,.3)}
+#sysCard .sc-h{display:flex;align-items:center;gap:10px}#sysCard .sc-h i{width:16px;height:16px;border-radius:50%;box-shadow:0 0 10px rgba(255,255,255,.25)}#sysCard .sc-h b{flex:1;font-size:20px}
+#sysCard .sc-x{width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.12)}
+#sysCard .sc-i{margin:6px 0 10px;font-size:14px;color:var(--soft);line-height:1.4}
+#sysCard .sc-n{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px}
+#sysCard .sc-n div{padding:7px 10px;border-radius:12px;background:rgba(255,255,255,.07)}#sysCard .sc-n small{display:block;font-size:11px;color:var(--dim)}#sysCard .sc-n b{font-size:14px}
+#sysCard .sc-f{margin:10px 0 0;font-size:13.5px;line-height:1.4;padding-left:10px;border-left:2px solid #ffc24a}
+#sysCard .sc-v{margin:8px 0 0;font-size:12.5px;color:#ffd88a}
 #sysCanvas{position:absolute;inset:0;width:100%;height:100%}
 body.sys .top,body.sys .phasebar,body.sys .panel,body.sys #labels,body.sys #hint,body.sys #moonNote,body.sys #scrubTip{visibility:hidden!important;pointer-events:none!important}
 body.sys .tools{display:none}
@@ -596,6 +607,86 @@ body.passmode .lbl.sat.minor,body.passmode .lbl.hour{display:none!important}
 .dcard.dtop .tx>b{font-size:17px}
 .dsec{font-size:11px;letter-spacing:.5px;text-transform:uppercase;color:var(--soft);margin:12px 2px 0}
 .dhidden{font-size:12.5px;color:var(--dim);margin:4px 2px 0;line-height:1.45}
+/* ---- zoom profond : noms et fiche des objets ---- */
+.lbl.dso{font-size:11.5px;font-weight:650;color:#e6d7ff;text-shadow:0 1px 3px rgba(0,0,0,.95);pointer-events:none}
+#dsoCard{position:fixed;left:calc(8px + var(--sl));right:calc(8px + var(--sr));bottom:calc(8px + var(--sb));z-index:12;max-width:520px;margin:0 auto;border-radius:22px;padding:12px;display:flex;gap:12px;align-items:flex-start;transform:translateY(120%);transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+#dsoCard.open{transform:none}
+#dsoCard img{width:72px;height:72px;border-radius:14px;background:#05070f;flex:none}
+#dsoCard .tx{flex:1;min-width:0}#dsoCard b{display:block;font-size:16px}#dsoCard small{display:block;font-size:12px;color:var(--soft);margin:2px 0 6px}
+#dsoCard p{margin:6px 0 0;font-size:13px;line-height:1.4;color:var(--soft)}
+#dsoClose{width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.12);flex:none}
+/* ---- mode Photo ---- */
+#photoSheet .sheet{background:radial-gradient(120% 340px at 0% 0%,rgba(255,170,80,.16),transparent 70%),radial-gradient(100% 300px at 100% 0%,rgba(110,140,255,.14),transparent 70%),rgba(18,22,40,.94);background-attachment:local,local,scroll}
+#photoSheet h2 .ic{color:#ffd27a}
+.phtabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:4px;border-radius:14px;background:rgba(0,0,0,.28);margin-bottom:14px;position:sticky;top:-14px;z-index:2;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.phtabs button{height:36px;border-radius:10px;font-size:13px;font-weight:650;color:var(--soft);white-space:nowrap;transition:background .2s,color .2s,transform .12s}
+.phtabs button[aria-pressed=true]{background:#ffc24a;color:#2b1600}
+.phtabs button:active{transform:scale(.95)}
+.phday{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.phday>div{text-align:center}.phday b{display:block;font-size:17px}.phday small{font-size:12px;color:var(--dim)}
+.phday button{width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.1);display:grid;place-items:center}
+.phday button svg{width:20px;height:20px}
+.phgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.phtile{position:relative;border-radius:18px;overflow:hidden;background:linear-gradient(150deg,var(--a),var(--b));border:1px solid rgba(255,255,255,.12);box-shadow:inset 0 1px 0 rgba(255,255,255,.15),0 6px 16px -6px rgba(0,0,0,.6)}
+.phtile.gold{--a:rgba(255,178,76,.42);--b:rgba(190,80,40,.22)}
+.phtile.blue{--a:rgba(80,120,255,.4);--b:rgba(30,40,110,.3)}
+.phtile.moon{--a:rgba(170,190,255,.26);--b:rgba(40,50,90,.3)}
+.phtile .go{display:flex;flex-direction:column;align-items:flex-start;width:100%;padding:12px 12px 40px;text-align:left;gap:2px;transition:transform .12s}
+.phtile .go:active{transform:scale(.97)}
+.phtile .ic2 svg,.phrow .ic2 svg{width:24px;height:24px}
+.phtile b{font-size:13.5px;margin-top:4px}
+.phtile em{font-style:normal;font-size:20px;font-weight:750;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.phtile small{font-size:12px;color:var(--soft)}
+.phtile .bell{position:absolute;left:8px;bottom:8px;display:flex;align-items:center;gap:5px;height:28px;padding:0 10px 0 7px;border-radius:999px;background:rgba(0,0,0,.25);font-size:11.5px;font-weight:650;color:#fff}
+.phtile .bell svg{width:16px;height:16px}
+.bell:active{transform:scale(.92)}
+.phnote{font-size:12.5px;color:var(--dim);margin:12px 2px 0;line-height:1.45}
+.phhz{margin-top:12px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.06);font-size:13px;line-height:1.4}.phhz b{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#ffd27a;margin-bottom:2px}.phhz span span{color:var(--dim)}
+.phintro{margin:0 2px 12px;line-height:1.4}.phintro b{display:block;font-size:16px;margin-bottom:3px}.phintro span{font-size:13.5px;color:var(--soft)}
+.phbig{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:50px;border-radius:25px;background:#ffc24a;color:#2b1600;font-size:16px;font-weight:700;transition:transform .15s,background .15s}
+.phbig:active{transform:scale(.96);background:#e9a830}
+.phbig svg{width:22px;height:22px}
+.phbig.ghost{background:rgba(255,255,255,.1);color:#fff}
+.phbtns{display:flex;gap:10px}.phbtns .phbig.ghost{width:42%}
+.phtarget{display:flex;align-items:center;gap:8px;margin:12px 2px;font-size:13.5px;color:var(--soft)}.phtarget svg{width:20px;height:20px;flex:none}.phtarget b{color:#fff}
+.phwait{display:flex;align-items:center;gap:10px;justify-content:center;padding:18px;color:var(--soft);font-size:14px}
+.phwait i{width:18px;height:18px;border-radius:50%;border:2.5px solid rgba(255,255,255,.2);border-top-color:#ffc24a;animation:phspin .8s linear infinite}
+@keyframes phspin{to{transform:rotate(360deg)}}
+.phlist{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.phrow{display:flex;align-items:center;border-radius:16px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);overflow:hidden}
+.phrow .go{flex:1;display:flex;align-items:center;gap:11px;padding:10px 4px 10px 12px;text-align:left;min-width:0}
+.phrow .go:active:not(:disabled){background:rgba(255,255,255,.06)}
+.phrow .tx{flex:1;min-width:0}.phrow .tx b{display:block;font-size:14.5px}.phrow .tx small{display:block;font-size:12px;color:var(--soft);margin-top:2px}
+.phrow.sun .ic2{color:#ffd27a}.phrow.moon .ic2{color:#c8d6ff}
+.phrow.off{opacity:.45}
+.phrow .bell{width:46px;height:46px;display:grid;place-items:center;flex:none}.phrow .bell svg{width:20px;height:20px}
+.mk{font-style:normal;font-size:10.5px;font-weight:750;padding:3px 8px;border-radius:999px;white-space:nowrap;flex:none}.mk.m0{background:rgba(126,226,160,.16);color:#a8f0c4}.mk.m1{background:rgba(255,210,122,.15);color:#ffd88a}.mk.m2{background:rgba(255,155,122,.16);color:#ffab8c}
+.phconst{display:flex;align-items:center;gap:12px;width:100%;padding:12px;border-radius:18px;text-align:left;background:linear-gradient(120deg,rgba(255,200,90,.2),rgba(110,130,255,.12));border:1px solid rgba(255,214,130,.35)}
+.phconst .cimg svg{width:34px;height:34px}.phconst .tx{flex:1}.phconst b{display:block;font-size:16px}.phconst small{font-size:12.5px;color:var(--soft)}.phconst>svg{width:18px;height:18px;opacity:.7}
+.phconst:active{transform:scale(.98)}
+.phback{display:flex;align-items:center;gap:4px;height:34px;padding:0 12px 0 6px;margin-bottom:10px;border-radius:999px;background:rgba(255,255,255,.1);font-size:13.5px;font-weight:650}.phback svg{width:18px;height:18px}
+.phclist{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.phc{display:flex;align-items:center;gap:9px;padding:7px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.07);text-align:left;min-width:0}
+.phc img{width:46px;height:46px;border-radius:10px;background:#05070f;flex:none}
+.phc .tx{min-width:0}.phc b{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.phc small{display:block;font-size:11px;color:var(--dim);line-height:1.25}
+.phc.on{background:rgba(255,200,90,.1);border-color:rgba(255,214,130,.3)}.phc.on small{color:#ffd88a}
+.phc .vis{font-style:normal;color:#ffd27a;margin-right:4px}
+.phc.never{opacity:.45}
+.phc:active{transform:scale(.97)}
+.phhzimg{width:100%;border-radius:14px;display:block}
+#phAim{position:fixed;inset:0;z-index:9;pointer-events:none}
+#phAim>*{pointer-events:auto}
+#phCross{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none!important}
+#phCross::before{content:'';position:absolute;left:-30px;top:-30px;width:60px;height:60px;border-radius:50%;border:2px solid rgba(255,210,122,.95);box-shadow:0 0 0 1px rgba(0,0,0,.35),0 0 12px rgba(255,200,100,.4)}
+#phCross::after{content:'';position:absolute;left:-46px;top:-1px;width:92px;height:2px;background:linear-gradient(90deg,#ffd27a 0 16px,transparent 16px 76px,#ffd27a 76px)}
+#phCross i{position:absolute;left:-3px;top:-3px;width:6px;height:6px;border-radius:50%;background:#ffd27a;box-shadow:0 0 0 1px rgba(0,0,0,.4)}
+#phAim .ph-ti{width:38px;height:38px;display:grid;place-items:center;color:#ffd27a}#phAim .ph-ti svg{width:24px;height:24px}
+#phAim .ob-top button{width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.12)}
+#phAimHelp{margin:0 2px 10px;font-size:14px;line-height:1.4;color:var(--soft)}#phAimHelp b{color:#ffd27a}
+#phAim .ob-ctl .gold{background:#ffc24a;color:#2b1600;font-weight:750}
+#phHzBar{display:flex;align-items:center;gap:10px;margin:0 2px 12px}#phHzBar small{font-size:12.5px;color:var(--soft);white-space:nowrap}
+.phprog{flex:1;height:8px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden}.phprog i{display:block;height:100%;width:0;background:#ffc24a;border-radius:4px;transition:width .2s}
+body.aimmode .top,body.aimmode .panel,body.aimmode .tools,body.aimmode .phasebar,body.aimmode #wxPill,body.aimmode #orientBar,body.aimmode #nowBadge,body.aimmode #labels{visibility:hidden!important;pointer-events:none!important}
 #obsLayer{position:fixed;inset:0;pointer-events:none;overflow:hidden;display:none}
 body.obsmode #obsLayer{display:block}
 .ob-obj{position:absolute;left:0;top:0;width:100px;height:100px;transform-origin:0 0;will-change:transform;mix-blend-mode:screen}
@@ -639,24 +730,20 @@ body.obsmode .lbl.hour,body.obsmode .lbl.sat.minor,body.obsmode .lbl.ghost{displ
 #wDate{font-size:26px;font-weight:750;letter-spacing:-.01em;margin-top:3px}#wDate::first-letter{text-transform:uppercase}
 #wPlace{font-size:13.5px;color:rgba(255,255,255,.78);margin-top:2px}
 #wNow{display:inline-block;margin-top:7px;padding:3px 11px;border-radius:999px;background:rgba(0,0,0,.22);font-size:12.5px;font-weight:600;color:#fff}
-#wEnter{align-self:center;min-width:190px;height:54px;border-radius:18px;font-size:19px;font-weight:750;letter-spacing:.02em;color:#3d1d00;
-  background:linear-gradient(180deg,#ffe08a 0%,#ffc24a 45%,#ff9a3d 100%);
-  box-shadow:0 7px 0 #a9521b,0 12px 22px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.75),inset 0 -2px 0 rgba(160,70,10,.35);
-  transform:translateY(0);transition:transform .22s cubic-bezier(.3,1.8,.45,1),box-shadow .22s cubic-bezier(.3,1.8,.45,1)}
-#wEnter:active:not(:disabled){transform:translateY(0);box-shadow:0 7px 0 #a9521b,0 12px 22px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.75),inset 0 -2px 0 rgba(160,70,10,.35)}
-#wEnter.down,#wEnter.down:active:not(:disabled){transform:translateY(6px);transition-duration:.06s;
-  box-shadow:0 1px 0 #a9521b,0 3px 8px rgba(0,0,0,.35),inset 0 2px 6px rgba(150,60,0,.45),inset 0 -1px 0 rgba(160,70,10,.3)}
-#wEnter.pop{transform:translateY(0) scale(1.06)}
+#wEnter{align-self:center;min-width:180px;height:50px;border-radius:25px;font-size:17px;font-weight:700;letter-spacing:.04em;color:#2b1600;
+  background:#ffc24a;box-shadow:none;transform:scale(1);transition:transform .18s cubic-bezier(.3,1.5,.5,1),background .18s,filter .18s}
+#wEnter.down,#wEnter:active:not(:disabled){transform:scale(.94);background:#e9a830;filter:brightness(.92);transition-duration:.07s}
+#wEnter.pop{transform:scale(1.04);background:#ffd06a}
 .wl-card{border-radius:22px;padding:4px 14px 12px;background:rgba(10,14,28,.44);border:1px solid rgba(255,255,255,.14);
   -webkit-backdrop-filter:blur(18px) saturate(1.2);backdrop-filter:blur(18px) saturate(1.2);box-shadow:0 10px 30px rgba(0,0,0,.25)}
 .wl-card section+section{border-top:1px solid rgba(255,255,255,.12);margin-top:8px}
 .wl-card h2{font-size:15px;font-weight:700;margin:10px 0 7px;display:flex;align-items:center;gap:7px}
 .wl-card h2 .ic{width:20px;height:20px}
 .wl-card small .ic{width:15px;height:15px;margin:-2px 3px 0 -1px}
-.wl-big{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;text-align:center}
-.wl-big>div{background:rgba(255,255,255,.07);border-radius:13px;padding:7px 4px 6px}
+.wl-big{display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:center;margin-top:12px}
+.wl-big>div{background:rgba(255,255,255,.07);border-radius:16px;padding:10px 4px 9px}
 .wl-big small,.wl-mr small{display:block;font-size:11.5px;color:var(--soft)}
-.wl-big b{display:block;font-size:22px;font-weight:720;font-variant-numeric:tabular-nums;margin-top:1px}
+.wl-big b{display:block;font-size:30px;font-weight:720;font-variant-numeric:tabular-nums;margin-top:1px}
 .wl-big span{display:block;font-size:10.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wl-polar{text-align:center;font-weight:650;padding:6px 0}.wl-polar small{display:block;font-weight:400;color:var(--soft);font-size:12px}
 .wl-len{display:flex;align-items:baseline;gap:8px;margin:7px 2px 0;font-size:13px;flex-wrap:wrap}
@@ -677,7 +764,7 @@ body.obsmode .lbl.hour,body.obsmode .lbl.sat.minor,body.obsmode .lbl.ghost{displ
 .wl-tile small{display:block;font-size:12px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wl-tile b{display:block;font-size:23px;font-weight:720;font-variant-numeric:tabular-nums;margin-top:1px;letter-spacing:-.01em}
 .wl-ph+.wl-tiles{margin-top:8px}
-.wl-ph{display:flex;align-items:center;gap:11px;margin-bottom:2px}
+.wl-ph{display:flex;align-items:center;gap:11px;margin:12px 4px 2px}
 .wl-ph .moonph{width:40px;height:40px;flex:none}
 .wl-ph b{display:block;font-size:15px}.wl-ph span{display:block;font-size:12.5px;color:var(--soft)}
 @media (max-height:700px){#wDate{font-size:23px}.wl-in{gap:10px}#wEnter{height:48px}}
@@ -821,6 +908,7 @@ body.obsmode .lbl.hour,body.obsmode .lbl.sat.minor,body.obsmode .lbl.ghost{displ
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7" r="3.1" fill="currentColor"/><path d="M12 .9v1.3M12 11.8v1.3M5.9 7h1.3M16.8 7h1.3M7.7 2.7l.9.9M15.4 10.4l.9.9M7.7 11.3l.9-.9M15.4 3.6l.9-.9"/><path d="M12 23v-7M8.6 19.2L12 15.8l3.4 3.4" stroke-width="2.3"/></svg>
   </button>
   <button id="btnSystem" class="tool glass" aria-pressed="false" aria-label="Système solaire" title="Système solaire" data-ic="system"></button>
+  <button id="btnPhoto" class="tool glass" aria-label="Photo : lumières, alignements, éclipses, constellations" title="Photo" data-ic="camera"></button>
   <button id="btnDeep" class="tool glass" aria-label="À observer : galaxies, nébuleuses, étoiles filantes" title="À observer" data-ic="galaxy"></button>
   <button id="btnMore" class="tool glass" aria-expanded="false" aria-label="Menu" title="Menu"></button>
   <div class="mcard glass" id="menuCard">
@@ -846,6 +934,8 @@ body.obsmode .lbl.hour,body.obsmode .lbl.sat.minor,body.obsmode .lbl.ghost{displ
 
 <div id="sysView" hidden>
   <canvas id="sysCanvas" aria-label="Système solaire vu du dessus"></canvas>
+  <button id="sysReset" class="sysreset glass" hidden>Vue du dessus</button>
+  <div id="sysCard" class="glass" hidden></div>
   <button id="sysClose" class="sysclose glass" aria-label="Quitter le système solaire" title="Quitter" data-ic="close"></button>
   <div class="sys-top glass" id="sysTop"><h3>Planètes visibles</h3><small id="sysWhere"></small><ul id="sysList"></ul></div>
   <div class="syscal glass" id="sysCal" hidden>
@@ -944,7 +1034,7 @@ body.obsmode .lbl.hour,body.obsmode .lbl.sat.minor,body.obsmode .lbl.ghost{displ
     <section class="moononly"><h4>Phases à venir</h4><div class="tl" id="tlPhases"></div></section>
     <section class="moononly"><h4>Distance et taille</h4><div class="tl" id="tlDist"></div></section>
     <section class="moononly"><h4>Lunaison</h4><div class="tl" id="tlLun"></div></section>
-    <p class="note"><span class="sunonly">Heures calculées pour un horizon dégagé, en heure locale du lieu.<br></span><span class="moononly">Heures en heure locale du lieu, pour un horizon dégagé.<br></span>Sun Visualizer · version 31<br>Carte de la Lune : NASA / LRO</p>
+    <p class="note"><span class="sunonly">Heures calculées pour un horizon dégagé, en heure locale du lieu.<br></span><span class="moononly">Heures en heure locale du lieu, pour un horizon dégagé.<br></span>Sun Visualizer · version 32<br>Carte de la Lune : NASA / LRO</p>
   </div>
 </div>
 
@@ -1000,6 +1090,24 @@ body.obsmode .lbl.hour,body.obsmode .lbl.sat.minor,body.obsmode .lbl.ghost{displ
     <p class="passnote">Touche un objet : l’app te montre où il se trouve dans le ciel, en mode nuit. Notes calculées pour un ciel dégagé, loin des lumières de la ville.</p>
   </div>
 </div>
+<div id="dsoCard" class="glass" hidden><img id="dsoImg" alt=""><div class="tx"><b id="dsoName"></b><small id="dsoType"></small><span id="dsoHow" class="dhow"></span><p id="dsoDesc"></p></div><button id="dsoClose" aria-label="Fermer">✕</button></div>
+<div id="photoSheet" class="sheetwrap" hidden>
+  <div class="sheet">
+    <div class="grab" role="button" aria-label="Fermer"></div>
+    <header><h2><i data-ic="camera"></i>Photo</h2><button class="close" aria-label="Fermer" data-ic="close"></button></header>
+    <div class="phtabs" id="phTabs" role="tablist"><button data-t="light">Lumières</button><button data-t="align">Alignement</button><button data-t="hz">Mon horizon</button><button data-t="sky">Ciel</button></div>
+    <div id="phBody"></div>
+  </div>
+</div>
+<div id="phAim" hidden>
+  <div id="phCross"><i></i></div>
+  <div class="ob-top glass"><span class="ph-ti" data-ic="target"></span><div class="ob-tt"><b id="phAimT">—</b><small id="phAimS">—</small></div><button id="phAimX" aria-label="Annuler">✕</button></div>
+  <div class="ob-bar glass">
+    <p id="phAimHelp"></p>
+    <div id="phHzBar" hidden><div class="phprog"><i id="phHzFill"></i></div><small id="phHzTxt"></small></div>
+    <div class="ob-ctl"><button id="phAimSensor"><i data-ic="phone"></i>Viser avec le téléphone</button><button id="phAimGo" class="gold">C’est ici</button></div>
+  </div>
+</div>
 <div id="setSheet" class="sheetwrap" hidden>
   <div class="sheet">
     <div class="grab" role="button" aria-label="Fermer"></div>
@@ -1007,6 +1115,9 @@ body.obsmode .lbl.hour,body.obsmode .lbl.sat.minor,body.obsmode .lbl.ghost{displ
     <div class="setlist">
       <label class="setrow"><span><b>Soleil fantôme</b><small>Montre la position du Soleil sous l’horizon pendant la nuit</small></span><input type="checkbox" class="sw" id="setGhost"></label>
       <label class="setrow"><span><b>Trajectoire sous l’horizon</b><small>Le chemin du Soleil pendant la nuit, en pointillés, jusqu’à son lever</small></span><input type="checkbox" class="sw" id="setNightPath"></label>
+      <label class="setrow"><span><b>Oiseaux</b><small>Des oiseaux traversent parfois le ciel, le jour</small></span><input type="checkbox" class="sw" id="setBirds"></label>
+      <label class="setrow"><span><b>Chant des cigales</b><small>En été, le jour, dans le Sud de la France et à Tête de Chien</small></span><input type="checkbox" class="sw" id="setCicadas"></label>
+      <button class="setrow envrow" id="setConst"><span><b>Constellations</b><small>Les 40 plus connues : les trouver dans le ciel</small></span><i class="chev" data-ic="chevR"></i></button>
       <button class="setrow envrow" id="setEnv"><span><b>Environnement</b><small id="envSub">Automatique</small></span><img id="envThumb" alt=""><i class="chev" data-ic="chevR"></i></button>
       <div class="setrow col"><span><b>Qualité du rendu</b><small id="cqSub">Équilibre entre beauté et batterie</small></span>
         <div class="qseg" id="cloudQ" role="group" aria-label="Qualité du rendu"><button data-q="eco">Économie</button><button data-q="normal">Normale</button><button data-q="high">Haute</button></div></div>
@@ -1023,6 +1134,6 @@ body.obsmode .lbl.hour,body.obsmode .lbl.sat.minor,body.obsmode .lbl.ghost{displ
 
 <div id="fatal" hidden><div><h2><i data-ic="sun"></i> Sun Visualizer</h2><p>Ton navigateur ne prend pas en charge l'affichage 3D (WebGL 2). Essaie avec Safari ou Chrome à jour.</p></div></div>
 
-<script type="module" src="app.js?v=31"></script>
+<script type="module" src="app.js?v=32"></script>
 </body>
 </html>

@@ -62,6 +62,13 @@ export const ICONS = {
   galaxy: svg(`<ellipse cx="12" cy="12" rx="10" ry="4.6" transform="rotate(-28 12 12)" stroke-opacity=".45" stroke-width="1.3"/><path d="M12 12c2.6-.4 3.6-2.8 2-4.6-1.9-2.2-6.3-1.6-7.6 1.7M12 12c-2.6.4-3.6 2.8-2 4.6 1.9 2.2 6.3 1.6 7.6-1.7" stroke-width="1.6"/><circle cx="12" cy="12" r="2.2" fill="${GOLD}" stroke="none"/><circle cx="19.6" cy="5" r=".9" fill="currentColor" stroke="none"/><circle cx="4.6" cy="18.8" r=".8" fill="currentColor" stroke="none"/>`),
   // passages : satellite et arc
   pass: svg(`<path d="M3 19C5 10 9 6.5 12 6.5S19 10 21 19" stroke-dasharray="2 2.6" stroke-opacity=".7"/><circle cx="16.3" cy="9" r="2.1" fill="${GOLD}" stroke="none"/><path d="M2.5 19.5h19" stroke-opacity=".5"/>`),
+  // appareil photo : objectif doré
+  camera: svg(`<path d="M4 8.2h3.2l1.6-2.4h6.4l1.6 2.4H20a1.5 1.5 0 0 1 1.5 1.5v8.6a1.5 1.5 0 0 1-1.5 1.5H4a1.5 1.5 0 0 1-1.5-1.5V9.7A1.5 1.5 0 0 1 4 8.2z"/><circle cx="12" cy="13.6" r="3.6"/><circle cx="12" cy="13.6" r="1.6" fill="${GOLD}" stroke="none"/>`),
+  bell: svg(`<path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 1.8H5z"/><path d="M10.2 20.5a2 2 0 0 0 3.6 0" stroke="${GOLD}"/>`),
+  target: svg(`<circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2" fill="${GOLD}" stroke="none"/><path d="M12 1.8v4M12 18.2v4M1.8 12h4M18.2 12h4"/>`),
+  horizon: svg(`<path d="M2.5 17.5l4.5-6 3.5 3.5 4-6.5 7 9" /><path d="M2.5 20.5h19" stroke="${GOLD}"/>`),
+  constel: svg(`<path d="M4 18l5-6 6 2 5-9" stroke-opacity=".6"/><circle cx="4" cy="18" r="1.5" fill="${SILVER}"/><circle cx="9" cy="12" r="1.5" fill="${SILVER}"/><circle cx="15" cy="14" r="1.5" fill="${SILVER}"/><circle cx="20" cy="5" r="1.9" fill="${GOLD}" stroke="none"/>`),
+  meteor: svg(`<path d="M3.5 3.5l11 11M7.5 3l8 8M3 7.5l8 8" stroke-opacity=".55"/><circle cx="17.5" cy="17.5" r="3" fill="${GOLD}" stroke="none"/>`),
 };
 
 // Petite Lune avec la phase exacte (élongation en degrés : 0 nouvelle, 180 pleine)

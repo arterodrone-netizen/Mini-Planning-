@@ -186,6 +186,30 @@ export function objectImage(o, size = 256) {
   const star = (x, y, r, col) => { glow(x, y, r * 3, col, 0.35); g.fillStyle = col.replace('A', 1); g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
   g.globalCompositeOperation = 'lighter';
   const L = o.look;
+  if (L === 'const') {
+    // constellation : ses lignes, projetées autour de son centre (nord en haut, est à gauche comme dans le ciel)
+    const d2r = Math.PI / 180, r0 = o.ra * d2r, d0 = o.dec * d2r, half = Math.tan((o.size[0] / 120) * d2r);
+    const k = S / half;
+    const pr = (ra, de) => {
+      const a = ra * d2r - r0, d = de * d2r;
+      const cc = Math.sin(d0) * Math.sin(d) + Math.cos(d0) * Math.cos(d) * Math.cos(a);
+      return [-(Math.cos(d) * Math.sin(a)) / cc * k, -(Math.cos(d0) * Math.sin(d) - Math.sin(d0) * Math.cos(d) * Math.cos(a)) / cc * k];
+    };
+    const lw = Math.max(1.5, size / 90);
+    g.lineCap = g.lineJoin = 'round';
+    for (const [w, col] of [[lw * 4, 'rgba(255,200,90,.22)'], [lw, 'rgba(255,214,130,.95)']]) {
+      g.strokeStyle = col; g.lineWidth = w;
+      for (const pl of o.lines) {
+        g.beginPath();
+        for (let i = 0; i < pl.length; i += 2) { const [x, y] = pr(pl[i], pl[i + 1]); if (i) g.lineTo(x, y); else g.moveTo(x, y); }
+        g.stroke();
+      }
+    }
+    for (const pl of o.lines) for (let i = 0; i < pl.length; i += 2) { const [x, y] = pr(pl[i], pl[i + 1]); star(x, y, lw * 1.3, 'rgba(255,245,220,A)'); }
+    const url = c.toDataURL();
+    cache.set(key, url);
+    return url;
+  }
   if (L === 'spiral' || L === 'spiralOpen') {
     g.save(); g.scale(ratio, 1);
     glow(0, 0, S * 0.95, 'rgba(150,170,230,A)', 0.22);

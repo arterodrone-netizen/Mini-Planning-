@@ -202,6 +202,9 @@ uniform vec2 cloudTexel;
 uniform float cloudOn;
 uniform float cloudHz;
 uniform float skyDip;
+uniform float nightDark;
+uniform vec4 eclSun;
+uniform float eclTot;
 float phaseR(float mu) { return 3.0 / (16.0 * PI) * (1.0 + mu * mu); }
 float phaseM(float mu) {
   float g2 = g * g;
@@ -224,15 +227,21 @@ void main() {
   float mu = dot(d, sunDir);
   vec3 L = (texture2D(lutR, uv).rgb * phaseR(mu) + texture2D(lutM, uv).rgb * phaseM(mu) + texture2D(lutMS, uv).rgb) / lutScale;
   // clair de Lune : même diffusion atmosphérique, lumière renvoyée par la Lune
+  L += nightGlow;
+  // lumière renvoyée par un sol clair, diffusée par l'air (surtout près de l'horizon)
+  L += gBounce * 0.3 * (vec3(1.0) - exp(-vec3(0.2, 0.12, 0.08) / max(sin(e) + 0.03, 0.05)));
+  // nuit noire : le fond du ciel s'assombrit (l'éclairage du paysage ne change pas)
+  L *= mix(1.0, mix(0.3, 0.62, exp(-max(e, 0.0) * 14.0)), nightDark);
   if (moonSky.g > 0.0) {
     float phm = abs(mod(az - moonAz + PI, 2.0 * PI) - PI);
     vec2 uvm = vec2(phm / PI, uv.y);
     float mum = dot(d, moonDir);
-    L += moonSky * (texture2D(lutRm, uvm).rgb * phaseR(mum) + texture2D(lutMm, uvm).rgb * phaseM(mum) + texture2D(lutMSm, uvm).rgb) / lutScale;
+    vec3 Lm = moonSky * (texture2D(lutRm, uvm).rgb * phaseR(mum) + texture2D(lutMm, uvm).rgb * phaseM(mum) + texture2D(lutMSm, uvm).rgb) / lutScale;
+    // autour de la Lune : léger halo bleuté, le reste du ciel plus sombre
+    float hal = exp(-acos(clamp(mum, -1.0, 1.0)) * 3.2);
+    Lm *= mix(vec3(1.0), mix(vec3(0.3), vec3(0.85, 1.0, 1.3), hal), nightDark);
+    L += Lm;
   }
-  L += nightGlow;
-  // lumière renvoyée par un sol clair, diffusée par l'air (surtout près de l'horizon)
-  L += gBounce * 0.3 * (vec3(1.0) - exp(-vec3(0.2, 0.12, 0.08) / max(sin(e) + 0.03, 0.05)));
   // sous l'horizon : brume sombre
   L *= mix(1.0, 0.35, smoothstep(0.0, -0.1, e));
   // disque solaire et halo
@@ -241,6 +250,14 @@ void main() {
   float limb = 1.0 - 0.45 * (1.0 - sqrt(max(0.0, 1.0 - r * r)));
   float disk = (1.0 - smoothstep(0.9, 1.0, r)) * limb;
   float halo = exp(-ang * 60.0) * 0.05 + exp(-ang * 14.0) * 0.012;
+  // éclipse de Soleil : la Lune masque le disque (même agrandissement que les disques)
+  if (eclSun.w > 0.0) {
+    float dm = length((d - sunDir) - eclSun.xyz);
+    disk *= smoothstep(eclSun.w * 0.985, eclSun.w * 1.015, dm);
+    halo *= 1.0 - 0.97 * eclTot;
+    // couronne pendant la totalité
+    L += vec3(0.9, 0.93, 1.0) * eclTot * step(eclSun.w, dm) * (exp(-(dm - eclSun.w) / (eclSun.w * 0.35)) * 0.5 + exp(-(dm - eclSun.w) / (eclSun.w * 1.6)) * 0.12) * length(sunDisk) * 0.2;
+  }
   L += sunDisk * (disk + halo) * step(-0.02, e);
   // nuages (calculés à part, en plus basse résolution) : lumière diffusée + ce qui passe au travers
   if (cloudOn > 0.5) {
@@ -370,6 +387,7 @@ uniform float esScale;
 uniform float vmax;
 uniform float glare;
 uniform float fade;
+uniform vec4 eclSh;
 uniform sampler2D cloudTex;
 uniform vec2 cloudInv;
 uniform float cloudOn;
@@ -401,6 +419,15 @@ void main() {
   float ls = mu0 > 0.0 ? 2.0 * mu0 / (mu0 + mu) : 0.0;
   // radScale est normalisé par vmax : les calculs restent proches de 1 (précision des GPU mobiles)
   vec3 L = radScale * alb * (ls * surge + esScale);
+  // éclipse de Lune : ombre de la Terre (centre et rayon de l'ombre, en rayons lunaires)
+  if (eclSh.w > 0.0) {
+    float ds = length(b.xy - eclSh.xy);
+    float um = 1.0 - smoothstep(eclSh.z - 0.06, eclSh.z + 0.06, ds);
+    float pen = clamp((eclSh.w - ds) / max(eclSh.w - eclSh.z, 0.01), 0.0, 1.0);
+    L *= 1.0 - 0.55 * pen * pen;
+    vec3 red = vec3(0.2, 0.065, 0.03) * (0.55 + 0.45 * smoothstep(0.0, eclSh.z, ds));
+    L = mix(L, L * red, um);
+  }
   if (vmax > VT) {
     // adaptation locale de l'œil au disque lunaire (le relief reste lisible)
     float y = max(dot(L, vec3(0.2126, 0.7152, 0.0722)), 1e-7);
@@ -558,7 +585,7 @@ export class SkyScene {
         moonSky: { value: new THREE.Vector3() },
         gBounce: { value: new THREE.Vector3() },
         shaftTex: { value: null }, shaftK: { value: 0 },
-        skyDip: { value: 0 },
+        skyDip: { value: 0 }, nightDark: { value: 0 }, eclSun: { value: new THREE.Vector4() }, eclTot: { value: 0 },
         ...this.cloudU,
       },
       vertexShader: skyVert,
@@ -2215,7 +2242,7 @@ export class SkyScene {
     this.moonUniforms = {
       map: { value: tex }, center: { value: new THREE.Vector3() }, axR: { value: new THREE.Vector3(1, 0, 0) }, axU: { value: new THREE.Vector3(0, 1, 0) },
       size: { value: 1 }, lightV: { value: new THREE.Vector3(0, 0, 1) }, rotN: { value: 0 }, radScale: { value: new THREE.Vector3() },
-      surge: { value: 1 }, esScale: { value: 0 }, vmax: { value: 1 }, glare: { value: 0 }, fade: { value: 1 },
+      surge: { value: 1 }, esScale: { value: 0 }, vmax: { value: 1 }, glare: { value: 0 }, fade: { value: 1 }, eclSh: { value: new THREE.Vector4() },
       ...this.cloudU,
     };
     this.moonMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
@@ -2300,6 +2327,8 @@ export class SkyScene {
     if (view === 'dome') vis = m.geoAlt > -1;
     else if (view === 'field') vis = m.alt > -1.5;
     this.moonMesh.visible = vis;
+    const ls = m.lunar;
+    if (ls) u.eclSh.value.set(ls.x, ls.y, ls.ru, ls.rp); else u.eclSh.value.set(0, 0, 0, 0);
   }
 
   _buildLights() {
@@ -2708,6 +2737,15 @@ export class SkyScene {
     u.sunAz.value = sunAz * D2R;
     u.lutScale.value = s0 / exposure;
     u.nightGlow.value.set(NIGHT_GLOW[0] * exposure, NIGHT_GLOW[1] * exposure, NIGHT_GLOW[2] * exposure);
+    // éclipse de Soleil : position de la Lune par rapport au Soleil, à l'échelle des disques affichés
+    if (mo && mo.solarObs > 0) {
+      const K = 0.75 / 0.2666, md = dirFromAltAz(mo.alt, mo.az);
+      const off = md.clone().sub(sd).multiplyScalar(K);
+      u.eclSun.value.set(off.x, off.y, off.z, 0.75 * D2R * (mo.semi / 0.2666));
+      u.eclTot.value = mo.solarObs >= 0.999 ? 1 : 0;
+    } else { u.eclSun.value.set(0, 0, 0, 0); u.eclTot.value = 0; }
+    // fond du ciel plus noir une fois le Soleil bien couché (crépuscule progressif)
+    { const x = Math.min(1, Math.max(0, (-6 - sunAlt) / 10)); u.nightDark.value = this.view === 'field' || this.view === 'dome' ? x * x * (3 - 2 * x) : 0; }
     this.postMat.uniforms.La.value = La;
     this.postMat.uniforms.invExposure.value = 1 / exposure;
     // couleur du disque solaire : teinte de la transmittance, intensité perçue
@@ -2847,7 +2885,8 @@ export class SkyScene {
     this.lat = lat;
     this.starUniforms.lst.value = lst;
     this.starUniforms.lat.value = lat;
-    this.starUniforms.limMag.value = starsOn ? limMag : -5;
+    this._limBase = starsOn ? limMag : -5;
+    this.starUniforms.limMag.value = this._limBase + this._zoomBoost();
     this.planetLim.value = args.planetsOn ? limMag : -5;
     this.lineUniforms.alpha.value = linesOn ? Math.max(0, Math.min(1, (limMag - 1.5) / 3)) * 0.35 : 0;
 
@@ -2962,6 +3001,10 @@ export class SkyScene {
     this.satPx.value = this.renderer.getPixelRatio() * (this.view === 'dome' ? 0.8 : 1);
   }
 
+  _zoomBoost() {
+    if (this.view !== 'field' || this._limBase == null || this._limBase < 1) return 0;
+    return 2.6 * Math.log10(Math.max(1, 30 / this.look.fov));
+  }
   updateCamera() {
     const cam = this.camera;
     const W = this.canvas.clientWidth, H = this.canvas.clientHeight;
@@ -2989,6 +3032,8 @@ export class SkyScene {
       shift = freeCenter - H / 2;
     } else if (this.view === 'field') {
       cam.fov = this.look.fov;
+      // en zoomant, on voit des étoiles plus faibles (comme avec des jumelles)
+      if (this._limBase != null) this.starUniforms.limMag.value = this._limBase + this._zoomBoost();
       cam.position.set(0, this.eyeHeight, 0);
       const d = dirFromAltAz(this.look.pitch, this.look.yaw);
       cam.up.set(0, 1, 0);

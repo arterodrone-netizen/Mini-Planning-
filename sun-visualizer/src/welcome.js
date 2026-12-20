@@ -1,13 +1,11 @@
 // Écran d'accueil : les heures du Soleil et de la Lune du jour, sur un fond qui suit l'heure.
 // Il s'affiche seulement au démarrage ; le bouton « Entrer » ouvre l'app.
-import { analyseDay, sunHorizontal, tzOffsetMinutes, phaseName, directionName, fmtMin, fmtDuration } from './astro.js';
-import { analyseMoon, moonHorizontal, findPhase, moonPhaseName } from './moon.js';
+import { analyseDay, sunHorizontal, tzOffsetMinutes, phaseName, fmtMin } from './astro.js';
+import { moonHorizontal, moonPhaseName } from './moon.js';
 import { ICONS, moonPhaseSVG } from './icons.js';
 
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
-const JOURS_C = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
-const MOIS_C = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 
 // Couleurs du fond (haut, milieu, bas) selon la hauteur du Soleil
 const SKY = [
@@ -45,54 +43,15 @@ function build(place) {
   const now = Date.now();
   const L = local(place, now);
   const day = analyseDay(L.y, L.m, L.d, place);
-  const td = new Date(Date.UTC(L.y, L.m - 1, L.d + 1));
-  const next = analyseDay(td.getUTCFullYear(), td.getUTCMonth() + 1, td.getUTCDate(), place);
-  const moon = analyseMoon(L.y, L.m, L.d, place);
   const mo = moonHorizontal(now, place.lat, place.lon);
-  const full = findPhase(now, 180, 1);
-  const when = (u) => {
-    if (u == null) return '—';
-    const l = local(place, u);
-    return `${JOURS_C[l.wd]} ${l.d} ${MOIS_C[l.m - 1]}`;
-  };
 
-  // Soleil : les trois grandes heures
+  // l'essentiel : le lever et le coucher du Soleil, une ligne pour la Lune
   let big;
-  if (day.polarDay) big = `<div class="wl-polar">Le Soleil reste levé toute la journée<small>Hauteur maximale ${Math.round(day.maxAlt)}° à ${t(day.noon)}</small></div>`;
-  else if (day.polarNight) big = `<div class="wl-polar">Le Soleil ne se lève pas aujourd’hui<small>Nuit polaire</small></div>`;
-  else {
-    big = `<div class="wl-big">
-      <div><small>${ICONS.sunUp}Lever</small><b>${t(day.sunrise)}</b></div>
-      <div><small>Midi solaire</small><b>${t(day.noon)}</b></div>
-      <div><small>${ICONS.sunDown}Coucher</small><b>${t(day.sunset)}</b></div>
-    </div>`;
-  }
-  const lenRow = day.polarDay || day.polarNight ? '' : `<div class="wl-len"><span>Durée du jour</span><b>${fmtDuration(day.dayLength)}</b></div>`;
-
-  // les moments du jour en grandes cases : le matin à gauche, le soir à droite
-  const tile = (col, name, v) => `<div class="wl-tile" style="--c:${col}"><small>${name}</small><b>${v}</b></div>`;
-  const pair = (col, nm, ns, m, e) => tile(col, nm, m) + tile(col, ns, e);
-  const tiles = `<div class="wl-cols"><span>${ICONS.sunUp}Matin</span><span>${ICONS.sunDown}Soir</span></div>
-    <div class="wl-tiles">
-      ${pair('#ffc24a', 'Fin de l’heure dorée', 'Début de l’heure dorée', t(day.goldenEndMorning), t(day.goldenStartEvening))}
-      ${pair('#e58a7a', 'Aube civile', 'Crépuscule civil', t(day.civilDawn), t(day.civilDusk))}
-      ${pair('#9a6fc4', 'Aube nautique', 'Crépuscule nautique', t(day.nauticalDawn), t(day.nauticalDusk))}
-      ${pair('#5d6fd0', 'Aube astronomique', 'Crépuscule astro.', t(day.astroDawn), t(day.astroDusk))}
-      ${day.sunset != null && next.sunrise != null ? pair('#8ea0ff', 'Fin nuit aéronautique', 'Début nuit aéronautique', fmtMin(day.sunrise - 30), fmtMin(day.sunset + 30)) : ''}
-    </div>`;
-
-  // Lune
-  const mRise = moon.rise != null ? fmtMin(moon.rise) : moon.alwaysUp ? 'toute la journée' : '—';
-  const mSet = moon.set != null ? fmtMin(moon.set) : '—';
-  const moonHtml = `<div class="wl-ph">${moonPhaseSVG(mo.elong)}<div><b>${moonPhaseName(mo.elong)}</b><span>éclairée à ${Math.round(mo.illum * 100)} % · pleine lune ${when(full)}</span></div></div>
-    <div class="wl-tiles">${tile('#f3eedf', 'Lever de la Lune', mRise)}${tile('#b8b2a2', 'Coucher de la Lune', mSet)}</div>`;
-
-  return {
-    key: dayKey(L),
-    date: `${JOURS[L.wd]} ${L.d} ${MOIS[L.m - 1]}`,
-    html: `<section><h2>${ICONS.sun}Soleil</h2>${big}${lenRow}${tiles}</section>
-      <section><h2>${ICONS.moon}Lune</h2>${moonHtml}</section>`,
-  };
+  if (day.polarDay) big = `<div class="wl-polar">Le Soleil reste levé toute la journée</div>`;
+  else if (day.polarNight) big = `<div class="wl-polar">Le Soleil ne se lève pas aujourd’hui</div>`;
+  else big = `<div class="wl-big"><div><small>${ICONS.sunUp}Lever</small><b>${t(day.sunrise)}</b></div><div><small>${ICONS.sunDown}Coucher</small><b>${t(day.sunset)}</b></div></div>`;
+  const moonHtml = `<div class="wl-ph">${moonPhaseSVG(mo.elong)}<div><b>${moonPhaseName(mo.elong)}</b><span>éclairée à ${Math.round(mo.illum * 100)} %</span></div></div>`;
+  return { key: dayKey(L), date: `${JOURS[L.wd]} ${L.d} ${MOIS[L.m - 1]}`, html: big + moonHtml };
 }
 
 // L'heure actuelle : fond et petite ligne « en ce moment »
@@ -129,7 +88,7 @@ export function initWelcome(getPlace) {
   timer = setInterval(() => { if (!document.hidden) refresh(); }, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && timer) refresh(); });
 
-  // le bouton s'enfonce sous le doigt, remonte, puis on entre
+  // le bouton se tasse sous le doigt, puis on entre
   const down = () => btn.classList.add('down');
   const up = () => btn.classList.remove('down');
   btn.addEventListener('pointerdown', down);

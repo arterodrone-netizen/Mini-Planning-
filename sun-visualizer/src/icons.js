@@ -69,6 +69,10 @@ export const ICONS = {
   horizon: svg(`<path d="M2.5 17.5l4.5-6 3.5 3.5 4-6.5 7 9" /><path d="M2.5 20.5h19" stroke="${GOLD}"/>`),
   constel: svg(`<path d="M4 18l5-6 6 2 5-9" stroke-opacity=".6"/><circle cx="4" cy="18" r="1.5" fill="${SILVER}"/><circle cx="9" cy="12" r="1.5" fill="${SILVER}"/><circle cx="15" cy="14" r="1.5" fill="${SILVER}"/><circle cx="20" cy="5" r="1.9" fill="${GOLD}" stroke="none"/>`),
   meteor: svg(`<path d="M3.5 3.5l11 11M7.5 3l8 8M3 7.5l8 8" stroke-opacity=".55"/><circle cx="17.5" cy="17.5" r="3" fill="${GOLD}" stroke="none"/>`),
+  // marée : vagues, la plus haute en bleu-vert
+  wave: svg(`<path d="M2.5 9.5c1.6-1.6 3.2-1.6 4.8 0s3.2 1.6 4.8 0 3.2-1.6 4.8 0 3.2 1.6 4.8 0" stroke="#5fe0d4"/><path d="M2.5 14c1.6-1.6 3.2-1.6 4.8 0s3.2 1.6 4.8 0 3.2-1.6 4.8 0 3.2 1.6 4.8 0"/><path d="M2.5 18.5c1.6-1.6 3.2-1.6 4.8 0s3.2 1.6 4.8 0 3.2-1.6 4.8 0 3.2 1.6 4.8 0" stroke-opacity=".5"/>`),
+  // guide : livre ouvert, signet doré
+  guide: svg(`<path d="M12 6.5C10 5 7 4.6 3.5 5v13c3.5-.4 6.5 0 8.5 1.5 2-1.5 5-1.9 8.5-1.5V5C17 4.6 14 5 12 6.5z"/><path d="M12 6.5v13" stroke-opacity=".6"/><path d="M15.5 5.2v5l1.5-1.2 1.5 1.2V5.1" stroke="${GOLD}"/>`),
 };
 
 // Petite Lune avec la phase exacte (élongation en degrés : 0 nouvelle, 180 pleine)

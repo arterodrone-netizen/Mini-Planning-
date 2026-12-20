@@ -26,6 +26,8 @@ import { initSats, ISS } from './sats.js';
 import { initWelcome } from './welcome.js';
 import { Birds, Cicadas } from './fauna.js';
 import { initPhoto } from './photoui.js';
+import { initTides } from './tideui.js';
+import { initGuide } from './guide.js';
 import { obscuration, lunarAt } from './photo.js';
 import { DeepZoom } from './deepzoom.js';
 import { planNights, objectImage, where, nextRise, TYPE_NAMES, HOW_NAMES, QUALITY } from './deepsky.js';
@@ -120,6 +122,7 @@ function updateWxUI(w, useWx) {
   lastWxPill = key;
   pill.hidden = !key;
   document.body.classList.toggle('wxshow', !!key);
+  const tp = document.getElementById('tidePill'); if (tp) tp.classList.toggle('low', !!key);
   if (key) {
     const [a, b, c] = key.split('|');
     $('#wxIc').textContent = a; $('#wxT').textContent = b; $('#wxD').textContent = c;
@@ -295,6 +298,7 @@ function update() {
     fog.hidden = false;
   } else fog.hidden = true;
   updateWxUI(wxw, useWx);
+  try { updateTidePill(utc); } catch (e) { /* pas encore prêt */ }
   updateLive();
   noonPass();
   dirty = true;
@@ -915,6 +919,44 @@ function exitSystem(v) {
   dirty = true;
 }
 $('#btnSystem').onclick = () => (solar.on ? exitSystem() : enterSystem());
+// ---------- Mode Marées (vue à part, le décor 3D est en pause) ----------
+const tide = initTides({ getPlace: () => state.place, toast: (t) => toast(t), onExit: () => exitTides(true) });
+function enterTides() {
+  if (tide.on) return;
+  if (solar.on) exitSystem();
+  if (typeof PM !== 'undefined' && PM) exitPass();
+  if (document.body.classList.contains('obsmode')) exitObs();
+  togglePlay(false);
+  setMenu(false);
+  hideHint();
+  tide.enter(curUtc());
+  applyOrientUI();
+}
+function exitTides(fromView) {
+  if (!fromView && tide.on) { tide.exit(); return; }
+  setMenu(false);
+  applyOrientUI();
+  resize();
+  needUpdate = true;
+  dirty = true;
+}
+$('#btnTides').onclick = () => enterTides();
+$('#tidePill').onclick = () => enterTides();
+// pastille « ↑ Pleine mer 14h32 » sous la barre du haut, quand on est près de la mer
+let tideKey = '';
+function updateTidePill(utc) {
+  const k = state.place.lat.toFixed(3) + ',' + state.place.lon.toFixed(3) + ',' + Math.floor(utc / 300000);
+  if (k === tideKey) return;
+  tideKey = k;
+  let p = null;
+  try { p = tide.pill(utc); } catch (e) { p = null; }
+  const el = $('#tidePill');
+  el.hidden = !p;
+  if (p) { $('#tpArr').textContent = p.high ? '↑' : '↓'; $('#tpTxt').textContent = p.text; }
+  const sub = $('#tideSub');
+  if (sub) { const i = tide.info(state.place.lat, state.place.lon); sub.textContent = i.ok ? i.port.name + (i.km < 3 ? '' : ' · ' + Math.round(i.km) + ' km') : 'Côtes françaises'; }
+}
+
 
 // ---------- Suivi réaliste (vue Champ) : le ciel suit l'orientation du téléphone ----------
 const orient = initOrientation();
@@ -2639,6 +2681,7 @@ function frame(now) {
   const dt = Math.max(0, Math.min(0.1, (now - lastT) / 1000));
   lastT = now;
   if (solar.on) { solar.frame(dt); requestAnimationFrame(frame); return; } // la vue 3D est en pause
+  if (tide.on) { requestAnimationFrame(frame); return; }
   stepTween(now);
   pmFrameStep(dt);
   obsStep(now);
@@ -2709,7 +2752,82 @@ document.body.classList.add('ready');
 requestAnimationFrame(frame);
 
 // accès pour les tests
-window.__sv = { deep, photo, jumpTo, solar, state, sky, birds, cicadas, faunaTick, update, setView, setDate, recomputeDay, lookAtSun, lookAtMoon, choosePlace, get cur() { return cur; }, get moonDay() { return moonDay; }, get lun() { return lun; } };
+// ---------- Guide de l'appli ----------
+function guideTween(fn, ms) {
+  // petite animation de démonstration pendant une bulle ; renvoie la fonction d'arrêt
+  let raf = 0, t0 = performance.now(), stop = false;
+  const step = (now) => { if (stop) return; fn(((now - t0) % ms) / ms, now - t0); dirty = true; raf = requestAnimationFrame(step); };
+  raf = requestAnimationFrame(step);
+  return () => { stop = true; cancelAnimationFrame(raf); };
+}
+const guide = initGuide({
+  toast: (t) => toast(t),
+  prepare() {
+    setMenu(false); closeSettings(); closeDeep(); closePasses(); photo.close();
+    if (photo.aiming) photo.endAim();
+    togglePlay(false);
+  },
+  snapshot() {
+    return { view: state.view, y: YEAR, m: state.month, d: state.day, min: state.minutes, look: { ...sky.look }, orbit: { ...sky.orbit }, tint: state.moonTint, place: state.place };
+  },
+  closeAll() {
+    setMenu(false); closeSettings(); closeDeep(); closePasses(); photo.close();
+    if (solar.on) exitSystem();
+    if (tide.on) tide.exit();
+  },
+  reset() { this.closeAll(); },
+  restore(s) {
+    this.closeAll();
+    togglePlay(false);
+    if (state.view !== s.view) setView(s.view);
+    if (s.y !== YEAR || s.m !== state.month || s.d !== state.day) setDate(s.m, s.d, true, s.y);
+    state.minutes = s.min;
+    Object.assign(sky.look, s.look); Object.assign(sky.orbit, s.orbit);
+    if (state.moonTint !== s.tint) { state.moonTint = s.tint; syncToggles(); }
+    hideDso();
+    applyTrack && applyTrack();
+    update();
+    needUpdate = true; dirty = true;
+  },
+  menu(open, sel) {
+    setMenu(open);
+    if (open && sel) { const el = $(sel); if (el) el.scrollIntoView({ block: 'nearest' }); }
+  },
+  view(v) { if (state.view !== v) setView(v); },
+  night() {
+    if (state.view !== 'field') setView('field');
+    state.minutes = 22 * 60 + 30; update();
+    Object.assign(sky.look, { yaw: 180, pitch: 32, fov: 75 }); dirty = true;
+  },
+  demoTime() {
+    const m0 = state.minutes;
+    return guideTween((f) => { state.minutes = (m0 + Math.sin(f * Math.PI * 2) * 150 + 1440) % 1440; update(); }, 4000);
+  },
+  demoLook() {
+    if (state.view !== 'field') return null;
+    const y0 = sky.look.yaw;
+    return guideTween((f) => { sky.look.yaw = y0 + Math.sin(f * Math.PI * 2) * 25; }, 5000);
+  },
+  demoZoom(a, b) {
+    if (state.view !== 'field') return null;
+    return guideTween((f) => { const k = 0.5 - 0.5 * Math.cos(f * Math.PI * 2); sky.look.fov = a * Math.pow(b / a, k); }, 5200);
+  },
+  system(on) { if (on && !solar.on) enterSystem(); if (!on && solar.on) exitSystem(); },
+  photo(tab) { photo.open(tab); },
+  passes(on) { if (on) openPasses(); else closePasses(); },
+  tides(on) {
+    if (!on) { if (tide.on) tide.exit(); return; }
+    if (tide.on) return;
+    // loin des côtes : démonstration à Brest
+    const i = tide.info(state.place.lat, state.place.lon);
+    togglePlay(false); setMenu(false);
+    tide.enter(curUtc(), i.ok ? null : { name: 'Brest', lat: 48.383, lon: -4.495, tz: 'Europe/Paris' });
+  },
+});
+$('#btnGuide').onclick = () => { setMenu(false); guide.open(); };
+$('#setGuide').onclick = () => { closeSettings(); guide.open(); };
+
+window.__sv = { guide, tide, deep, photo, jumpTo, solar, state, sky, birds, cicadas, faunaTick, update, setView, setDate, recomputeDay, lookAtSun, lookAtMoon, choosePlace, get cur() { return cur; }, get moonDay() { return moonDay; }, get lun() { return lun; } };
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});

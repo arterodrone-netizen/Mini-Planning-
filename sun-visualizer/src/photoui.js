@@ -332,7 +332,7 @@ export function initPhoto(api) {
     if (now - AIM.last > 120) { AIM.last = now; syncAim(); }
   }
   return {
-    open, frame, get aiming() { return !!AIM; }, endAim,
+    open, close, frame, get aiming() { return !!AIM; }, endAim,
     horizon: () => { const h = hzGet(); return h && h.p; },
   };
 }

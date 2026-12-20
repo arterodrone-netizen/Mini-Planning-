@@ -50,6 +50,17 @@ supposé parfaitement dégagé : pas de nuages ni de pollution.
 - Flèches de date : la date et le ciel suivent immédiatement ; le calcul complet de la journée attend la fin des appuis. Décalages horaires mémorisés (Intl est lent sur Safari).
 - Nuages : recalculés seulement si le ciel change vraiment ; l'affinage à l'arrêt attend qu'on ne touche plus l'écran et se fait par petites images (1/9 ou 1/16 des points) recopiées dans l'image finale, au lieu d'un motif en damier qui coûtait une image entière à chaque passe ; calcul léger pendant le mouvement.
 
+## Version 33 (guide de l'appli, mode Marées)
+
+- **Guide de l'appli** (première ligne du menu ☰, et dans les Réglages) : une fenêtre avec 8 thèmes courts — le temps et le Soleil, les vues, le ciel de nuit, la Lune, le système solaire, le mode Photo, les satellites, les marées. Dans chaque thème, l'écran s'assombrit, l'élément expliqué est éclairé et montré par une flèche, et une bulle l'explique en une ou deux phrases ; toucher l'écran passe à la bulle suivante (✕ pour quitter). Les gestes (glisser, pincer, toucher) sont seulement montrés par un doigt animé : il n'y a rien à faire. Le guide ouvre lui-même les vues nécessaires, puis remet l'appli exactement comme avant. Les thèmes déjà vus portent un ✓. Au premier lancement, une petite bulle propose « Nouveau ? Découvre l'appli en 1 minute ».
+- **Mode Marées** (ligne « Marées » du menu ☰) : une vue à part, comme le Système solaire, pour toutes les côtes françaises (Manche, Atlantique, Méditerranée, Corse comprise), avec le port de référence le plus proche parmi 42 et sa distance :
+  - la hauteur d'eau maintenant, montante ou descendante, et la prochaine pleine ou basse mer ;
+  - la courbe de la journée (glisser le doigt dessus pour lire la hauteur à toute heure), les pleines et basses mers avec heure, hauteur et coefficient ; la cloche crée un rappel de calendrier 30 min avant ;
+  - le coefficient (20 à 120 : mortes-eaux, marée moyenne, vives-eaux, grande marée) et le lien avec la Lune (prochaine nouvelle ou pleine Lune et le jour des plus fortes marées) ;
+  - les 7 prochains jours, grandes marées en doré ; en Méditerranée, une note explique que la marée y est très faible.
+  - Près de la mer, une petite pastille sous la barre du haut donne la prochaine marée (« ↑ Pleine mer 14h32 ») et ouvre ce mode. Hors de France : « Marées disponibles sur les côtes françaises ».
+  - Calcul hors ligne par la méthode harmonique (47 ondes, corrections nodales), à partir de 18 mois de mesures horaires des marégraphes du SHOM. Vérifié sur des mesures réelles : écart typique de 5 à 7 min et 5 à 10 cm à Brest, Saint-Malo, Arcachon. Indicatif, ne pas utiliser pour la navigation. Le décor 3D ne change pas.
+
 ## Version 32 (mode Photo, constellations, zoom profond, système solaire 3D, nuit plus noire, oiseaux et cigales)
 
 - **Mode Photo** (bouton appareil photo) avec quatre onglets :

@@ -27,10 +27,13 @@ import { initWelcome } from './welcome.js';
 import { Birds, Cicadas } from './fauna.js';
 import { initPhoto } from './photoui.js';
 import { initTides } from './tideui.js';
+import { initSkyHub, planetObject, starObject } from './skyhub.js';
+import { initPlanetCard } from './planetcard.js';
+import { STARCAT } from './starcat.js';
 import { initGuide } from './guide.js';
 import { obscuration, lunarAt } from './photo.js';
 import { DeepZoom } from './deepzoom.js';
-import { planNights, objectImage, where, nextRise, TYPE_NAMES, HOW_NAMES, QUALITY } from './deepsky.js';
+import { planNights, objectImage, where, nextRise, TYPE_NAMES, HOW_NAMES, QUALITY, rateItem } from './deepsky.js';
 
 const $ = (s) => document.querySelector(s);
 const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -122,7 +125,6 @@ function updateWxUI(w, useWx) {
   lastWxPill = key;
   pill.hidden = !key;
   document.body.classList.toggle('wxshow', !!key);
-  const tp = document.getElementById('tidePill'); if (tp) tp.classList.toggle('low', !!key);
   if (key) {
     const [a, b, c] = key.split('|');
     $('#wxIc').textContent = a; $('#wxT').textContent = b; $('#wxD').textContent = c;
@@ -298,7 +300,7 @@ function update() {
     fog.hidden = false;
   } else fog.hidden = true;
   updateWxUI(wxw, useWx);
-  try { updateTidePill(utc); } catch (e) { /* pas encore prêt */ }
+  try { updateTideSub(); } catch (e) { /* pas encore prêt */ }
   updateLive();
   noonPass();
   dirty = true;
@@ -633,6 +635,9 @@ const endPointer = (e) => {
     const r = canvas.getBoundingClientRect();
     const o = deep.hit((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, r.width, r.height);
     if (o) { showDso(o); tapStart = null; return; }
+    const b = skyHit(e.clientX - r.left, e.clientY - r.top, r.width, r.height);
+    if (b && b.planet) { pcard.open(b.planet, curUtc()); tapStart = null; return; }
+    if (b && b.star) { showDso(starCard(b.star)); tapStart = null; return; }
   }
   // un simple toucher sur la Lune ouvre la vue Lune
   if (e.type === 'pointerup' && tapStart && pointers.size === 0 && state.view !== 'moon' &&
@@ -891,7 +896,23 @@ function hideSheet(wrap, sh) {
 }
 
 // ---------- Vue Système solaire (bouton du menu « + ») ----------
-const solar = initSolar({ getPlace: () => state.place, onExit: (v) => exitSystem(v) });
+const solar = initSolar({ getPlace: () => state.place, onExit: (v) => exitSystem(v), onCard: (id, t) => pcard.open(id, t) });
+// fiche détaillée d'un astre du système solaire (depuis le système solaire, le ciel ou la recherche)
+const pcard = initPlanetCard({
+  getPlace: () => state.place,
+  canObserve: true,
+  observe: (id) => observeBody(id),
+  onClose: () => { if (solar.on) solar.clearSel(); },
+});
+function observeBody(id) {
+  if (solar.on) exitSystem();
+  if (id === 'sun') { if (state.view === 'moon') setView('field'); lookAtSun(); dirty = true; return; }
+  if (id === 'moon') { if (state.view === 'moon') setView('field'); lookAtMoon(); dirty = true; return; }
+  const o = planetObject(id, Date.now());
+  if (!o) return;
+  try { rateItem(o, state.place, Date.now()); } catch (e) {}
+  enterObs(o);
+}
 function enterSystem() {
   if (solar.on) return;
   togglePlay(false);
@@ -905,6 +926,7 @@ function enterSystem() {
 }
 function exitSystem(v) {
   if (!solar.on) return;
+  pcard.close();
   // la date choisie revient dans les autres vues si elle est dans l'année affichée
   const d = solar.localDate(solar.time);
   solar.exit();
@@ -941,18 +963,12 @@ function exitTides(fromView) {
   dirty = true;
 }
 $('#btnTides').onclick = () => enterTides();
-$('#tidePill').onclick = () => enterTides();
-// pastille « ↑ Pleine mer 14h32 » sous la barre du haut, quand on est près de la mer
+// sous-titre de la ligne « Marées » du menu : le port de référence
 let tideKey = '';
-function updateTidePill(utc) {
-  const k = state.place.lat.toFixed(3) + ',' + state.place.lon.toFixed(3) + ',' + Math.floor(utc / 300000);
+function updateTideSub() {
+  const k = state.place.lat.toFixed(3) + ',' + state.place.lon.toFixed(3);
   if (k === tideKey) return;
   tideKey = k;
-  let p = null;
-  try { p = tide.pill(utc); } catch (e) { p = null; }
-  const el = $('#tidePill');
-  el.hidden = !p;
-  if (p) { $('#tpArr').textContent = p.high ? '↑' : '↓'; $('#tpTxt').textContent = p.text; }
   const sub = $('#tideSub');
   if (sub) { const i = tide.info(state.place.lat, state.place.lon); sub.textContent = i.ok ? i.port.name + (i.km < 3 ? '' : ' · ' + Math.round(i.km) + ' km') : 'Côtes françaises'; }
 }
@@ -1432,14 +1448,26 @@ function renderDeep() {
   if (hid.length) html += `<div class="dsec">Pas visibles d’ici ces prochaines nuits</div><div class="dhidden">${hid.map((o) => o.name).join(' · ')}</div>`;
   $('#deepList').innerHTML = html;
 }
-function openDeep() {
+// le hub « Ciel » : recherche, ce soir, événements, objets
+const hub = initSkyHub({
+  getPlace: () => state.place,
+  observe: (o) => enterObs(o),
+  jumpTo: (t, az, alt, fov) => { closeDeep(); jumpTo(t, az, alt, fov); },
+  lookSun: () => { closeDeep(); if (state.view === 'moon') setView('field'); lookAtSun(); dirty = true; },
+  lookMoon: () => { closeDeep(); if (state.view === 'moon') setView('field'); lookAtMoon(); dirty = true; },
+  toast: (m) => toast(m),
+  weatherAt: (t, lat, lon) => weather.at(t, lat, lon),
+  loadWeather: () => weather.load(state.place.lat, state.place.lon),
+  renderObjects: () => renderDeep(),
+});
+function openDeep(tab) {
   setMenu(false);
-  renderDeep();
+  hub.open(typeof tab === 'string' ? tab : undefined);
   deepSh.scrollTop = 0;
   showSheet(deepWrap);
 }
 function closeDeep() { hideSheet(deepWrap, deepSh); }
-$('#btnDeep').onclick = openDeep;
+$('#btnDeep').onclick = () => openDeep();
 $('#deepSheet .close').onclick = closeDeep;
 deepWrap.addEventListener('click', (e) => { if (e.target === deepWrap) closeDeep(); });
 attachSheetDrag(deepWrap, deepSh, [$('#deepSheet .grab'), $('#deepSheet header')], closeDeep);
@@ -1457,6 +1485,46 @@ $('#deepList').addEventListener('click', (e) => {
 });
 
 // ---------- Fiche d'un objet du ciel profond (zoom) ----------
+// toucher le ciel : la planète ou l'étoile brillante la plus proche du doigt
+function skyHit(x, y, w, h) {
+  if (!cur || OB) return null;
+  let best = null, bd = 30;
+  if (state.planets !== false && cur.planets) for (const q of cur.planets) {
+    if (q.alt < -1) continue;
+    const p = sky.skyPointScreen(q.alt, q.az, 0.97);
+    if (!p.visible) continue;
+    const d = Math.hypot(p.x * w - x, p.y * h - y);
+    if (d < bd + 8) { bd = d - 8; best = { planet: q.id }; }
+  }
+  if (best || !state.stars || cur.lim == null) return best;
+  const fov = sky.look.fov, lim = Math.min(cur.lim, fov > 70 ? 2.6 : fov > 40 ? 3.4 : fov > 20 ? 4.1 : 4.6);
+  bd = 24;
+  for (const st of STARCAT) {
+    if (st[2] > lim) continue;
+    const hz = equToHorizontal(st[0], st[1], cur.lst, state.place.lat);
+    if (hz.alt < 0) continue;
+    const p = sky.skyPointScreen(hz.alt, hz.az, 0.97);
+    if (!p.visible) continue;
+    const d = Math.hypot(p.x * w - x, p.y * h - y) + st[2] * 1.5; // à égalité, la plus brillante
+    if (d < bd) { bd = d; best = { star: st }; }
+  }
+  return best;
+}
+function starCard(st) {
+  const o = starObject(st);
+  const T = st[10] != null ? 4600 * (1 / (0.92 * st[10] + 1.7) + 1 / (0.92 * st[10] + 0.62)) : 0;
+  const parts = [o.desc];
+  if (T > 2000 && st[9] > 0) {
+    const rad = Math.sqrt(st[9]) / Math.pow(T / 5772, 2);
+    parts.push('Température de surface d’environ ' + (Math.round((T - 273) / 100) * 100).toLocaleString('fr-FR') + ' °C' + (rad > 1.3 || rad < 0.8 ? ', rayon d’environ ' + (rad >= 10 ? Math.round(rad) : rad.toFixed(1).replace('.', ',')) + ' fois celui du Soleil.' : ', taille proche de celle du Soleil.'));
+  }
+  if (st[8]) {
+    const y = new Date().getFullYear() - Math.round(st[8]);
+    if (st[8] > 4 && st[8] < 3000) parts.push('La lumière visible aujourd’hui est partie de l’étoile vers ' + (y < 0 ? -y + ' av. J.-C.' : 'l’an ' + y) + '.');
+  }
+  o.desc = parts.join(' ');
+  return o;
+}
 function showDso(o) {
   const el = $('#dsoCard');
   $('#dsoImg').src = objectImage(o, 128);
@@ -2465,7 +2533,7 @@ async function remoteSearch(q, local) {
     const list = (j.results || []).map((x) => ({
       name: x.name,
       detail: [x.admin1, x.country].filter(Boolean).join(', '),
-      lat: x.latitude, lon: x.longitude, tz: x.timezone,
+      lat: x.latitude, lon: x.longitude, tz: x.timezone, pop: x.population || 0,
     }));
     const seen = new Set();
     const merged = [...local, ...list].filter((c) => {
@@ -2508,7 +2576,7 @@ function showResults(list, pending, error) {
 }
 
 function choosePlace(c) {
-  state.place = { name: c.name, detail: c.detail || '', lat: c.lat, lon: c.lon, tz: c.tz || null };
+  state.place = { name: c.name, detail: c.detail || '', lat: c.lat, lon: c.lon, tz: c.tz || null, pop: c.pop || 0 };
   save();
   input.value = c.name;
   results.hidden = true;
@@ -2815,7 +2883,7 @@ const guide = initGuide({
   system(on) { if (on && !solar.on) enterSystem(); if (!on && solar.on) exitSystem(); },
   photo(tab) { photo.open(tab); },
   passes(on) { if (on) openPasses(); else closePasses(); },
-  tideTab(t) { tide.setTab(t); },
+  tideDemo() { return tide.demoPan(); },
   tides(on) {
     if (!on) { if (tide.on) tide.exit(); return; }
     if (tide.on) return;
@@ -2828,7 +2896,7 @@ const guide = initGuide({
 $('#btnGuide').onclick = () => { setMenu(false); guide.open(); };
 $('#setGuide').onclick = () => { closeSettings(); guide.open(); };
 
-window.__sv = { guide, tide, deep, photo, jumpTo, solar, state, sky, birds, cicadas, faunaTick, update, setView, setDate, recomputeDay, lookAtSun, lookAtMoon, choosePlace, get cur() { return cur; }, get moonDay() { return moonDay; }, get lun() { return lun; } };
+window.__sv = { pcard, skyHit, guide, tide, deep, hub, openDeep, photo, jumpTo, solar, state, sky, birds, cicadas, faunaTick, update, setView, setDate, recomputeDay, lookAtSun, lookAtMoon, choosePlace, get cur() { return cur; }, get moonDay() { return moonDay; }, get lun() { return lun; } };
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});

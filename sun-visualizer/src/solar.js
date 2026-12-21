@@ -1,15 +1,20 @@
 // Vue « Système solaire » : le Soleil au centre, les planètes sur des orbites également espacées,
 // vues du dessus (pôle nord de l'écliptique) ; on peut basculer, tourner et zoomer (gestes, inertie).
-// Touche une planète : sa petite fiche. Une barre de temps sur 12 ans.
+// Toucher une planète : sa fiche détaillée. Une barre de temps sur 12 ans.
 import { PLANETS, helio, visiblePlanets } from './planets.js';
 import { moonEcliptic } from './moon.js';
 import { tzOffsetMinutes, directionName } from './astro.js';
+import { helioEcl } from './bodies.js';
+
+// planètes + deux planètes naines : Cérès (ceinture d'astéroïdes) et Pluton
+const ALL = [...PLANETS.slice(0, 4), { id: 'ceres', name: 'Cérès', color: '#a8a8a8', size: 2.2, dwarf: true }, ...PLANETS.slice(4), { id: 'pluto', name: 'Pluton', color: '#d9c2a8', size: 2.4, dwarf: true }];
+const hpos = (id, t) => (id === 'ceres' || id === 'pluto' ? helioEcl(id, t) : helio(id, t));
 
 const MONTHS_SHORT = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const DAY = 86400000;
 const SPEEDS = [{ label: '1 sem./s', d: 7 }, { label: '1 mois/s', d: 30.44 }, { label: '6 mois/s', d: 182.6 }, { label: '2 ans/s', d: 730.5 }];
 
-export function initSolar({ getPlace, onExit }) {
+export function initSolar({ getPlace, onExit, onCard }) {
   const $ = (s) => document.querySelector(s);
   const view = $('#sysView'), cv = $('#sysCanvas'), g = cv.getContext('2d');
   const top = $('#sysTop'), panel = $('#sysPanel'), track = $('#sysTrack'), thumb = $('#sysThumb');
@@ -252,27 +257,29 @@ export function initSolar({ getPlace, onExit }) {
     const { cx, cy, rMax } = S.lay;
     const k = Math.min(1.25, rMax / 170);
     const sunR = 9 * k, r0 = sunR + 15 * k;
-    const R = (i) => r0 + (i * (rMax - r0)) / (PLANETS.length - 1);
+    const R = (i) => r0 + (i * (rMax - r0)) / (ALL.length - 1);
     const ang = (p) => Math.atan2(p.y, p.x);
     const zs = Math.pow(V.zoom, 0.6);
     // orbites
     g.lineWidth = 1;
-    PLANETS.forEach((p, i) => {
-      g.strokeStyle = V.sel === p.id ? 'rgba(255,210,122,.55)' : p.id === 'earth' ? 'rgba(110,160,255,.28)' : 'rgba(160,180,230,.15)';
+    ALL.forEach((p, i) => {
+      g.strokeStyle = V.sel === p.id ? 'rgba(255,210,122,.55)' : p.id === 'earth' ? 'rgba(110,160,255,.28)' : p.dwarf ? 'rgba(160,180,230,.1)' : 'rgba(160,180,230,.15)';
+      g.setLineDash(p.dwarf ? [3, 5] : []);
       g.beginPath();
       for (let j = 0; j <= 120; j++) { const a = (j / 120) * Math.PI * 2, q = proj(R(i) * Math.cos(a), R(i) * Math.sin(a)); if (j) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); }
       g.stroke();
     });
+    g.setLineDash([]);
     // traînées : le chemin parcouru ces derniers mois
-    const pos = PLANETS.map((p) => helio(p.id, S.t));
-    PLANETS.forEach((p, i) => {
+    const pos = ALL.map((p) => hpos(p.id, S.t));
+    ALL.forEach((p, i) => {
       const period = 365.25 * Math.pow(Math.hypot(pos[i].x, pos[i].y), 1.5);
       const span = Math.min(150, period * 0.45) * DAY, N = 28;
       g.lineWidth = 2 * Math.min(1.2, k);
       g.strokeStyle = p.color;
       let a0 = ang(pos[i]);
       for (let j = 1; j <= N; j++) {
-        let a1 = ang(helio(p.id, S.t - (span * j) / N));
+        let a1 = ang(hpos(p.id, S.t - (span * j) / N));
         if (a1 > a0) a1 -= Math.PI * 2;
         if (a0 - a1 > Math.PI) break;
         g.globalAlpha = 0.55 * (1 - j / N);
@@ -285,7 +292,7 @@ export function initSolar({ getPlace, onExit }) {
     });
     // corps à dessiner, du plus lointain au plus proche
     const bodies = [{ id: 'sun', q: proj(0, 0) }];
-    PLANETS.forEach((p, i) => { const a = ang(pos[i]); bodies.push({ id: p.id, p, i, a, q: proj(R(i) * Math.cos(a), R(i) * Math.sin(a)) }); });
+    ALL.forEach((p, i) => { const a = ang(pos[i]); bodies.push({ id: p.id, p, i, a, q: proj(R(i) * Math.cos(a), R(i) * Math.sin(a)) }); });
     bodies.sort((u, v) => v.q.back - u.q.back);
     V.hits = [];
     g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -340,7 +347,7 @@ export function initSolar({ getPlace, onExit }) {
       const want = x + ux * (lo + Math.abs(ux) * tw * 0.35);
       let lx = clampX(want), ly = y + uy * lo;
       if (Math.abs(lx - want) > 2) { lx = clampX(x); ly = y - (p.id === 'saturn' ? r * 1.2 : r) - 9 * k; }
-      g.fillStyle = V.sel === p.id ? '#ffd27a' : p.id === 'earth' ? '#8fb8ff' : S.visible.has(p.id) ? '#ffd27a' : 'rgba(255,255,255,.82)';
+      g.fillStyle = V.sel === p.id ? '#ffd27a' : p.id === 'earth' ? '#8fb8ff' : S.visible.has(p.id) ? '#ffd27a' : p.dwarf ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.82)';
       g.shadowColor = 'rgba(0,0,0,.9)'; g.shadowBlur = 4;
       g.fillText(p.name, lx, ly);
       g.shadowBlur = 0;
@@ -356,7 +363,7 @@ export function initSolar({ getPlace, onExit }) {
     const ld = localDate(S.t);
     $('#sysDateT').textContent = `${ld.d} ${MONTHS_SHORT[ld.m - 1]} ${ld.y}`;
     const today = localDate(Date.now());
-    $('#sysDateS').textContent = ld.y === today.y && ld.m === today.m && ld.d === today.d ? 'Aujourd’hui · touche pour choisir un jour' : 'Touche pour choisir un jour';
+    $('#sysDateS').textContent = ld.y === today.y && ld.m === today.m && ld.d === today.d ? 'Aujourd’hui · choisir un jour' : 'Choisir un jour';
     placeThumb();
   }
 
@@ -424,43 +431,16 @@ export function initSolar({ getPlace, onExit }) {
     if (moving) S.dirty = true;
   }
 
-  // ---- fiche d'une planète ----
-  const INFO = {
-    sun: ['Le Soleil', 'Notre étoile : une immense boule de gaz brûlant qui éclaire et chauffe tout le système.', [['Taille', '109 × la Terre'], ['Surface', '5 500 °C'], ['Âge', '4,6 milliards d’années'], ['Rotation', '≈ 25 jours']], 'Il contient à lui seul 99,8 % de toute la matière du système solaire.'],
-    mercury: ['Mercure', 'La plus petite planète, et la plus proche du Soleil.', [['Distance au Soleil', '58 millions de km'], ['Taille', '0,38 × la Terre'], ['Une année', '88 jours'], ['Un jour', '176 jours'], ['Lunes', 'aucune']], 'Un jour y dure deux années : le Soleil met 176 jours à revenir au même endroit du ciel.'],
-    venus: ['Vénus', 'Une planète rocheuse cachée sous d’épais nuages acides.', [['Distance au Soleil', '108 millions de km'], ['Taille', '0,95 × la Terre'], ['Une année', '225 jours'], ['Un jour', '117 jours'], ['Lunes', 'aucune']], 'La plus chaude des planètes (465 °C), plus que Mercure : et elle tourne à l’envers.'],
-    earth: ['La Terre', 'Notre planète, la seule où l’on connaît la vie.', [['Distance au Soleil', '150 millions de km'], ['Taille', '12 742 km de large'], ['Une année', '365,25 jours'], ['Un jour', '24 heures'], ['Lunes', '1']], '71 % de sa surface est couverte d’océans.'],
-    moon: ['La Lune', 'Notre satellite naturel, qui nous montre toujours la même face.', [['Distance à la Terre', '384 400 km'], ['Taille', '0,27 × la Terre'], ['Un tour de la Terre', '27,3 jours'], ['Cycle des phases', '29,5 jours']], 'Elle s’éloigne de la Terre d’environ 3,8 cm chaque année.'],
-    mars: ['Mars', 'La planète rouge, couverte d’une poussière de rouille.', [['Distance au Soleil', '228 millions de km'], ['Taille', '0,53 × la Terre'], ['Une année', '687 jours'], ['Un jour', '24 h 40'], ['Lunes', '2']], 'On y trouve Olympus Mons, le plus haut volcan connu : 22 km de haut.'],
-    jupiter: ['Jupiter', 'La plus grande planète : une géante de gaz.', [['Distance au Soleil', '778 millions de km'], ['Taille', '11 × la Terre'], ['Une année', '11,9 ans'], ['Un jour', '9 h 56'], ['Lunes', '95']], 'Sa Grande Tache rouge est une tempête plus grande que la Terre, qui souffle depuis des siècles.'],
-    saturn: ['Saturne', 'La géante aux anneaux de glace et de roche.', [['Distance au Soleil', '1,4 milliard de km'], ['Taille', '9,4 × la Terre'], ['Une année', '29,5 ans'], ['Un jour', '10 h 34'], ['Lunes', '146']], 'Elle est si légère pour sa taille qu’elle flotterait sur l’eau.'],
-    uranus: ['Uranus', 'Une géante de glace, couchée sur le côté.', [['Distance au Soleil', '2,9 milliards de km'], ['Taille', '4 × la Terre'], ['Une année', '84 ans'], ['Un jour', '17 h 14'], ['Lunes', '28']], 'Son axe est penché de 98° : elle roule autour du Soleil comme une bille.'],
-    neptune: ['Neptune', 'La planète la plus lointaine, d’un bleu profond.', [['Distance au Soleil', '4,5 milliards de km'], ['Taille', '3,9 × la Terre'], ['Une année', '165 ans'], ['Un jour', '16 h 06'], ['Lunes', '16']], 'Les vents les plus rapides du système solaire y soufflent à plus de 2 000 km/h.'],
-  };
+  // ---- fiche détaillée (planetcard.js) ----
   const card = $('#sysCard');
   window.__sysHits = () => V.hits.map((h) => { const r = cv.getBoundingClientRect(); return { id: h.id, x: h.x + r.left, y: h.y + r.top }; });
   function openCard(id) {
-    const I = INFO[id];
-    if (!I) return;
     V.sel = id; S.dirty = true;
-    const ld = localDate(S.t);
-    let vis;
-    if (id === 'earth') vis = 'C’est d’ici que tu regardes le ciel.';
-    else if (id === 'sun') vis = 'Ne le regarde jamais directement, même avec des lunettes de soleil.';
-    else if (id === 'moon') vis = 'Visible presque toutes les nuits : regarde la vue Lune pour sa phase.';
-    else {
-      const x = (S.visList || []).find((q) => q.id === id);
-      vis = x ? `Visible la nuit du ${ld.d} ${MONTHS_SHORT[ld.m - 1]} : ${x.when}, ${directionName(x.az).toLowerCase()} (${x.single ? 'vers ' + x.from : x.from + '–' + x.to}).` : (PLANETS.find((p) => p.id === id).eye ? `Pas visible à l’œil nu la nuit du ${ld.d} ${MONTHS_SHORT[ld.m - 1]}.` : 'Trop faible pour l’œil nu : il faut un télescope.');
-    }
-    const col = id === 'sun' ? '#ffd65e' : id === 'moon' ? '#d9d9d9' : PLANETS.find((p) => p.id === id).color;
-    card.innerHTML = `<div class="grab"></div><div class="sc-h"><i style="background:${col}"></i><b>${I[0]}</b><button class="sc-x" aria-label="Fermer">✕</button></div><p class="sc-i">${I[1]}</p><div class="sc-n">${I[2].map(([a, b]) => `<div><small>${a}</small><b>${b}</b></div>`).join('')}</div><p class="sc-f">${I[3]}</p><p class="sc-v">${vis}</p>`;
-    card.style.transform = '';
-    card.hidden = false;
-    requestAnimationFrame(() => card.classList.add('open'));
+    onCard && onCard(id, S.t);
   }
   function closeCard() {
+    if (V.sel) { V.sel = null; S.dirty = true; }
     if (card.hidden) return;
-    V.sel = null; S.dirty = true;
     card.classList.remove('open'); card.style.transform = '';
     setTimeout(() => { if (!card.classList.contains('open')) card.hidden = true; }, 260);
   }
@@ -478,6 +458,7 @@ export function initSolar({ getPlace, onExit }) {
     get time() { return S.t; },
     get layout() { return S.lay; },
     localDate,
+    clearSel() { V.sel = null; S.dirty = true; },
     enter(t) {
       S.on = true;
       view.hidden = false;

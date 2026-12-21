@@ -41,7 +41,7 @@ export const SHOWERS = [
 ];
 for (const s of SHOWERS) Object.assign(s, { type: 'filante', how: 0, look: 'meteor', size: [1500, 1500], pa: 0 });
 
-export const TYPE_NAMES = { gal: 'Galaxie', neb: 'Nébuleuse', amas: 'Amas d’étoiles', vl: 'Voie lactée', filante: 'Étoiles filantes' };
+export const TYPE_NAMES = { gal: 'Galaxie', neb: 'Nébuleuse', amas: 'Amas d’étoiles', vl: 'Voie lactée', filante: 'Étoiles filantes', star: 'Étoile', planet: 'Planète', const: 'Constellation' };
 export const HOW_NAMES = ['Œil nu', 'Jumelles', 'Télescope'];
 
 const NIGHTS = 7, STEP = 15; // minutes
@@ -112,6 +112,24 @@ function rateNight(o, night, place) {
 
 export const QUALITY = (f) => (f >= 0.72 ? { k: 3, w: 'Excellente' } : f >= 0.5 ? { k: 2, w: 'Bonne' } : f >= 0.28 ? { k: 1, w: 'Moyenne' } : f > 0.05 ? { k: 0, w: 'Difficile' } : { k: -1, w: 'Pas visible' });
 
+// « ce soir » : la nuit en cours tant que son meilleur moment n'est pas passé, sinon la suivante
+function upcoming(nights, now) {
+  const n0 = nights[0];
+  if (n0 && n0.f > 0.05 && n0.t < now - 20 * 60000 && nights[1]) return nights[1];
+  return n0;
+}
+// Note des 7 prochaines nuits pour un objet quelconque (étoile, planète, constellation trouvée par la recherche)
+let _nk = '', _nights = null;
+export function rateItem(o, place, now = Date.now()) {
+  const k = place.lat + ',' + place.lon + '/' + Math.floor(now / 1800000);
+  if (k !== _nk || !_nights) { _nights = nightSamples(place, now); _nk = k; }
+  o.nights = _nights.map((n) => ({ ...rateNight(o, n, place), y: n.y, m: n.m, d: n.d }));
+  o.best = o.nights.reduce((a, b) => (b.f > a.f ? b : a), o.nights[0]);
+  o.tonight = upcoming(o.nights, now);
+  o.visible = o.best.f > 0.05;
+  return o;
+}
+
 // La liste pour les prochaines nuits, des meilleurs objets aux moins bons
 export function planNights(place, now = Date.now()) {
   const nights = nightSamples(place, now);
@@ -138,7 +156,7 @@ export function planNights(place, now = Date.now()) {
       return { ...r, y: n.y, m: n.m, d: n.d };
     });
     o.best = o.nights.reduce((a, b) => (b.f > a.f ? b : a), o.nights[0]);
-    o.tonight = o.nights[0];
+    o.tonight = upcoming(o.nights, now);
     o.visible = o.best.f > 0.05;
     o.score = o.tonight.f * 1.2 + o.best.f * 0.5 + (o.type === 'filante' && o.peakDay <= 7 ? 0.6 : 0) - o.how * 0.06;
   }
@@ -289,6 +307,16 @@ export function objectImage(o, size = 256) {
     for (let i = 0; i < 40; i++) { g.fillStyle = 'rgba(8,8,14,.18)'; g.beginPath(); g.ellipse((R() - 0.5) * S * 0.25, (R() - 0.5) * S * 1.8, 4 + R() * 9, 10 + R() * 30, 0, 0, 7); g.fill(); }
     g.globalCompositeOperation = 'lighter';
     for (let i = 0; i < 400; i++) star((R() - 0.5) * S * 0.7, (R() - 0.5) * S * 1.9, 0.4 + R() * 0.6, 'rgba(240,240,255,A)');
+  } else if (L === 'star' || L === 'planet') {
+    // étoile ou planète : un point lumineux à sa couleur, avec aigrettes pour les étoiles
+    const col = o.rgb || '255,240,220';
+    glow(0, 0, S * 0.9, 'rgba(' + col + ',A)', 0.18);
+    glow(0, 0, S * 0.35, 'rgba(' + col + ',A)', 0.55);
+    if (L === 'star') {
+      g.strokeStyle = 'rgba(' + col + ',.5)'; g.lineWidth = Math.max(1, S / 60);
+      for (const a of [0, Math.PI / 2]) { g.beginPath(); g.moveTo(Math.cos(a) * S * 0.8, Math.sin(a) * S * 0.8); g.lineTo(-Math.cos(a) * S * 0.8, -Math.sin(a) * S * 0.8); g.stroke(); }
+    }
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(0, 0, S * (L === 'planet' ? 0.11 : 0.07), 0, 7); g.fill();
   } else if (L === 'meteor') {
     for (let i = 0; i < 14; i++) {
       const a = R() * Math.PI * 2, r0 = S * (0.12 + R() * 0.3), r1 = r0 + S * (0.2 + R() * 0.35);

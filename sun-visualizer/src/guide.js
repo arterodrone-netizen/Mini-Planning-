@@ -86,15 +86,13 @@ export function initGuide(g) {
     {
       id: 'tides', ic: 'wave', title: 'Les marées', dur: '40 s',
       steps: [
-        { before: () => { g.reset(); g.menu(true, '#btnTides'); }, target: '#btnTides', title: 'Le mode Marées', text: 'Pour toutes les côtes françaises : Manche, Atlantique et Méditerranée. Touche le nom du port en haut pour en choisir un autre.', wait: 380 },
-        { before: () => { g.menu(false); g.tides(true); g.tideTab('now'); }, target: '#tdHero', title: 'La mer maintenant', text: 'La hauteur d’eau, si elle monte ou descend, et la jauge : où en est la marée entre la basse et la pleine mer.', wait: 320 },
-        { target: '#tdStats', title: 'Les chiffres clés', text: 'Vitesse de l’eau, courant, durée de la montée, marnage, niveau moyen, effet de la pression. Touche une case pour son explication.', scroll: true },
-        { target: '#tdCurve', title: 'La courbe du jour', text: 'Glisse le doigt dessus pour lire la marée à toute heure. Le fond sombre montre la nuit, les pointillés le niveau moyen.', gesture: 'swipe', scroll: true },
-        { target: '.td-coef', title: 'Le coefficient', text: 'De 20 à 120, il dit la force de la marée. Au-dessus de 100 : grande marée, quelques jours après la pleine ou la nouvelle Lune.', scroll: true },
-        { before: () => g.tideTab('prev'), target: '#tdTabs button[data-t="prev"]', title: 'Prévisions', text: 'Le deuxième onglet regarde plus loin : 7 jours, 30 jours, grandes marées, pêche à pied et records.', gesture: 'tap', wait: 250 },
-        { target: '.td-c30', title: '30 jours d’un coup d’œil', text: 'Un bâton par jour, en doré les grandes marées. Les ronds montrent pleines et nouvelles Lunes. Touche un jour pour sa courbe.', scroll: true },
-        { target: '.td-fish', title: 'Pêche à pied', text: 'Les plus basses mers de jour des trois prochains mois, avec un fort coefficient. La cloche crée un rappel.', scroll: true },
-        { before: () => g.tides(false), target: '#tidePill', title: 'Au bord de la mer', text: 'Près de la côte, cette pastille donne la prochaine marée. Touche-la pour ouvrir ce mode.', optional: true, wait: 300 },
+        { before: () => { g.reset(); g.menu(true, '#btnTides'); }, target: '#btnTides', title: 'Le mode Marées', text: 'Pour toutes les côtes françaises : Manche, Atlantique et Méditerranée. Le nom du port, en haut, permet d’en choisir un autre.', wait: 380 },
+        { before: () => { g.menu(false); g.tides(true); }, target: '#tdGraph', title: 'La courbe', text: 'Faire glisser la courbe vers la gauche pour avancer dans le temps. Le trait central marque l’instant étudié. Heures des pleines et basses mers, coefficient au-dessus, nuit en sombre.', gesture: 'swipe', at: '#tdCurve', demo: () => g.tideDemo(), wait: 320 },
+        { target: '#tdZoom', title: 'Jour ou semaine', text: 'Ces boutons, ou deux doigts écartés ou rapprochés, changent l’échelle : d’une journée à une semaine. « Maintenant » revient à l’instant présent.', gesture: 'tap' },
+        { target: '#tdHero', title: 'L’instant étudié', text: 'Hauteur d’eau, sens de la marée, prochaine pleine ou basse mer et temps restant. Ce bloc suit le curseur. La cloche prépare un rappel.', scroll: true },
+        { target: '#tdStats', title: 'Les chiffres clés', text: 'Coefficient, marnage, courant, vitesse de l’eau, durée de la montée ou de la descente. Chaque case porte sa ligne d’explication ; un toucher donne le détail.', scroll: true },
+        { target: '.td-c30', title: '30 jours d’un coup d’œil', text: 'Un bâton par jour, en doré les grandes marées. Toucher ou faire glisser sur un jour y amène la courbe.', gesture: 'swipe', scroll: true },
+        { target: '.td-fish', title: 'Pêche à pied et grandes marées', text: 'Plus bas : grandes marées de l’année, plus basses mers de jour pour la pêche à pied, records. Toucher une ligne affiche ce jour sur la courbe.', scroll: true, optional: true },
       ],
     },
   ];

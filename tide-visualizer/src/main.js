@@ -325,7 +325,6 @@ function renderHeader() {
   $('#profileBtn').innerHTML = `${PI[prof.id]}<span>${esc(prof.name)}</span>`;
   document.documentElement.style.setProperty('--acc', prof.color);
   document.body.dataset.prof = prof.id;
-  $('meta[name=theme-color]')?.setAttribute('content', '#0B2545');
 }
 function profileCards(sel) {
   return PROFILES.map(p => `<button class="prof-card press${p.id === sel ? ' on' : ''}" data-profile="${p.id}" style="--pc:${p.color}" aria-pressed="${p.id === sel}">
@@ -412,23 +411,8 @@ function bind() {
   }, 30000);
 }
 
-// iOS (app installée, barre d'état translucide) : la zone d'affichage est plus courte que l'écran
-// d'environ la hauteur de la barre d'état, ce qui laisse un vide sous le menu. On prend la hauteur réelle.
-function fitScreen() {
-  const el = $('#app');
-  if (!(navigator.standalone || matchMedia('(display-mode: standalone)').matches) || !screen.height) { el.classList.remove('fit'); el.style.height = ''; el.style.bottom = ''; return; }
-  const land = matchMedia('(orientation: landscape)').matches;
-  const h = land ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
-  const fit = h - innerHeight > 8 && h - innerHeight < 140;
-  el.classList.toggle('fit', fit);
-  el.style.bottom = fit ? 'auto' : ''; el.style.height = fit ? h + 'px' : '';
-}
-
 // ——— Démarrage ———
 function start() {
-  fitScreen();
-  addEventListener('resize', fitScreen);
-  addEventListener('orientationchange', () => setTimeout(fitScreen, 300));
   $('#tabs').innerHTML = `<span id="tabInd" class="tab-ind"></span>` + [['maree', 'Marée', I.tide], ['calendrier', 'Calendrier', I.calendar], ['comprendre', 'Comprendre', I.learn], ['ports', 'Ports', I.ports]]
     .map(([id, l, ic]) => `<button class="tab press" data-tab="${id}">${ic}<span>${l}</span></button>`).join('');
   $('#portBtn .chev').innerHTML = I.chevronDown;

@@ -84,14 +84,16 @@ export function initGuide(g) {
       ],
     },
     {
-      id: 'tides', ic: 'wave', title: 'Les marées', dur: '30 s',
+      id: 'tides', ic: 'wave', title: 'Les marées', dur: '40 s',
       steps: [
-        { before: () => { g.reset(); g.menu(true, '#btnTides'); }, target: '#btnTides', title: 'Le mode Marées', text: 'Pour toutes les côtes françaises : Manche, Atlantique et Méditerranée.', wait: 380 },
-        { before: () => { g.menu(false); g.tides(true); }, target: '#tdHero', title: 'La mer maintenant', text: 'La hauteur d’eau, si elle monte ou descend, et l’heure de la prochaine pleine ou basse mer.', wait: 300 },
-        { target: '#tdCurve', title: 'La courbe du jour', text: 'Glisse le doigt sur la courbe pour lire la hauteur à n’importe quelle heure.', gesture: 'swipe' },
-        { target: '.td-list', title: 'Pleines et basses mers', text: 'Les heures et les hauteurs. La cloche crée un rappel 30 minutes avant.', scroll: true },
+        { before: () => { g.reset(); g.menu(true, '#btnTides'); }, target: '#btnTides', title: 'Le mode Marées', text: 'Pour toutes les côtes françaises : Manche, Atlantique et Méditerranée. Touche le nom du port en haut pour en choisir un autre.', wait: 380 },
+        { before: () => { g.menu(false); g.tides(true); g.tideTab('now'); }, target: '#tdHero', title: 'La mer maintenant', text: 'La hauteur d’eau, si elle monte ou descend, et la jauge : où en est la marée entre la basse et la pleine mer.', wait: 320 },
+        { target: '#tdStats', title: 'Les chiffres clés', text: 'Vitesse de l’eau, courant, durée de la montée, marnage, niveau moyen, effet de la pression. Touche une case pour son explication.', scroll: true },
+        { target: '#tdCurve', title: 'La courbe du jour', text: 'Glisse le doigt dessus pour lire la marée à toute heure. Le fond sombre montre la nuit, les pointillés le niveau moyen.', gesture: 'swipe', scroll: true },
         { target: '.td-coef', title: 'Le coefficient', text: 'De 20 à 120, il dit la force de la marée. Au-dessus de 100 : grande marée, quelques jours après la pleine ou la nouvelle Lune.', scroll: true },
-        { target: '.td-week', title: 'Les 7 prochains jours', text: 'Les grandes marées sont en doré. Touche un jour pour voir sa courbe.', scroll: true },
+        { before: () => g.tideTab('prev'), target: '#tdTabs button[data-t="prev"]', title: 'Prévisions', text: 'Le deuxième onglet regarde plus loin : 7 jours, 30 jours, grandes marées, pêche à pied et records.', gesture: 'tap', wait: 250 },
+        { target: '.td-c30', title: '30 jours d’un coup d’œil', text: 'Un bâton par jour, en doré les grandes marées. Les ronds montrent pleines et nouvelles Lunes. Touche un jour pour sa courbe.', scroll: true },
+        { target: '.td-fish', title: 'Pêche à pied', text: 'Les plus basses mers de jour des trois prochains mois, avec un fort coefficient. La cloche crée un rappel.', scroll: true },
         { before: () => g.tides(false), target: '#tidePill', title: 'Au bord de la mer', text: 'Près de la côte, cette pastille donne la prochaine marée. Touche-la pour ouvrir ce mode.', optional: true, wait: 300 },
       ],
     },
@@ -164,8 +166,12 @@ export function initGuide(g) {
     if (st.before) await st.before();
     await sleep(st.wait || 60);
     if (my !== token) return;
+    if (st.scroll && typeof st.target === 'string') {
+      // la cible peut être plus bas dans la page : on la fait venir à l'écran d'abord
+      const el = document.querySelector(st.target);
+      if (el) { el.scrollIntoView({ block: 'center', behavior: 'instant' }); await sleep(80); }
+    }
     let tg = resolveTarget(st.target);
-    if (tg && st.scroll) { tg.el.scrollIntoView({ block: 'center', behavior: 'instant' }); await sleep(60); tg = resolveTarget(st.target); }
     if (st.target && !tg) {
       // cible absente (ex. pastille des marées loin de la mer) : on passe
       if (idx < C.steps.length - 1) { idx++; return show(); }

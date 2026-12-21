@@ -50,6 +50,22 @@ supposé parfaitement dégagé : pas de nuages ni de pollution.
 - Flèches de date : la date et le ciel suivent immédiatement ; le calcul complet de la journée attend la fin des appuis. Décalages horaires mémorisés (Intl est lent sur Safari).
 - Nuages : recalculés seulement si le ciel change vraiment ; l'affinage à l'arrêt attend qu'on ne touche plus l'écran et se fait par petites images (1/9 ou 1/16 des points) recopiées dans l'image finale, au lieu d'un motif en damier qui coûtait une image entière à chaque passe ; calcul léger pendant le mouvement.
 
+## Version 34 (mode Marées plus complet)
+
+- Le mode Marées a deux onglets, **Maintenant** et **Prévisions**. On peut **choisir un autre port de référence** en touchant son nom en haut (ou revenir à « Automatique », le plus proche) ; le choix est gardé pour ce lieu.
+- **Maintenant** :
+  - une jauge entre la dernière et la prochaine pleine ou basse mer (« 75 % de la descente · PM +4 h 50 ») ;
+  - des cases chiffrées, chacune avec son explication quand on la touche : vitesse de l'eau (cm en 10 min, heure de la règle des douzièmes), courant (indication : étale, faible, modéré, fort ; flot ou jusant), durée de la montée ou de la descente, marnage comparé à la moyenne du port, hauteur par rapport au niveau moyen, effet de la pression de l'air (si connecté : environ 1 cm par hPa) ;
+  - la courbe du jour montre la nuit en fond et le niveau moyen en pointillés.
+- **Prévisions** :
+  - 7 jours (en Méditerranée : le marnage) ;
+  - les coefficients des 30 prochains jours en bâtons, grandes marées en doré, pleines et nouvelles Lunes marquées ; toucher un jour ouvre sa courbe ;
+  - les grandes marées des 12 prochains mois et la plus forte de l'année ;
+  - la pêche à pied : les plus basses mers de jour des 3 prochains mois, avec rappel ;
+  - les records des 12 prochains mois (plus haute et plus basse mer) ;
+  - un jour précis au choix dans un calendrier.
+- Le chapitre « Les marées » du guide présente ces nouveautés (9 bulles).
+
 ## Version 33 (guide de l'appli, mode Marées)
 
 - **Guide de l'appli** (première ligne du menu ☰, et dans les Réglages) : une fenêtre avec 8 thèmes courts — le temps et le Soleil, les vues, le ciel de nuit, la Lune, le système solaire, le mode Photo, les satellites, les marées. Dans chaque thème, l'écran s'assombrit, l'élément expliqué est éclairé et montré par une flèche, et une bulle l'explique en une ou deux phrases ; toucher l'écran passe à la bulle suivante (✕ pour quitter). Les gestes (glisser, pincer, toucher) sont seulement montrés par un doigt animé : il n'y a rien à faire. Le guide ouvre lui-même les vues nécessaires, puis remet l'appli exactement comme avant. Les thèmes déjà vus portent un ✓. Au premier lancement, une petite bulle propose « Nouveau ? Découvre l'appli en 1 minute ».

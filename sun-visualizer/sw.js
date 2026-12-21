@@ -1,6 +1,6 @@
 // Sun Visualizer : fonctionne aussi sans connexion (sauf la recherche de villes en ligne)
-const CACHE = 'sunvisualizer-v33';
-const FILES = ['./', './index.html', './app.js?v=33', './assets/moon.jpg', './assets/moon-small.jpg', './assets/sky/stars8.bin', './manifest.webmanifest', './icons/icon.svg', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png', ...['M', 'D', 'S', 'T', 'B', 'N', 'P', 'ALP', 'PLG', 'PRV', 'TDC', 'NRD', 'PAR', 'BZH', 'CNY'].map((k) => './assets/env/' + k + '.jpg'), ...['near', 'mid', 'far'].map((k) => './assets/tdc/' + k + '.png')];
+const CACHE = 'sunvisualizer-v34';
+const FILES = ['./', './index.html', './app.js?v=34', './assets/moon.jpg', './assets/moon-small.jpg', './assets/sky/stars8.bin', './manifest.webmanifest', './icons/icon.svg', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png', ...['M', 'D', 'S', 'T', 'B', 'N', 'P', 'ALP', 'PLG', 'PRV', 'TDC', 'NRD', 'PAR', 'BZH', 'CNY'].map((k) => './assets/env/' + k + '.jpg'), ...['near', 'mid', 'far'].map((k) => './assets/tdc/' + k + '.png')];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)));
   self.skipWaiting();

@@ -2815,6 +2815,7 @@ const guide = initGuide({
   system(on) { if (on && !solar.on) enterSystem(); if (!on && solar.on) exitSystem(); },
   photo(tab) { photo.open(tab); },
   passes(on) { if (on) openPasses(); else closePasses(); },
+  tideTab(t) { tide.setTab(t); },
   tides(on) {
     if (!on) { if (tide.on) tide.exit(); return; }
     if (tide.on) return;

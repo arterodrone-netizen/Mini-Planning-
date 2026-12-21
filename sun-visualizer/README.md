@@ -50,6 +50,12 @@ supposé parfaitement dégagé : pas de nuages ni de pollution.
 - Flèches de date : la date et le ciel suivent immédiatement ; le calcul complet de la journée attend la fin des appuis. Décalages horaires mémorisés (Intl est lent sur Safari).
 - Nuages : recalculés seulement si le ciel change vraiment ; l'affinage à l'arrêt attend qu'on ne touche plus l'écran et se fait par petites images (1/9 ou 1/16 des points) recopiées dans l'image finale, au lieu d'un motif en damier qui coûtait une image entière à chaque passe ; calcul léger pendant le mouvement.
 
+## Version 36 (style Apple)
+
+- Nouveau style graphique inspiré d'iOS, minimaliste, sans aucun élément retiré : verre dépoli plus léger et plus flou, bordures fines, ombres douces, police système d'Apple, grands titres en gras, heure en chiffres fins.
+- Une seule couleur d'accent, l'orange : bouton Lecture, « Maintenant », onglets et sélecteurs actifs, boutons d'action, interrupteurs (au format iOS).
+- Listes et fiches façon iOS : intitulés discrets, cartes gris foncé, séparateurs fins. Les boutons carrés de droite et toutes les icônes sont inchangés ; les courbes des marées aussi.
+
 ## Version 35 (panneau Ciel, fiches détaillées, outils d'observation)
 
 - **Ton impersonnel** dans toute l'appli : boutons, bulles du guide, fiches, messages (« Rappel » au lieu de « Me rappeler », « Faire glisser… », etc.).

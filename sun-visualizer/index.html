@@ -1118,6 +1118,76 @@ body.ar #wxFog,body.ar #wxFx{display:none!important}
 #fovFrame .fv-lab.in{bottom:auto;top:100%;transform:translate(-50%,6px)}
 #fovFrame .fv-x{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 112px);transform:translateX(-50%);pointer-events:auto;display:flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:18px;font-size:13px;font-weight:650;color:#fff}
 #fovFrame .fv-x .ic,#fovFrame .fv-x svg{width:16px;height:16px}
+/* ===== Style « Apple » (v36) : verre léger, typographie SF, accent orange, minimaliste ===== */
+:root{--acc:#FF9F0A;--glass:rgba(30,30,32,.4);--line:rgba(255,255,255,.1);--soft:rgba(235,235,245,.62);--dim:rgba(235,235,245,.45);--sep:rgba(84,84,88,.42);--card:#1C1C1E;--fill:rgba(118,118,128,.24)}
+html,body{letter-spacing:-.01em}
+.glass{background:var(--glass)!important;border:.5px solid rgba(255,255,255,.12)!important;-webkit-backdrop-filter:blur(40px) saturate(190%)!important;backdrop-filter:blur(40px) saturate(190%)!important;box-shadow:0 8px 32px rgba(0,0,0,.22)!important}
+/* barre du haut */
+.search,.datebox{border-radius:22px!important}
+/* panneau du bas */
+.panel{border-radius:32px!important;background:rgba(24,24,26,.55)!important;-webkit-backdrop-filter:blur(50px) saturate(200%)!important;backdrop-filter:blur(50px) saturate(200%)!important;border:.5px solid rgba(255,255,255,.12)!important;box-shadow:0 18px 50px rgba(0,0,0,.4)!important}
+#time{font-weight:300!important;font-size:35px!important;letter-spacing:-.03em!important}
+#timeMini{font-weight:400!important}
+#btnPlay,.sysplay{background:var(--acc)!important;box-shadow:none!important;color:#1a0f00!important}
+#nowBadge{background:rgba(255,159,10,.18)!important;color:var(--acc)!important;box-shadow:none!important;font-weight:600!important}
+.stat small{text-transform:none!important;letter-spacing:0!important;font-size:12px!important;color:var(--dim)!important}
+.stat b{font-weight:600!important;font-size:16px!important}
+/* contrôles segmentés : fond gris, choix actif orange */
+.seg,.sk-tabs,.phtabs,.td-zoom,.pt-seg{background:var(--fill)!important;border:0!important;border-radius:9px!important;padding:2px!important}
+.seg-pill{background:var(--acc)!important;border-radius:7px!important;box-shadow:0 3px 8px rgba(0,0,0,.12)!important;top:2px!important;bottom:2px!important;left:2px!important}
+.seg button{font-weight:500!important;color:#fff!important}
+.seg button[aria-pressed=true]{color:#1a0f00!important;font-weight:600!important}
+.sk-tabs button,.phtabs button,.td-zoom button,.pt-seg button{border-radius:7px!important;font-weight:500!important;color:#fff!important}
+.sk-tabs button[aria-pressed=true],.phtabs button[aria-pressed=true],.td-zoom button[aria-pressed=true],.pt-seg button[aria-pressed=true]{background:var(--acc)!important;color:#1a0f00!important;font-weight:600!important;box-shadow:0 3px 8px rgba(0,0,0,.12)}
+/* menu ☰ : liste iOS (icônes inchangées) */
+.mcard{border-radius:14px!important;background:rgba(40,40,44,.72)!important;-webkit-backdrop-filter:blur(50px) saturate(200%)!important;backdrop-filter:blur(50px) saturate(200%)!important}
+.mhead{text-transform:none!important;letter-spacing:0!important;font-size:13px!important;font-weight:400!important;color:var(--dim)!important;opacity:1!important}
+.mrow{font-weight:400!important;font-size:16px!important}
+.mrow+.mrow{box-shadow:inset 0 .5px 0 var(--sep)}
+.mrow small{color:var(--dim)!important}
+.mrow .tg{width:46px!important;height:28px!important;border-radius:14px!important;background:rgba(120,120,128,.32)!important}
+.mrow .tg::after{width:24px!important;height:24px!important}
+.mrow[aria-pressed=true] .tg{background:#ffb83f!important}
+.mrow[aria-pressed=true] .tg::after{transform:translateX(18px)!important}
+/* feuilles */
+.sheet{background:rgba(28,28,30,.86)!important;-webkit-backdrop-filter:blur(50px) saturate(190%)!important;backdrop-filter:blur(50px) saturate(190%)!important;border:0!important;border-radius:34px 34px 0 0!important}
+.sheet h2{font-size:30px!important;font-weight:700!important;letter-spacing:-.02em!important}
+.sheet header .close,.pc-x,.gh-x,.gd-x{background:var(--fill)!important;border-radius:50%!important;border:0!important}
+.sheetsub,.phnote,.pt-sub,.sk-sub{color:var(--soft)!important}
+.setlist{background:var(--card)!important;border:0!important;border-radius:12px!important}
+.setrow+.setrow{border-color:var(--sep)!important}
+.sk-search{border-radius:11px!important;background:var(--fill)!important;border:0!important}
+.sk-card,.pt-card,.dcard,.phtile,.phrow .go,.chip,.wl-big>div,.gh-tile{background:var(--card)!important;border:0!important;box-shadow:none!important}
+.sk-card,.pt-card,.dcard{border-radius:18px!important}
+.dcard::before{display:none!important}
+.sk-card h4,.pt-card h4{font-weight:600!important}
+.sk-card li{border-color:var(--sep)!important}
+.phbig,.pc-see{background:var(--acc)!important;color:#1a0f00!important;border:0!important;box-shadow:none!important;border-radius:14px!important;font-weight:600!important}
+.phbig svg,.pc-see svg{color:#1a0f00!important}
+/* fiche planète */
+.pc-sheet{background:#000!important;border:0!important;border-radius:34px 34px 0 0!important}
+.pc-h h3{font-size:36px!important;font-weight:700!important;letter-spacing:-.03em!important}
+.pc-body h4{text-transform:none!important;letter-spacing:0!important;font-size:13px!important;font-weight:400!important;color:var(--dim)!important}
+.pc-body section{background:var(--card);border:0!important;border-radius:18px;padding:12px 16px!important;margin-top:12px!important}
+.pc-body dl div{border-color:var(--sep)!important;font-size:14.5px!important}
+.pc-body dd{font-weight:500!important}
+/* fiches du ciel, observation, système solaire */
+#dsoCard,.ob-bar,.ob-top,.sys-panel,.sys-top{border-radius:26px!important}
+.sys-panel,.ob-bar{background:rgba(24,24,26,.55)!important}
+/* guide */
+.gd-bub,.gh-card{background:rgba(36,36,40,.9)!important;-webkit-backdrop-filter:blur(40px) saturate(190%);backdrop-filter:blur(40px) saturate(190%);border:.5px solid rgba(255,255,255,.12)!important}
+.gd-bub small{color:var(--acc)!important;text-transform:none!important;letter-spacing:0!important;font-size:12px!important;font-weight:600!important}
+/* marées : cartes et en-tête (courbes inchangées) */
+.td-card{background:var(--card)!important;border:0!important;border-radius:18px!important}
+.td-card h4{font-weight:600!important}
+/* accueil du premier lancement */
+.wl-card{background:rgba(28,28,30,.55)!important;border:.5px solid rgba(255,255,255,.12)!important;-webkit-backdrop-filter:blur(40px) saturate(190%);backdrop-filter:blur(40px) saturate(190%)}
+.wl-head .wl-app{letter-spacing:.02em!important;text-transform:none!important;font-weight:600!important}
+.wl-big b{font-weight:300!important;font-size:34px!important;letter-spacing:-.02em}
+.qseg{background:var(--fill)!important;border:0!important;border-radius:9px!important;padding:2px!important}
+.qseg button{border-radius:7px!important;font-weight:500!important;color:#fff!important}
+.qseg button[aria-pressed=true],.qseg button[data-q=high][aria-pressed=true]{background:var(--acc)!important;color:#1a0f00!important;font-weight:600!important}
+.sk-mon{text-transform:none!important;letter-spacing:0!important;font-size:15px!important;font-weight:700!important;color:#fff!important;margin-top:16px!important}
 </style>
 </head>
 <body data-view="field">
@@ -1319,7 +1389,7 @@ body.ar #wxFog,body.ar #wxFx{display:none!important}
     <section class="moononly"><h4>Phases à venir</h4><div class="tl" id="tlPhases"></div></section>
     <section class="moononly"><h4>Distance et taille</h4><div class="tl" id="tlDist"></div></section>
     <section class="moononly"><h4>Lunaison</h4><div class="tl" id="tlLun"></div></section>
-    <p class="note"><span class="sunonly">Heures calculées pour un horizon dégagé, en heure locale du lieu.<br></span><span class="moononly">Heures en heure locale du lieu, pour un horizon dégagé.<br></span>Sun Visualizer · version 35<br>Carte de la Lune : NASA / LRO · étoiles : catalogue HYG (CC BY-SA 4.0) · planètes : Planet Pixel Emporium, NASA</p>
+    <p class="note"><span class="sunonly">Heures calculées pour un horizon dégagé, en heure locale du lieu.<br></span><span class="moononly">Heures en heure locale du lieu, pour un horizon dégagé.<br></span>Sun Visualizer · version 36<br>Carte de la Lune : NASA / LRO · étoiles : catalogue HYG (CC BY-SA 4.0) · planètes : Planet Pixel Emporium, NASA</p>
   </div>
 </div>
 
@@ -1441,6 +1511,6 @@ body.ar #wxFog,body.ar #wxFx{display:none!important}
 
 <div id="fatal" hidden><div><h2><i data-ic="sun"></i> Sun Visualizer</h2><p>Ce navigateur ne prend pas en charge l’affichage 3D (WebGL 2). Utiliser Safari ou Chrome à jour.</p></div></div>
 
-<script type="module" src="app.js?v=35"></script>
+<script type="module" src="app.js?v=36"></script>
 </body>
 </html>

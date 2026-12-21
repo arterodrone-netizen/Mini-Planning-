@@ -130,7 +130,9 @@ export class Hero {
     ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(px + 2, pTop + 2, 14, pBot - pTop);
     ctx.fillStyle = '#F4F1E8'; ctx.fillRect(px, pTop, 14, pBot - pTop);
     ctx.font = '700 11px Manrope, system-ui, sans-serif'; ctx.textAlign = 'right';
-    const st = span > 3 ? 1 : span > 1.4 ? 0.5 : span > 0.7 ? 0.2 : 0.1;
+    // Pas des graduations : le plus fin qui laisse au moins 20 px entre deux repères
+    const pxm = Math.abs(this.yOf(fr(s.ymin)) - this.yOf(fr(s.ymin + 1)));
+    const st = [0.1, 0.2, 0.5, 1, 2, 5].find(v => v * pxm >= 20) || 5;
     for (let v = Math.ceil(s.ymin / st) * st; v <= s.ymax + 1e-9; v += st) {
       const y0 = this.yOf(fr(v)), y1 = this.yOf(fr(v + st / 2));
       ctx.fillStyle = '#E4573D'; ctx.fillRect(px, y1, 14, y0 - y1);
@@ -195,11 +197,16 @@ export class Hero {
     // Niveaux de pleine et basse mer du jour
     ctx.setLineDash([5, 6]); ctx.lineWidth = 1.5;
     ctx.textAlign = 'left'; ctx.font = '800 10.5px Manrope, system-ui, sans-serif';
+    const placed = [];
     for (const m of s.marks || []) {
       const y = this.yOf(fr(m.h));
       ctx.strokeStyle = m.high ? 'rgba(19,196,163,.9)' : 'rgba(255,122,89,.9)';
       ctx.beginPath(); ctx.moveTo(12, y); ctx.lineTo(px - 8, y); ctx.stroke();
-      const tw = ctx.measureText(m.label).width + 12, lx = px - 52 - tw;
+      const tw = ctx.measureText(m.label).width + 12;
+      let lx = px - 52 - tw;
+      // deux étiquettes trop proches en hauteur : on décale la suivante vers la gauche
+      for (const q of placed) if (Math.abs(q.y - y) < 20 && lx + tw > q.lx - 6) lx = q.lx - 8 - tw;
+      lx = Math.max(8, lx); placed.push({ y, lx });
       ctx.setLineDash([]);
       ctx.fillStyle = m.high ? 'rgba(19,196,163,.95)' : 'rgba(255,122,89,.95)';
       ctx.beginPath(); ctx.roundRect ? ctx.roundRect(lx, y - 9, tw, 18, 9) : ctx.rect(lx, y - 9, tw, 18); ctx.fill();

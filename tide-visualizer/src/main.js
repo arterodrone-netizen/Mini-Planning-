@@ -109,7 +109,7 @@ function updateHero(fast = false) {
   if (eh && prev && next) {
     const k = (t - prev.t) / (next.t - prev.t), n = Math.min(5, Math.floor(k * 6));
     const strong = n === 2 || n === 3, weak = n === 0 || n === 5;
-    eh.innerHTML = `<span class="k-k">Heure de marée</span><span class="hh-bar ${next.high ? 'up' : 'dn'}">${[0, 1, 2, 3, 4, 5].map(i => `<i class="${i < n ? 'f' : i === n ? 'c' : ''}" style="--w:${[1, 2, 3, 3, 2, 1][i]}"></i>`).join('')}</span><span class="k-v">${ORD[n]} heure de ${next.high ? 'montée' : 'descente'}</span><span class="k-s">${up || down ? `${rate > 0 ? '+' : '−'}${Math.abs(Math.round(rate * 100))} cm/h · ` : ''}${strong ? '<b>courant fort</b>' : weak ? 'courant faible' : 'courant moyen'}</span>`;
+    eh.innerHTML = `<span class="k-k">Heure de marée</span><span class="hh-bar ${next.high ? 'up' : 'dn'}">${[0, 1, 2, 3, 4, 5].map(i => `<i class="${i < n ? 'f' : i === n ? 'c' : ''}" style="--w:${[1, 2, 3, 3, 2, 1][i]}"></i>`).join('')}</span><span class="k-v">${ORD[n]} heure de ${next.high ? 'montée' : 'descente'}</span><span class="k-s">${up || down ? `${rate > 0 ? '+' : '−'}${Math.abs(Math.round(rate * 100))} cm/h · ` : ''}${strong ? '<em class="hot">l\'eau bouge le plus vite</em>' : weak ? 'l\'eau bouge peu' : 'l\'eau bouge vite'}</span>`;
   }
   const cb = $('#coefBadge');
   if (x.port.coef) {
@@ -236,7 +236,7 @@ function renderTide(animate = true) {
       ? `<div class="ess-tile ${coefClass(x.coefDay)}"><span class="k-k">Coefficient du jour</span><b class="kc">${x.coefDay}</b><span class="k-s">${coefLabel(x.coefDay).toLowerCase()}</span></div>`
       : `<div class="ess-tile"><span class="k-k">Type de marée</span><b class="sm">${FORM[0]}</b><span class="k-s">${FORM[1]}</span></div>`}
     <div class="ess-tile"><span class="k-k">Marnage du jour</span><b>${hiH - loH < 1 ? Math.round((hiH - loH) * 100) + '<small> cm</small>' : num(hiH - loH) + '<small> m</small>'}</b><span class="k-s">de ${meters(loH)} à ${meters(hiH)}</span></div>
-    <div class="ess-tile"><span class="k-k">Courant le plus fort</span><b>${Math.abs(Math.round(vmax.r * 100))}<small> cm/h</small></b><span class="k-s">${vmax.r > 0 ? 'en montée' : 'en descente'} vers ${hm(x.tz, vmax.t)}</span></div>
+    <div class="ess-tile"><span class="k-k">Variation la plus rapide</span><b>${Math.abs(Math.round(vmax.r * 100))}<small> cm/h</small></b><span class="k-s">${vmax.r > 0 ? 'en montée' : 'en descente'}, vers ${hm(x.tz, vmax.t)}</span></div>
   </div>
   <div id="profileArea">${mod.render(x)}</div>
   <h3 class="ess-t">${I.clock} Pleines et basses mers du jour</h3>
@@ -380,7 +380,7 @@ function bind() {
     if ((b = t.closest('[data-port]'))) { hideSheet(); return setPort(b.dataset.port); }
     if ((b = t.closest('[data-reg]'))) {
       app.portReg = b.dataset.reg;
-      for (const l of [$('#portList'), $('#sheetPortList')]) if (l && l.offsetParent) { l.innerHTML = portListHTML(app); hydrate(l, app); stagger(l, '.group-t, .port-row'); }
+      for (const l of [$('#portList'), $('#sheetPortList')]) if (l && l.offsetParent) { l.innerHTML = portListHTML(app); hydrate(l, app); stagger(l, '.group-t, .port-row'); centerChip(l); }
       return;
     }
     if ((b = t.closest('[data-locate]'))) return locate(() => { const l = $('#portList') ; if (l) { l.innerHTML = portListHTML(app); hydrate(l, app); } });
@@ -409,6 +409,13 @@ function bind() {
       if (Math.floor(before / 3e5) !== Math.floor(app.now / 3e5)) drawChart(false);
     }
   }, 30000);
+}
+
+// Garde la puce de région choisie visible dans sa rangée défilante
+function centerChip(root) {
+  const c = root.querySelector('.reg-chip.on'), row = c?.parentElement; if (!row) return;
+  const a = row.getBoundingClientRect(), b = c.getBoundingClientRect();
+  row.scrollLeft += (b.left + b.width / 2) - (a.left + a.width / 2);
 }
 
 // ——— Démarrage ———

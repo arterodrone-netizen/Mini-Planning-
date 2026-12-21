@@ -46,7 +46,7 @@ export function renderLearn(root, app) {
       <path d="M0,40 q20,-6 40,0 t40,0 t40,0 t40,0 t40,0 t40,0 t40,0 t40,0" class="wl"/>
       <path d="M0,150 L0,128 Q80,120 160,124 T320,118 L320,150Z" class="bed"/>
       <line x1="0" x2="320" y1="92" y2="92" class="zh"/><text x="6" y="86" class="t">Zéro des cartes</text>
-      <line x1="210" x2="210" y1="42" y2="90" class="ar"/><text x="218" y="70" class="t">Hauteur de marée</text>
+      <line x1="236" x2="236" y1="42" y2="90" class="ar"/><text x="228" y="70" text-anchor="end" class="t">Hauteur de marée</text>
       <line x1="150" x2="150" y1="94" y2="122" class="ar s"/><text x="70" y="112" class="t">Sonde</text>
     </svg>
     <p class="hint">Exemple : sonde 2 m + hauteur de marée 3,5 m = 5,5 m d'eau.</p>

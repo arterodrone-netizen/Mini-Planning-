@@ -7,7 +7,7 @@ Les marées de tous les ports de France (Manche, Atlantique, Méditerranée, Cor
   Lune avec sa phase. On glisse le doigt sur la mer pour voyager dans la journée, ou ▶ pour la voir défiler en 12 s.
 - **Courbe de la journée**, juste en dessous et visible sans défiler : on glisse le doigt dessus, la mer suit.
 - **L'essentiel** : prochaine marée, heure de marée (règle des douzièmes) et force du courant, coefficient
-  (ou type de marée hors Atlantique), marnage, courant le plus fort.
+  (ou type de marée hors Atlantique), marnage, variation de hauteur la plus rapide.
 - **Quatre profils**, qui changent ce que l'appli met en avant (et sa couleur) :
   - *Pêche à pied* : créneaux de pêche autour de chaque basse mer, heure limite pour quitter l'estran,
     note selon le coefficient, coupe de l'estran, meilleures basses mers de jour du mois.

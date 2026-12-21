@@ -6,6 +6,17 @@ import { esc } from './ui.js';
 import * as A from './astro.js';
 import * as T from './tide.js';
 
+// Étiquettes du schéma de l'estran : jamais hors cadre, jamais l'une sur l'autre
+function estranLabels(L, W, H) {
+  for (const l of L) { l.bw = l.t.length * l.w; l.x = Math.min(W - 4 - l.bw / 2, Math.max(4 + l.bw / 2, l.x)); }
+  for (let i = 1; i < L.length; i++) for (let k = 0; k < 6; k++) {
+    const hit = L.slice(0, i).find(o => Math.abs(o.x - L[i].x) < (o.bw + L[i].bw) / 2 + 4 && Math.abs(o.y - L[i].y) < 13);
+    if (!hit) break;
+    L[i].y = hit.y + (hit.y + 26 < H ? 14 : -14);
+  }
+  return L.map(l => `<text x="${l.x}" y="${l.y}" text-anchor="middle" class="${l.cls}">${l.t}</text>`).join('');
+}
+
 export const PROFILES = [
   { id: 'peche', name: 'Pêche à pied', color: '#FF8A5B', desc: 'Basses mers, coefficients, créneaux de pêche et heure de retour.' },
   { id: 'voile', name: 'Navigation', color: '#5AA9FF', desc: 'Hauteur d\'eau à l\'heure près, passage de seuils, règle des douzièmes.' },
@@ -88,9 +99,13 @@ const peche = {
         <path d="M0,${slopeY(0)} L${W},${slopeY(W)} L${W},${H} L0,${H}Z" fill="url(#sand)"/>
         <path d="M${wx},${slopeY(wx)} L${W},${slopeY(wx)} L${W},${slopeY(W)}Z" class="sea"/>
         <line x1="${wx}" x2="${W}" y1="${slopeY(wx)}" y2="${slopeY(wx)}" class="seal"/>
-        ${lines.map(([v, l], i) => `<line x1="${X(v)}" x2="${X(v)}" y1="${slopeY(X(v)) - 5}" y2="${slopeY(X(v)) + 5}" class="mk"/><text x="${Math.min(W - 70, Math.max(70, X(v)))}" y="${slopeY(X(v)) + 20 + i * 2}" text-anchor="middle" class="mkl">${l}</text>`).join('')}
+        ${lines.map(([v]) => `<line x1="${X(v)}" x2="${X(v)}" y1="${slopeY(X(v)) - 5}" y2="${slopeY(X(v)) + 5}" class="mk"/>`).join('')}
         <circle cx="${wx}" cy="${slopeY(wx)}" r="5.5" class="today"/>
-        <text x="${Math.min(W - 6, wx + 10)}" y="${slopeY(wx) - 9}" text-anchor="${wx > W - 120 ? 'end' : 'start'}" class="todayl">Aujourd'hui : ${num(bm)} m</text>
+        ${estranLabels([
+          { x: wx, y: slopeY(wx) - 11, t: `Aujourd'hui : ${num(bm)} m`, cls: 'todayl', w: 7 },
+          { x: X(r.bmme), y: slopeY(X(r.bmme)) - 11, t: lines[0][1], cls: 'mkl', w: 5.3 },
+          { x: X(r.bmve), y: slopeY(X(r.bmve)) + 19, t: lines[1][1], cls: 'mkl', w: 5.3 },
+        ], W, H)}
       </svg></section>`;
     }
     // Meilleures dates

@@ -5,7 +5,7 @@
 :root{
   color-scheme:dark;
   --acc:#B69CFF;
-  --bg:#071A33;--bg2:#0B2545;--card:rgba(244,241,232,.055);--card-b:rgba(244,241,232,.09);--card-hi:rgba(244,241,232,.09);
+  --bg:#071A33;--halo:#132538;--bg2:#0B2545;--card:rgba(244,241,232,.055);--card-b:rgba(244,241,232,.09);--card-hi:rgba(244,241,232,.09);
   --ink:#F4F1E8;--muted:rgba(244,241,232,.68);--line:rgba(244,241,232,.12);--bar:rgba(7,26,51,.82);
   --teal:#13C4A3;--blue:#1B7F9E;--coral:#FF7A59;--navy:#0B2545;
   --c1:#7D97BC;--c2:#3FA7C9;--c3:#13C4A3;--c4:#FFB04D;--c5:#FF6B57;
@@ -16,11 +16,11 @@
   transition:--acc .6s var(--ease);
 }
 @media (prefers-color-scheme:light){:root:not([data-theme=dark]){
-  color-scheme:light;--bg:#F3EBDD;--bg2:#EADFCB;--card:#FFFCF6;--card-b:rgba(11,37,69,.09);--card-hi:#fff;
+  color-scheme:light;--bg:#F3EBDD;--halo:#FFFCF6;--bg2:#EADFCB;--card:#FFFCF6;--card-b:rgba(11,37,69,.09);--card-hi:#fff;
   --ink:#0B2545;--muted:rgba(11,37,69,.64);--line:rgba(11,37,69,.12);--bar:rgba(243,235,221,.88);
   --night:rgba(11,37,69,.07);--area1:rgba(27,127,158,.32);--area2:rgba(27,127,158,.03);--c1:#5F7EA8;--c3:#0E9E84;--c4:#E8942A;--c5:#E5533F;--moon-l:#F7C948;--moon-d:#0B2545}}
 :root[data-theme=light]{
-  color-scheme:light;--bg:#F3EBDD;--bg2:#EADFCB;--card:#FFFCF6;--card-b:rgba(11,37,69,.09);--card-hi:#fff;
+  color-scheme:light;--bg:#F3EBDD;--halo:#FFFCF6;--bg2:#EADFCB;--card:#FFFCF6;--card-b:rgba(11,37,69,.09);--card-hi:#fff;
   --ink:#0B2545;--muted:rgba(11,37,69,.64);--line:rgba(11,37,69,.12);--bar:rgba(243,235,221,.88);
   --night:rgba(11,37,69,.07);--area1:rgba(27,127,158,.32);--area2:rgba(27,127,158,.03);--c1:#5F7EA8;--c3:#0E9E84;--c4:#E8942A;--c5:#E5533F;--moon-l:#F7C948;--moon-d:#0B2545}
 
@@ -511,3 +511,22 @@ input[type=range]{width:100%;height:44px;accent-color:var(--acc);margin:4px 0}
 .chev svg{width:17px;height:17px}
 .profile-pill{height:34px;padding:0 12px 0 9px;font-size:13px;gap:6px}
 .profile-pill svg{width:20px;height:20px}
+.ess-tile em.hot{font-style:normal;font-weight:800;color:var(--acc)}
+.chart .ext-lab tspan{paint-order:stroke;stroke:var(--halo);stroke-width:3.5px;stroke-linejoin:round}
+.chart .xlab{paint-order:stroke;stroke:var(--halo);stroke-width:3px}
+/* L'écran principal grandit si la mer + le graphique ne tiennent pas (petits écrans) : plus de chevauchement avec « L'essentiel » */
+.stage{height:auto;min-height:100%}
+@media (max-height:520px){.hero{min-height:210px}}
+.estran .mkl{fill:var(--ink)}.estran text{paint-order:stroke;stroke:var(--halo);stroke-width:3px;stroke-linejoin:round}
+/* Petits écrans : profil en icône seule, nom du port plus large, listes de ports sans mini-courbe */
+@media (max-width:389px){
+  .port-row .spark,.port-row .spark-ph{display:none}
+  .cy b{font-size:12px}.cy span:not(.cy-m){font-size:10.5px;white-space:nowrap}
+}
+@media (max-width:370px){
+  .profile-pill span{display:none}
+  .profile-pill{width:40px;height:40px;padding:0;justify-content:center}
+  .port-name{max-width:calc(100vw - 96px);font-size:19px}
+}
+.reg-chips{-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
+.chart .thr-lab{paint-order:stroke;stroke:var(--halo);stroke-width:3px}

@@ -94,6 +94,7 @@ uniform float invExposure;
 uniform vec3 bgTop;
 uniform vec3 bgBottom;
 uniform float noShift;
+uniform float arOut;
 const float CD = ${CD_PER_UNIT.toFixed(1)};
 const vec3 ROD = vec3(${ROD.join(',')});
 vec3 RRTAndODTFit(vec3 v) {
@@ -131,6 +132,11 @@ void main() {
     c = mix(c, V * ROD, s);
   }
   vec3 m = toSRGB(aces(c));
+  if (arOut > 0.5) {
+    // caméra AR : fond transparent, la vidéo apparaît derrière les astres
+    gl_FragColor = vec4(m, clamp(max(t.a, max(m.r, max(m.g, m.b))), 0.0, 1.0));
+    return;
+  }
   vec3 bg = mix(bgBottom, bgTop, vUv.y);
   m = m + bg * (1.0 - clamp(t.a, 0.0, 1.0));
   m += (hash12(gl_FragCoord.xy) - 0.5) / 255.0;
@@ -663,6 +669,57 @@ export class SkyScene {
     this.constLines.frustumCulled = false;
     this.constLines.renderOrder = -6;
     this.scene.add(this.constLines);
+    this._initGuides();
+  }
+
+  // repères du ciel : grille (hauteur / direction), écliptique, équateur céleste, méridien
+  _initGuides() {
+    this.guides = new THREE.Group();
+    this.guides.renderOrder = -6;
+    this.scene.add(this.guides);
+    this.guideOn = { grid: false, ecl: false, equ: false, mer: false };
+    const radecLine = (pairs, color, alpha) => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('radec', new THREE.Float32BufferAttribute(pairs, 2));
+      g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array((pairs.length / 2) * 3), 3));
+      const m = new THREE.LineSegments(g, new THREE.ShaderMaterial({
+        uniforms: { lst: this.starUniforms.lst, lat: this.starUniforms.lat, radius: { value: R * 0.975 }, alpha: { value: alpha }, color: { value: new THREE.Color(...color) } },
+        vertexShader: lineVert, fragmentShader: lineFrag, transparent: true, depthWrite: false,
+        blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, toneMapped: false,
+      }));
+      m.frustumCulled = false; m.visible = false;
+      this.guides.add(m);
+      return m;
+    };
+    // équateur céleste
+    const eq = [];
+    for (let r = 0; r < 360; r += 2) eq.push(r, 0, r + 2, 0);
+    this.gEqu = radecLine(eq, [0.05, 0.6, 1.0], 0.8);
+    // écliptique (obliquité 23,44°)
+    const ec = [], eps = 23.44 * D2R;
+    const ecl = (l) => { const L = l * D2R; return [((Math.atan2(Math.sin(L) * Math.cos(eps), Math.cos(L)) / D2R) + 360) % 360, Math.asin(Math.sin(L) * Math.sin(eps)) / D2R]; };
+    for (let l = 0; l < 360; l += 2) { const a = ecl(l), b = ecl(l + 2); ec.push(a[0], a[1], b[0], b[1]); }
+    this.gEcl = radecLine(ec, [1.0, 0.55, 0.05], 0.85);
+    // repères liés à l'horizon : grille et méridien (fixes autour de l'observateur)
+    const hzLine = (pts, color, opacity) => {
+      const m = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: new THREE.Color(...color), transparent: true, opacity, depthWrite: false, toneMapped: false }));
+      m.frustumCulled = false; m.visible = false; m.renderOrder = -6;
+      this.guides.add(m);
+      return m;
+    };
+    const v = new THREE.Vector3(), w = new THREE.Vector3(), Rg = R * 0.972;
+    const gp = [];
+    for (let alt = 10; alt < 90; alt += 10) for (let a = 0; a < 360; a += 3) gp.push(dirFromAltAz(alt, a, v).clone().multiplyScalar(Rg), dirFromAltAz(alt, a + 3, w).clone().multiplyScalar(Rg));
+    for (let az = 0; az < 360; az += 15) for (let h = 0; h < (az % 90 ? 80 : 90); h += 2) gp.push(dirFromAltAz(h, az, v).clone().multiplyScalar(Rg), dirFromAltAz(h + 2, az, w).clone().multiplyScalar(Rg));
+    this.gGrid = hzLine(gp, [0.85, 0.9, 1.0], 0.2);
+    const mp = [];
+    for (let h = 0; h < 180; h += 1.5) { const a = h <= 90 ? [h, 180] : [180 - h, 0], b = h + 1.5 <= 90 ? [h + 1.5, 180] : [180 - h - 1.5, 0]; mp.push(dirFromAltAz(a[0], a[1], v).clone().multiplyScalar(Rg), dirFromAltAz(b[0], b[1], w).clone().multiplyScalar(Rg)); }
+    this.gMer = hzLine(mp, [1.0, 0.15, 0.3], 0.75);
+  }
+  setGuides(on) {
+    Object.assign(this.guideOn, on);
+    this.gGrid.visible = !!this.guideOn.grid; this.gEcl.visible = !!this.guideOn.ecl;
+    this.gEqu.visible = !!this.guideOn.equ; this.gMer.visible = !!this.guideOn.mer;
   }
 
   // list : [{ ra, dec, mag, bv }] ×5
@@ -2361,6 +2418,7 @@ export class SkyScene {
         bgTop: { value: new THREE.Vector3(0.16, 0.19, 0.36) },
         bgBottom: { value: new THREE.Vector3(0.03, 0.04, 0.08) },
         noShift: { value: 0 },
+        arOut: { value: 0 },
       },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: postFrag,
@@ -3082,6 +3140,7 @@ export class SkyScene {
     this.sky.position.set(center.x, fieldLike ? center.y : 0, center.z);
     this.stars.position.copy(this.sky.position);
     this.constLines.position.copy(this.sky.position);
+    this.guides.position.copy(this.sky.position);
     this.path.position.copy(this.sky.position);
     this.hourDots.position.copy(this.sky.position);
     this.moonPath.position.copy(this.sky.position);
@@ -3101,6 +3160,7 @@ export class SkyScene {
     this.sky.visible = !mv;
     this.stars.visible = !mv;
     this.constLines.visible = !mv;
+    this.guides.visible = this.view === 'field';
     this.path.visible = this.pathOn !== false && !mv;
     this.hourDots.visible = this.pathOn !== false && !mv;
     this.moonPath.visible = this.pathOn !== false && !mv;
@@ -3111,6 +3171,18 @@ export class SkyScene {
     this.satPath.visible = !!this._satPathOn && !mv;
     this.satPath.position.copy(this.sky.position);
     this._updateGhost();
+    // caméra AR : seuls les astres et les repères restent, la vidéo de la caméra remplace le ciel et le paysage
+    this.postMat.uniforms.arOut.value = this.arMode ? 1 : 0;
+    if (this.arMode) {
+      if (!this._arKeep) this._arKeep = new Set([this.stars, this.planets, this.constLines, this.guides, this.path, this.hourDots, this.nightPath, this.sats, this.satPath, this.ghost, this.ghostLine, this.moonMesh, this.moonPath, this.sunLight, this.sunLight.target, this.hemi, this.domeAmbient]);
+      this._arHid = this._arHid || new Set();
+      for (const c of this.scene.children) if (!this._arKeep.has(c) && c.visible) { c.visible = false; this._arHid.add(c); }
+    } else if (this._arHid && this._arHid.size) {
+      for (const c of this._arHid) c.visible = true;
+      this._arHid.clear();
+      this._surfVis();
+      if (this.farLand) this.farLand.visible = this.farLand.userData.shape === this.shape && this.view === 'field';
+    }
   }
 
   // boîte (px) occupée à l'écran par le dôme et sa maquette

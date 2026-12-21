@@ -3,6 +3,7 @@ import { dayLights, findAlignments, findEclipses, showersAhead, milkyWayWindows,
 import { DEEP, objectImage } from './deepsky.js';
 import { CONST_NAMES } from './skydata.js';
 import { ICONS } from './icons.js';
+import { toolsTab } from './phototools.js';
 
 const DAY = 86400000;
 const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
@@ -37,7 +38,7 @@ export function initPhoto(api) {
     a.href = url; a.download = title.replace(/[^\p{L}\p{N} -]/gu, '').trim().replace(/\s+/g, '-').toLowerCase() + '.ics';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
-    api.toast('Rappel prêt : ajoute-le à ton calendrier (alerte 30 min avant)');
+    api.toast('Rappel prêt : à ajouter au calendrier (alerte 30 min avant)');
   }
 
   // ---------- Fenêtre ----------
@@ -64,7 +65,16 @@ export function initPhoto(api) {
     if (tab === 'light') renderLight();
     else if (tab === 'align') renderAlign();
     else if (tab === 'hz') renderHz();
+    else if (tab === 'tools') renderTools();
     else renderSky();
+  }
+
+  // ---------- Outils : cadre, calculs, carte ----------
+  let tools = null;
+  function renderTools() {
+    if (!tools) tools = toolsTab({ place, hm, curUtc: api.curUtc, dateLong: (t) => dateLong(t) });
+    body.innerHTML = tools.html();
+    tools.bind(body, (fov) => { close(); api.showFov(fov); });
   }
 
   // ---------- Lumières ----------
@@ -76,7 +86,7 @@ export function initPhoto(api) {
     if (t0 == null && t1 == null) return '';
     const when = t0 != null && t1 != null ? `${hm(t0)} – ${hm(t1)}` : hm(t0 ?? t1);
     const mid = t0 != null && t1 != null ? (t0 + t1) / 2 : (t0 ?? t1);
-    return `<div class="phtile ${cls}"><button class="go" data-t="${mid}" data-az="${az ?? ''}"><span class="ic2">${icon}</span><b>${title}</b><em>${when}</em><small>${az != null ? 'vers le ' + dirOf(az) : ''}${rem || ''}</small></button><button class="bell" aria-label="Me rappeler" data-r="${title}|${t0 ?? t1}|${t1 ?? ''}">${ICONS.bell}<span>Me rappeler</span></button></div>`;
+    return `<div class="phtile ${cls}"><button class="go" data-t="${mid}" data-az="${az ?? ''}"><span class="ic2">${icon}</span><b>${title}</b><em>${when}</em><small>${az != null ? 'vers le ' + dirOf(az) : ''}${rem || ''}</small></button><button class="bell" aria-label="Rappel" data-r="${title}|${t0 ?? t1}|${t1 ?? ''}">${ICONS.bell}<span>Rappel</span></button></div>`;
   }
   function renderLight() {
     const L = lightDay(), hz = hzGet();
@@ -96,15 +106,15 @@ export function initPhoto(api) {
     h += '</div>';
     if (hz) {
       const f = (a, b) => (a != null ? hm(a) : '—') + (b != null && a != null ? ` <span>(${Math.round((a - b) / 60000) >= 0 ? '+' : ''}${Math.round((a - b) / 60000)} min)</span>` : '');
-      h += `<div class="phhz"><b>Avec ton horizon</b><span>Le Soleil apparaît à ${f(D.realRise, D.sunrise)} et disparaît à ${f(D.realSet, D.sunset)}.</span></div>`;
+      h += `<div class="phhz"><b>Avec l’horizon enregistré</b><span>Le Soleil apparaît à ${f(D.realRise, D.sunrise)} et disparaît à ${f(D.realSet, D.sunset)}.</span></div>`;
     }
-    h += '<p class="phnote">Touche une case pour voir le ciel à ce moment-là, tourné dans la bonne direction.</p>';
+    h += '<p class="phnote">Toucher une case pour voir le ciel à ce moment-là, tourné dans la bonne direction.</p>';
     body.innerHTML = h;
   }
 
   // ---------- Alignement ----------
   function renderAlign() {
-    let h = '<div class="phintro"><b>Le Soleil ou la Lune derrière un repère</b><span>Vise un clocher, un sommet ou un monument : l’app cherche les jours des 12 prochains mois où le Soleil ou la Lune se lève ou se couche juste derrière.</span></div>';
+    let h = '<div class="phintro"><b>Le Soleil ou la Lune derrière un repère</b><span>Viser un clocher, un sommet ou un monument : l’app cherche les jours des 12 prochains mois où le Soleil ou la Lune se lève ou se couche juste derrière.</span></div>';
     h += `<button class="phbig" id="phAimBtn">${ICONS.target}<span>${target ? 'Viser un autre repère' : 'Viser un repère'}</span></button>`;
     if (target) {
       h += `<div class="phtarget">${ICONS.target}<span>Repère visé : <b>${Math.round(target.az)}°</b> (${dirOf(target.az)}), à <b>${target.alt.toFixed(1).replace('.', ',')}°</b> de haut</span></div>`;
@@ -113,13 +123,13 @@ export function initPhoto(api) {
         const has = { sun: alignRes.some((r) => r.body === 'sun'), moon: alignRes.some((r) => r.body === 'moon') };
         h += `<div class="dchips" id="phAF">${[['all', 'Tout'], ['sun', 'Soleil'], ['moon', 'Lune']].filter(([k]) => k === 'all' || has[k]).map(([k, n]) => `<button data-f="${k}" aria-pressed="${alignFilter === k}">${n}</button>`).join('')}</div>`;
         const list = alignRes.filter((r) => alignFilter === 'all' || r.body === alignFilter);
-        if (!list.length) h += '<div class="passempty">Ni le Soleil ni la Lune ne passent dans cette direction cette année. Essaie un repère plus à l’est ou à l’ouest.</div>';
+        if (!list.length) h += '<div class="passempty">Ni le Soleil ni la Lune ne passent dans cette direction cette année. Un repère plus à l’est ou à l’ouest peut convenir.</div>';
         h += '<div class="phlist">' + list.map((r, i) => {
           const what = (r.body === 'sun' ? 'Soleil' : 'Lune') + (r.rising ? ' qui se lève' : ' qui se couche');
           const extra = r.body === 'moon' ? ` · ${pct(r.illum)}` : '';
-          return `<div class="phrow ${r.body}"><button class="go" data-i="${alignRes.indexOf(r)}"><span class="ic2">${r.body === 'sun' ? (r.rising ? ICONS.sunUp : ICONS.sunDown) : (r.rising ? ICONS.moonRise : ICONS.moonSet)}</span><span class="tx"><b>${cap(dateLong(r.t))} · ${hm(r.t)}</b><small>${what}${extra} · écart ${Math.abs(r.dAz).toFixed(1).replace('.', ',')}°</small></span></button><button class="bell" aria-label="Me rappeler" data-ai="${i}">${ICONS.bell}</button></div>`;
+          return `<div class="phrow ${r.body}"><button class="go" data-i="${alignRes.indexOf(r)}"><span class="ic2">${r.body === 'sun' ? (r.rising ? ICONS.sunUp : ICONS.sunDown) : (r.rising ? ICONS.moonRise : ICONS.moonSet)}</span><span class="tx"><b>${cap(dateLong(r.t))} · ${hm(r.t)}</b><small>${what}${extra} · écart ${Math.abs(r.dAz).toFixed(1).replace('.', ',')}°</small></span></button><button class="bell" aria-label="Rappel" data-ai="${i}">${ICONS.bell}</button></div>`;
         }).join('') + '</div>';
-        h += '<p class="phnote">Touche une date pour la voir dans le ciel. L’écart est la distance entre l’astre et ton repère (le Soleil mesure 0,5°).</p>';
+        h += '<p class="phnote">Toucher une date pour la voir dans le ciel. L’écart est la distance entre l’astre et le repère (le Soleil mesure 0,5°).</p>';
       }
     }
     body.innerHTML = h;
@@ -152,11 +162,11 @@ export function initPhoto(api) {
   }
   function renderHz() {
     const hz = hzGet();
-    let h = '<div class="phintro"><b>Ton vrai horizon</b><span>Montagnes, toits, arbres : enregistre la ligne d’horizon autour de toi. Les heures de lever et de coucher et les alignements en tiendront compte.</span></div>';
+    let h = '<div class="phintro"><b>Le vrai horizon</b><span>Montagnes, toits, arbres : la ligne d’horizon réelle peut être enregistrée tout autour du lieu. Les heures de lever et de coucher et les alignements en tiendront compte.</span></div>';
     if (hz) {
-      h += `<img class="phhzimg" src="${hzCanvas(hz.p)}" alt="Profil de ton horizon"><p class="phnote">Enregistré le ${dateLong(hz.d, true)} pour ${place().name}. Le pointillé est l’horizon plat.</p>`;
+      h += `<img class="phhzimg" src="${hzCanvas(hz.p)}" alt="Profil de l’horizon"><p class="phnote">Enregistré le ${dateLong(hz.d, true)} pour ${place().name}. Le pointillé est l’horizon plat.</p>`;
       h += `<div class="phbtns"><button class="phbig" id="phHzRec">${ICONS.horizon}<span>Refaire</span></button><button class="phbig ghost" id="phHzDel">Effacer</button></div>`;
-    } else h += `<button class="phbig" id="phHzRec">${ICONS.horizon}<span>Enregistrer mon horizon</span></button><p class="phnote">Il suffit de tourner lentement sur toi-même en suivant la ligne d’horizon avec le centre de l’écran.</p>`;
+    } else h += `<button class="phbig" id="phHzRec">${ICONS.horizon}<span>Enregistrer l’horizon</span></button><p class="phnote">Il suffit de pivoter lentement sur place en suivant la ligne d’horizon avec le centre de l’écran.</p>`;
     body.innerHTML = h;
   }
 
@@ -180,13 +190,13 @@ export function initPhoto(api) {
       if (!vis) sub = 'Pas visible d’ici';
       else if (sol) sub = `${pct(e.mag)} du Soleil caché · max ${hm(e.t)}${e.alt < 3 ? ' · très bas' : ''}`;
       else sub = `${e.kind === 'penumbral' ? 'Lune à peine assombrie' : e.kind === 'total' ? 'Lune rouge' : 'Lune entamée à ' + pct(Math.min(1, e.mag))} · max ${hm(e.t)}${e.vis === 'part' ? ' · en partie' : e.alt < 8 ? ' · Lune basse' : ''}`;
-      h += `<div class="phrow ${sol ? 'sun' : 'moon'}${vis ? '' : ' off'}"><button class="go" data-e="${S.ecl.indexOf(e)}"${vis ? '' : ' disabled'}><span class="ic2">${sol ? ICONS.sun : ICONS.moon}</span><span class="tx"><b>${name}</b><small>${cap(dateLong(e.t))}${vis ? ' · ' + sub : ' · ' + sub}</small></span></button>${vis ? `<button class="bell" aria-label="Me rappeler" data-ei="${S.ecl.indexOf(e)}">${ICONS.bell}</button>` : ''}</div>`;
+      h += `<div class="phrow ${sol ? 'sun' : 'moon'}${vis ? '' : ' off'}"><button class="go" data-e="${S.ecl.indexOf(e)}"${vis ? '' : ' disabled'}><span class="ic2">${sol ? ICONS.sun : ICONS.moon}</span><span class="tx"><b>${name}</b><small>${cap(dateLong(e.t))}${vis ? ' · ' + sub : ' · ' + sub}</small></span></button>${vis ? `<button class="bell" aria-label="Rappel" data-ei="${S.ecl.indexOf(e)}">${ICONS.bell}</button>` : ''}</div>`;
     }
     h += '</div><div class="dsec">Étoiles filantes · pics des 12 prochains mois</div><div class="phlist">';
     const MOONW = ['Sans Lune', 'Un peu de Lune', 'Lune gênante'];
     for (const s of S.sh) {
       const p = localYMD(place(), s.t);
-      h += `<div class="phrow met${s.visible ? '' : ' off'}"><button class="go" data-s="${S.sh.indexOf(s)}"${s.visible ? '' : ' disabled'}><span class="ic2">${ICONS.meteor}</span><span class="tx"><b>${s.name}</b><small>${s.visible ? `Pic ${cap(dateLong(s.t))} · vers ${hm(s.t)} · ≈ ${s.rate} / h` : 'Radiant trop bas d’ici'}</small></span><em class="mk m${s.moon}">${MOONW[s.moon]}</em></button>${s.visible ? `<button class="bell" aria-label="Me rappeler" data-si="${S.sh.indexOf(s)}">${ICONS.bell}</button>` : ''}</div>`;
+      h += `<div class="phrow met${s.visible ? '' : ' off'}"><button class="go" data-s="${S.sh.indexOf(s)}"${s.visible ? '' : ' disabled'}><span class="ic2">${ICONS.meteor}</span><span class="tx"><b>${s.name}</b><small>${s.visible ? `Pic ${cap(dateLong(s.t))} · vers ${hm(s.t)} · ≈ ${s.rate} / h` : 'Radiant trop bas d’ici'}</small></span><em class="mk m${s.moon}">${MOONW[s.moon]}</em></button>${s.visible ? `<button class="bell" aria-label="Rappel" data-si="${S.sh.indexOf(s)}">${ICONS.bell}</button>` : ''}</div>`;
       void p;
     }
     h += '</div><div class="dsec">Voie lactée · cœur bien visible, sans Lune</div><div class="phlist">';
@@ -194,9 +204,9 @@ export function initPhoto(api) {
     for (const w of S.mw.slice(0, 8)) {
       const a = localYMD(place(), w.first.t0), b = localYMD(place(), w.last.t0);
       const per = w.n === 1 ? `Nuit du ${a.d} ${MOIS[a.m - 1]}` : a.m === b.m ? `Du ${a.d} au ${b.d} ${MOIS[a.m - 1]}` : `Du ${a.d} ${MOIS[a.m - 1]} au ${b.d} ${MOIS[b.m - 1]}`;
-      h += `<div class="phrow mw"><button class="go" data-w="${S.mw.indexOf(w)}"><span class="ic2">${ICONS.galaxy}</span><span class="tx"><b>${per}</b><small>${hm(w.best.a)} → ${hm(w.best.b)} · jusqu’à ${Math.round(w.best.maxAlt)}° de haut, au ${dirOf(198)}</small></span></button><button class="bell" aria-label="Me rappeler" data-wi="${S.mw.indexOf(w)}">${ICONS.bell}</button></div>`;
+      h += `<div class="phrow mw"><button class="go" data-w="${S.mw.indexOf(w)}"><span class="ic2">${ICONS.galaxy}</span><span class="tx"><b>${per}</b><small>${hm(w.best.a)} → ${hm(w.best.b)} · jusqu’à ${Math.round(w.best.maxAlt)}° de haut, au ${dirOf(198)}</small></span></button><button class="bell" aria-label="Rappel" data-wi="${S.mw.indexOf(w)}">${ICONS.bell}</button></div>`;
     }
-    h += '</div><p class="phnote">Touche une ligne pour la voir dans le ciel. Calculs pour un ciel dégagé.</p>';
+    h += '</div><p class="phnote">Toucher une ligne pour la voir dans le ciel. Calculs pour un ciel dégagé.</p>';
     body.innerHTML = h;
   }
   let constList = null;
@@ -213,7 +223,7 @@ export function initPhoto(api) {
   }
   function renderConst() {
     const items = constItems();
-    let h = `<button class="phback" id="phBack">${ICONS.chevL}<span>Ciel</span></button><div class="phintro"><b>Constellations</b><span>Touche une constellation : l’app te montre où la trouver. Avec le téléphone, vise simplement le ciel.</span></div><div class="phclist">`;
+    let h = `<button class="phback" id="phBack">${ICONS.chevL}<span>Ciel</span></button><div class="phintro"><b>Constellations</b><span>Toucher une constellation pour savoir où la trouver. Avec le téléphone, il suffit de viser le ciel.</span></div><div class="phclist">`;
     for (const c of items) {
       const sub = c.never ? 'Jamais visible d’ici' : c.visible ? (c.tonight.edge === 'start' ? `Ce soir · en début de nuit` : c.tonight.edge === 'end' ? `Avant l’aube · vers ${hm(c.tonight.t)}` : `Ce soir · au plus haut vers ${hm(c.tonight.t)}`) : `Visible ${c.season}`;
       h += `<button class="phc${c.visible ? ' on' : ''}${c.never ? ' never' : ''}" data-c="${c.abbr}"><img src="${objectImage(c, 96)}" alt=""><span class="tx"><b>${c.visible ? '<i class="vis">★</i>' : ''}${c.name}</b><small>${sub}</small></span></button>`;
@@ -240,7 +250,7 @@ export function initPhoto(api) {
     if (b.dataset.i != null) { const r = alignRes[+b.dataset.i]; close(); api.jumpTo(r.t, r.az, Math.max(2, target.alt + 1)); return; }
     if (b.dataset.ai != null) {
       const list = alignRes.filter((r) => alignFilter === 'all' || r.body === alignFilter), r = list[+b.dataset.ai];
-      remind(`${r.body === 'sun' ? 'Soleil' : 'Lune'} derrière ton repère`, r.t - 10 * 60000, r.t + 10 * 60000, `${r.rising ? 'Lever' : 'Coucher'} à ${hm(r.t)}, vers le ${dirOf(r.az)}`);
+      remind(`${r.body === 'sun' ? 'Soleil' : 'Lune'} derrière le repère`, r.t - 10 * 60000, r.t + 10 * 60000, `${r.rising ? 'Lever' : 'Coucher'} à ${hm(r.t)}, vers le ${dirOf(r.az)}`);
       return;
     }
     const S = skyCache;
@@ -269,10 +279,10 @@ export function initPhoto(api) {
     api.enterAim();
     document.body.classList.add('aimmode');
     aimEl.hidden = false;
-    $('#phAimT').textContent = kind === 'align' ? 'Vise le repère' : 'Mon horizon';
+    $('#phAimT').textContent = kind === 'align' ? 'Viser le repère' : 'Enregistrer l’horizon';
     $('#phAimHelp').innerHTML = kind === 'align'
-      ? 'Place le <b>centre de la cible</b> sur le haut du repère (clocher, sommet…), puis touche « C’est ici ».'
-      : 'Place le <b>centre de la cible</b> sur la ligne d’horizon, touche « Commencer », puis tourne lentement sur toi-même en la suivant.';
+      ? 'Placer le <b>centre de la cible</b> sur le haut du repère (clocher, sommet…), puis toucher « C’est ici ».'
+      : 'Placer le <b>centre de la cible</b> sur la ligne d’horizon, toucher « Commencer », puis pivoter lentement sur place en la suivant.';
     $('#phAimGo').textContent = kind === 'align' ? 'C’est ici' : 'Commencer';
     $('#phHzBar').hidden = kind !== 'hz';
     $('#phAimSensor').hidden = !matchMedia('(pointer: coarse)').matches || sky.sensorMode;
@@ -302,7 +312,7 @@ export function initPhoto(api) {
     }
     if (!AIM.rec) { AIM.rec = true; $('#phAimGo').textContent = 'Terminer'; syncAim(); return; }
     const filled = AIM.raw.filter((v) => v != null).length;
-    if (filled < 10) { api.toast('Tourne encore un peu en suivant l’horizon'); return; }
+    if (filled < 10) { api.toast('Continuer à pivoter en suivant l’horizon'); return; }
     const p = finishHorizon(AIM.raw);
     hzSet({ p, d: Date.now() });
     endAim();

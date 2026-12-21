@@ -18,69 +18,84 @@ export function initGuide(g) {
     {
       id: 'time', ic: 'sun', title: 'Le temps et le Soleil', dur: '30 s',
       steps: [
-        { before: () => g.reset(), target: ['#trackwrap', '#trackwrapMini'], title: 'La barre du temps', text: 'Fais glisser le rond le long de la barre : l’heure change et le Soleil se déplace dans le ciel.', gesture: 'swipe', demo: () => g.demoTime() },
-        { target: ['#btnPlay', '#btnPlayMini'], title: 'Lecture', text: 'Lance le défilement de la journée. Le petit bouton ×1 à côté change la vitesse.', gesture: 'tap' },
-        { target: '.datebox', title: 'La date', text: 'Les flèches passent au jour d’avant ou d’après. Touche la date pour ouvrir le calendrier.' },
-        { target: ['#time', '#timeMini'], title: 'Revenir à maintenant', text: 'Touche l’heure pour revenir tout de suite à l’instant présent.', gesture: 'tap' },
-        { target: '#btnSun', title: 'Trouver le Soleil', text: 'Ce bouton tourne la vue vers le Soleil, où qu’il soit, même sous l’horizon.', gesture: 'tap' },
-        { target: '.search', title: 'Changer de lieu', text: 'Cherche une ville : le ciel, le paysage et les heures s’adaptent à cet endroit.' },
+        { before: () => g.reset(), target: ['#trackwrap', '#trackwrapMini'], title: 'La barre du temps', text: 'Faire glisser le rond le long de la barre : l’heure change et le Soleil se déplace dans le ciel.', gesture: 'swipe', demo: () => g.demoTime() },
+        { target: ['#btnPlay', '#btnPlayMini'], title: 'Lecture', text: 'Fait défiler la journée. Le petit bouton ×1 à côté règle la vitesse.', gesture: 'tap' },
+        { target: '.datebox', title: 'La date', text: 'Les flèches passent au jour précédent ou suivant ; un toucher sur la date ouvre le calendrier.' },
+        { target: ['#time', '#timeMini'], title: 'Revenir à maintenant', text: 'Un toucher sur l’heure ramène à l’instant présent.', gesture: 'tap' },
+        { target: '#btnSun', title: 'Trouver le Soleil', text: 'Tourne la vue vers le Soleil, où qu’il soit, même sous l’horizon.', gesture: 'tap' },
+        { target: '.search', title: 'Changer de lieu', text: 'Recherche d’une ville : le ciel, le paysage et les heures s’adaptent à cet endroit.' },
       ],
     },
     {
-      id: 'views', ic: 'phone', title: 'Les vues', dur: '30 s',
+      id: 'views', ic: 'phone', title: 'Les vues', dur: '40 s',
       steps: [
-        { before: () => g.reset(), target: '#seg', title: 'Trois vues', text: 'Champ : comme si tu y étais. Dôme : tout le ciel vu d’en haut. Lune : sa phase et ses heures.' },
-        { target: null, title: 'Regarder autour', text: 'Fais glisser un doigt sur le ciel pour tourner la tête, comme si tu regardais autour de toi.', gesture: 'drag', demo: () => g.demoLook() },
-        { target: null, title: 'Zoomer', text: 'Écarte deux doigts pour zoomer sur le ciel, pince-les pour reculer.', gesture: 'pinch', demo: () => g.demoZoom(70, 35) },
-        { before: () => g.menu(true, '#btnOrient'), target: '#btnOrient', title: 'Suivi réaliste', text: 'Le ciel suit ton téléphone : lève-le vers le ciel pour voir ce qu’il y a dans cette direction.', wait: 380 },
-        { before: () => { g.menu(false); g.view('dome'); }, target: null, title: 'Le Dôme', text: 'Tout le ciel vu d’en haut, avec le trajet complet du Soleil sur la journée.', gesture: 'drag', wait: 500 },
+        { before: () => g.reset(), target: '#seg', title: 'Trois vues', text: 'Champ : le ciel vu depuis le sol. Dôme : tout le ciel vu d’en haut. Lune : sa phase et ses heures.' },
+        { target: null, title: 'Regarder autour', text: 'Faire glisser un doigt sur le ciel pour tourner la vue dans toutes les directions.', gesture: 'drag', demo: () => g.demoLook() },
+        { target: null, title: 'Zoomer', text: 'Écarter deux doigts pour zoomer, les rapprocher pour élargir la vue.', gesture: 'pinch', demo: () => g.demoZoom(70, 35) },
+        { before: () => g.menu(true, '#btnOrient'), target: '#btnOrient', title: 'Suivi réaliste', text: 'Le ciel suit les mouvements du téléphone : il suffit de le lever vers une direction pour voir ce qui s’y trouve.', wait: 380 },
+        { before: () => { g.menu(false); g.orientBar(true); }, target: '#orientCam', title: 'Caméra', text: 'Pendant le suivi réaliste, ce bouton affiche l’image de l’appareil photo derrière les étoiles, les planètes et les constellations.', wait: 300 },
+        { before: () => { g.orientBar(false); g.view('dome'); }, target: null, title: 'Le Dôme', text: 'Tout le ciel vu d’en haut, avec le trajet complet du Soleil sur la journée.', gesture: 'drag', wait: 500 },
       ],
     },
     {
-      id: 'night', ic: 'constel', title: 'Le ciel de nuit', dur: '30 s',
+      id: 'night', ic: 'constel', title: 'Le ciel de nuit', dur: '40 s',
       steps: [
-        { before: () => { g.reset(); g.night(); }, target: null, title: 'Les étoiles', text: 'La nuit, les vraies étoiles apparaissent à leur place. Les traits dessinent les constellations.', wait: 500 },
-        { before: () => g.menu(true, '#btnPlanets'), target: '#btnPlanets', title: 'Afficher ou cacher', text: 'Planètes, étoiles, constellations, trajet du Soleil : tout s’allume ou s’éteint dans ce menu.', wait: 380 },
-        { before: () => g.menu(false), target: null, title: 'Zoom profond', text: 'Zoome fort : des milliers d’étoiles en plus, des galaxies et des nébuleuses. Touche-les pour lire leur fiche.', gesture: 'pinch', demo: () => g.demoZoom(60, 9) },
-        { before: () => g.night(), target: '#btnDeep', title: 'À observer', text: 'Les plus beaux objets visibles ces prochaines nuits, avec le meilleur moment pour les voir.', gesture: 'tap' },
+        { before: () => { g.reset(); g.night(); }, target: null, title: 'Les étoiles', text: 'La nuit, les vraies étoiles apparaissent à leur place ; les traits dessinent les constellations.', wait: 500 },
+        { before: () => g.starCard(), target: '#dsoCard', title: 'Toucher une étoile', text: 'Un toucher sur une étoile brillante ouvre sa fiche : distance, couleur, taille comparée au Soleil. Sur une planète, sa fiche détaillée s’ouvre.', wait: 420 },
+        { before: () => { g.hideCards(); }, target: null, title: 'Zoom profond', text: 'En zoomant fort apparaissent des milliers d’étoiles en plus, des galaxies et des nébuleuses, chacune avec sa fiche.', gesture: 'pinch', demo: () => g.demoZoom(60, 9) },
+        { before: () => g.menu(true, '#btnGuides'), target: '#btnGuides', title: 'Repères', text: 'Grille de hauteur, écliptique (chemin du Soleil et des planètes), méridien et équateur céleste, à afficher séparément.', wait: 380 },
+        { before: () => g.menu(true, '#btnNight'), target: '#btnNight', title: 'Vision nocturne', text: 'Tout l’écran passe en rouge : les yeux gardent leur adaptation au noir pendant l’observation.', wait: 300 },
+      ],
+    },
+    {
+      id: 'sky', ic: 'galaxy', title: 'Le panneau Ciel', dur: '40 s',
+      steps: [
+        { before: () => g.reset(), target: '#btnDeep', title: 'Le panneau Ciel', text: 'Tout ce qui concerne l’observation : recherche, conditions du soir, calendrier des événements et objets à voir.', gesture: 'tap' },
+        { before: () => g.sky('tonight'), target: '.sk-search', title: 'Recherche', text: 'Une étoile, une planète, une constellation ou une galaxie : le résultat montre où et quand la voir.', wait: 450 },
+        { target: '#skTonight .sk-score', title: 'Ce soir', text: 'Une note sur 10 qui combine nuages, Lune et pollution lumineuse, avec le meilleur créneau de la nuit.', optional: true },
+        { target: '#skAur', title: 'Aurores polaires', text: 'Indice d’activité du Soleil sur trois jours et chances d’aurores depuis le lieu choisi.', scroll: true, optional: true },
+        { before: () => g.sky('events'), target: '#skTabs button[data-t="events"]', title: 'Événements', text: 'Éclipses, super-Lunes, rapprochements de planètes, étoiles filantes… Un toucher amène le ciel au bon moment ; la cloche crée un rappel.', wait: 300 },
+        { before: () => g.sky('objects'), target: '#skTabs button[data-t="objects"]', title: 'Objets', text: 'Les plus beaux objets visibles ces prochaines nuits, avec le meilleur moment pour les voir.', wait: 300 },
       ],
     },
     {
       id: 'moon', ic: 'moon', title: 'La Lune', dur: '20 s',
       steps: [
-        { before: () => g.reset(), target: '#viewMoon', title: 'La vue Lune', text: 'Touche « Lune » pour voir la Lune de près.', gesture: 'tap' },
+        { before: () => g.reset(), target: '#viewMoon', title: 'La vue Lune', text: 'Le bouton « Lune » montre la Lune de près.', gesture: 'tap' },
         { before: () => g.view('moon'), target: null, title: 'Sa phase exacte', text: 'La Lune telle qu’elle est ce jour-là, éclairée comme dans le vrai ciel.', wait: 600 },
-        { target: ['#trackwrap', '#trackwrapMini'], title: 'Le cycle de la Lune', text: 'Fais glisser le rond pour parcourir le mois : nouvelle Lune, premier quartier, pleine Lune…', gesture: 'swipe' },
+        { target: ['#trackwrap', '#trackwrapMini'], title: 'Le cycle de la Lune', text: 'Faire glisser le rond pour parcourir le mois : nouvelle Lune, premier quartier, pleine Lune…', gesture: 'swipe' },
         { before: () => g.menu(true, '#btnTint'), target: '#btnTint', title: 'Couleurs réalistes', text: 'Ajoute l’atmosphère et la lumière cendrée, comme à l’œil nu.', wait: 380 },
       ],
     },
     {
-      id: 'system', ic: 'system', title: 'Le système solaire', dur: '30 s',
+      id: 'system', ic: 'system', title: 'Le système solaire', dur: '40 s',
       steps: [
-        { before: () => g.reset(), target: '#btnSystem', title: 'Le système solaire', text: 'Ce bouton ouvre les planètes autour du Soleil, à leur vraie place.', gesture: 'tap' },
-        { before: () => g.system(true), target: null, title: 'Tourner et zoomer', text: 'Fais glisser pour tourner autour du Soleil, pince pour zoomer. « Vue du dessus » remet tout droit.', gesture: 'drag', wait: 500 },
-        { target: null, title: 'Les fiches', text: 'Touche une planète pour ouvrir sa fiche : taille, distance, durée d’une année…', gesture: 'tap' },
-        { target: '#sysTop', title: 'Planètes visibles', text: 'Celles que tu peux voir chez toi, et à quel moment de la nuit.' },
-        { target: '#sysPanel', title: 'Voyager dans le temps', text: 'Lance la lecture ou fais glisser la barre : les planètes avancent sur leur orbite.', gesture: 'swipe', at: '#sysTrack' },
-        { target: '#sysClose', title: 'Revenir au ciel', text: 'La croix te ramène à la vue normale.' },
+        { before: () => g.reset(), target: '#btnSystem', title: 'Le système solaire', text: 'Les planètes autour du Soleil, à leur vraie place, avec Cérès et Pluton.', gesture: 'tap' },
+        { before: () => g.system(true), target: null, title: 'Tourner et zoomer', text: 'Faire glisser pour tourner autour du Soleil, deux doigts pour zoomer. « Vue du dessus » remet la vue droite.', gesture: 'drag', wait: 500 },
+        { before: () => g.card('saturn'), target: '#pcard .pc-sheet', title: 'La fiche d’une planète', text: 'Un toucher sur une planète ouvre sa fiche : globe en 3D à faire tourner, orbite, climat, satellites, missions et visibilité depuis le lieu choisi.', wait: 700 },
+        { target: '#pcSee', title: 'Voir dans le ciel', text: 'Ce bouton tourne la vue vers la planète et guide jusqu’à elle.', optional: true },
+        { before: () => g.card(null), target: '#sysTop', title: 'Planètes visibles', text: 'Celles qui sont visibles depuis le lieu choisi, et à quel moment de la nuit.', wait: 300 },
+        { target: '#sysPanel', title: 'Voyager dans le temps', text: 'La lecture ou la barre font avancer les planètes sur leur orbite.', gesture: 'swipe', at: '#sysTrack' },
+        { target: '#sysClose', title: 'Revenir au ciel', text: 'La croix ramène à la vue normale.' },
       ],
     },
     {
-      id: 'photo', ic: 'camera', title: 'Le mode Photo', dur: '30 s',
+      id: 'photo', ic: 'camera', title: 'Le mode Photo', dur: '40 s',
       steps: [
         { before: () => g.reset(), target: '#btnPhoto', title: 'Le mode Photo', text: 'Tout pour préparer une photo du ciel : lumières, alignements, éclipses, étoiles.', gesture: 'tap' },
-        { before: () => g.photo('light'), target: '#phTabs button[data-t="light"]', title: 'Lumières', text: 'Les heures dorées et les heures bleues de chaque jour, au bon moment pour photographier.', wait: 420 },
-        { before: () => g.photo('align'), target: '#phTabs button[data-t="align"]', title: 'Alignement', text: 'Trouve le jour où le Soleil ou la Lune se placent juste derrière un monument ou une montagne.', wait: 200 },
-        { before: () => g.photo('hz'), target: '#phTabs button[data-t="hz"]', title: 'Mon horizon', text: 'Enregistre ton vrai horizon (collines, immeubles) avec le téléphone : les heures deviennent exactes.', wait: 200 },
-        { before: () => g.photo('sky'), target: '#phTabs button[data-t="sky"]', title: 'Ciel', text: 'Éclipses, étoiles filantes, Voie lactée et constellations. La cloche crée un rappel dans ton calendrier.', wait: 200 },
+        { before: () => g.photo('light'), target: '#phTabs button[data-t="light"]', title: 'Lumières', text: 'Les heures dorées et les heures bleues de chaque jour.', wait: 420 },
+        { before: () => g.photo('align'), target: '#phTabs button[data-t="align"]', title: 'Alignement', text: 'Les jours où le Soleil ou la Lune se placent juste derrière un monument ou une montagne.', wait: 200 },
+        { before: () => g.photo('hz'), target: '#phTabs button[data-t="hz"]', title: 'Horizon', text: 'L’horizon réel (collines, immeubles) s’enregistre avec le téléphone : les heures deviennent exactes.', wait: 200 },
+        { before: () => g.photo('sky'), target: '#phTabs button[data-t="sky"]', title: 'Ciel', text: 'Éclipses, étoiles filantes, Voie lactée et constellations. La cloche crée un rappel dans le calendrier.', wait: 200 },
+        { before: () => g.photo('tools'), target: '#phTabs button[data-t="tools"]', title: 'Outils', text: 'Cadre d’un objectif ou de jumelles affiché dans le ciel, temps de pose maximal, filé d’étoiles, time-lapse et carte des directions de lever et de coucher.', wait: 300 },
       ],
     },
     {
       id: 'sats', ic: 'sat', title: 'Les satellites', dur: '20 s',
       steps: [
         { before: () => { g.reset(); g.menu(true, '#btnSats'); }, target: '#btnSats', title: 'Satellites', text: 'Affiche la Station spatiale (ISS) et les satellites brillants qui passent dans le ciel.', wait: 380 },
-        { before: () => g.menu(true, '#btnPasses'), target: '#btnPasses', title: 'Passages de l’ISS', text: 'La liste des prochains passages visibles chez toi.', wait: 200 },
-        { before: () => { g.menu(false); g.passes(true); }, target: '#passSheet .sheet', title: 'Le voir passer', text: 'Touche un passage pour le revivre dans le ciel : d’où l’ISS arrive, où elle disparaît.', wait: 450 },
+        { before: () => g.menu(true, '#btnPasses'), target: '#btnPasses', title: 'Passages de l’ISS', text: 'La liste des prochains passages visibles depuis le lieu choisi.', wait: 200 },
+        { before: () => { g.menu(false); g.passes(true); }, target: '#passSheet .sheet', title: 'Le voir passer', text: 'Un toucher sur un passage le rejoue dans le ciel : d’où l’ISS arrive, où elle disparaît.', wait: 450 },
       ],
     },
     {
@@ -113,7 +128,7 @@ export function initGuide(g) {
   offer.id = 'guideOffer';
   offer.className = 'glass';
   offer.hidden = true;
-  offer.innerHTML = `<span class="go-ic">${ICONS.guide}</span><div><b>Nouveau ? Découvre l’appli en 1 minute</b><div class="go-btns"><button id="goYes">C’est parti</button><button id="goNo">Plus tard</button></div></div>`;
+  offer.innerHTML = `<span class="go-ic">${ICONS.guide}</span><div><b>Première visite ? L’appli en 1 minute</b><div class="go-btns"><button id="goYes">C’est parti</button><button id="goNo">Plus tard</button></div></div>`;
   document.body.appendChild(offer);
 
   let C = null, idx = 0, snap = null, stopDemo = null, busy = false, token = 0;
@@ -121,7 +136,7 @@ export function initGuide(g) {
   // ---------- fenêtre d'accueil du guide ----------
   function openHome() {
     offer.hidden = true;
-    home.innerHTML = `<div class="gh-card glass"><div class="gh-head"><span class="gh-ic">${ICONS.guide}</span><div><b>Guide de l’appli</b><small>Choisis un thème. Touche l’écran pour passer à la bulle suivante.</small></div><button class="gh-x" id="ghX" aria-label="Fermer">${ICONS.close}</button></div>
+    home.innerHTML = `<div class="gh-card glass"><div class="gh-head"><span class="gh-ic">${ICONS.guide}</span><div><b>Guide de l’appli</b><small>Choisir un thème. Un toucher sur l’écran passe à la bulle suivante.</small></div><button class="gh-x" id="ghX" aria-label="Fermer">${ICONS.close}</button></div>
       <div class="gh-grid">${CH.map((c, i) => `<button class="gh-tile${store.seen.includes(c.id) ? ' seen' : ''}" data-i="${i}"><span class="ic-w">${ICONS[c.ic] || ''}</span><b>${c.title}</b><small>${c.dur}${store.seen.includes(c.id) ? ' · <i>✓ vu</i>' : ''}</small></button>`).join('')}</div></div>`;
     home.hidden = false;
     requestAnimationFrame(() => home.classList.add('open'));
@@ -189,7 +204,7 @@ export function initGuide(g) {
     $('#gdT').textContent = st.title;
     $('#gdP').textContent = st.text;
     $('#gdDots').innerHTML = C.steps.map((_, k) => `<i class="${k === idx ? 'on' : k < idx ? 'past' : ''}"></i>`).join('');
-    $('#gdHint').textContent = idx === C.steps.length - 1 ? 'Touche pour terminer' : idx === 0 ? 'Touche l’écran pour continuer' : '';
+    $('#gdHint').textContent = idx === C.steps.length - 1 ? 'Toucher pour terminer' : idx === 0 ? 'Toucher l’écran pour continuer' : '';
     const bw = Math.min(340, vw - 24);
     bub.style.width = bw + 'px';
     const bh = bub.offsetHeight;

@@ -50,6 +50,25 @@ supposé parfaitement dégagé : pas de nuages ni de pollution.
 - Flèches de date : la date et le ciel suivent immédiatement ; le calcul complet de la journée attend la fin des appuis. Décalages horaires mémorisés (Intl est lent sur Safari).
 - Nuages : recalculés seulement si le ciel change vraiment ; l'affinage à l'arrêt attend qu'on ne touche plus l'écran et se fait par petites images (1/9 ou 1/16 des points) recopiées dans l'image finale, au lieu d'un motif en damier qui coûtait une image entière à chaque passe ; calcul léger pendant le mouvement.
 
+## Version 35 (panneau Ciel, fiches détaillées, outils d'observation)
+
+- **Ton impersonnel** dans toute l'appli : boutons, bulles du guide, fiches, messages (« Rappel » au lieu de « Me rappeler », « Faire glisser… », etc.).
+- **Mode Marées refait** sur une seule page : une courbe qui se fait glisser dans le temps (avec inertie), zoom Jour / 3 jours / Semaine (ou à deux doigts), choix d'une date, bloc de l'instant étudié qui suit le curseur, chiffres clés expliqués en une ligne, 30 jours de coefficients, grandes marées et pêche à pied. La pastille des marées a quitté l'écran d'accueil.
+- **Panneau Ciel** (bouton galaxie) :
+  - **recherche** d'un astre (étoiles, planètes, constellations, galaxies, essaims d'étoiles filantes), sans tenir compte des accents ;
+  - **Ce soir** : note d'observation sur 10 (nuages, Lune, pollution lumineuse estimée sur l'échelle de Bortle), meilleur créneau, **alerte aurores** (indice Kp de la NOAA) et planètes visibles ;
+  - **Événements** de l'année : saisons, super-Lunes, éclipses, oppositions, élongations, rapprochements de planètes, Lune près des planètes et des étoiles, occultations, pics d'étoiles filantes ; un toucher amène le ciel au bon moment, la cloche crée un rappel ;
+  - **Objets** : les objets du ciel profond à voir ces prochaines nuits.
+- **Fiches des planètes** : globe en 3D texturé à faire tourner, identité, orbite, caractéristiques physiques, climat, satellites (position des lunes de Jupiter et de Saturne le jour choisi), missions, observation depuis le lieu, bouton « Voir dans le ciel ». Elles s'ouvrent depuis le système solaire, la recherche ou un toucher sur une planète dans le ciel.
+- **Cérès et Pluton** ajoutées au système solaire.
+- **Fiches des étoiles** : un toucher sur une étoile brillante donne sa distance, sa couleur, sa luminosité, sa température et sa taille comparée au Soleil (1 022 étoiles nommées).
+- **Repères** (menu ☰) : grille de hauteur, écliptique, méridien et équateur céleste, à afficher séparément.
+- **Vision nocturne** (menu ☰) : écran tout en rouge.
+- **Caméra** pendant le suivi réaliste : l'image de l'appareil photo apparaît derrière les astres.
+- **Mode Photo, onglet Outils** : cadre d'un objectif ou de jumelles dans le ciel, temps de pose maximal (règle des 500 et règle NPF), filé d'étoiles, time-lapse, carte du lieu avec les directions de lever et de coucher du Soleil et de la Lune.
+- **Guide** adapté : 9 chapitres, dont le panneau Ciel, les fiches, les repères, la vision nocturne et la caméra.
+- Sources et crédits : positions par astronomy-engine (MIT) et astronomia (MIT) ; catalogue d'étoiles HYG v4.1 (David Nash, CC BY-SA 4.0) ; textures des planètes : Planet Pixel Emporium (J. Hastings-Trew, d'après NASA/JPL), NASA, et reconstitutions d'après la NASA pour Vénus, Cérès et Pluton (Lune : NASA LRO) ; indice Kp : NOAA SWPC ; fond de carte © OpenStreetMap, © CARTO.
+
 ## Version 34 (mode Marées plus complet)
 
 - Le mode Marées a deux onglets, **Maintenant** et **Prévisions**. On peut **choisir un autre port de référence** en touchant son nom en haut (ou revenir à « Automatique », le plus proche) ; le choix est gardé pour ce lieu.

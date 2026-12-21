@@ -72,6 +72,9 @@ export const ICONS = {
   // marée : vagues, la plus haute en bleu-vert
   wave: svg(`<path d="M2.5 9.5c1.6-1.6 3.2-1.6 4.8 0s3.2 1.6 4.8 0 3.2-1.6 4.8 0 3.2 1.6 4.8 0" stroke="#5fe0d4"/><path d="M2.5 14c1.6-1.6 3.2-1.6 4.8 0s3.2 1.6 4.8 0 3.2-1.6 4.8 0 3.2 1.6 4.8 0"/><path d="M2.5 18.5c1.6-1.6 3.2-1.6 4.8 0s3.2 1.6 4.8 0 3.2-1.6 4.8 0 3.2 1.6 4.8 0" stroke-opacity=".5"/>`),
   // guide : livre ouvert, signet doré
+  grid: svg(`<path d="M3 17c4-3 14-3 18 0" stroke-opacity=".55"/><path d="M5 11.5c4-2.6 10-2.6 14 0" stroke-opacity=".55"/><path d="M12 4v15M7 5.5l-2.5 13M17 5.5l2.5 13" stroke-opacity=".55"/><path d="M3 15c5-7 13-9 18-6" stroke="${GOLD}"/>`),
+  night: svg(`<path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="3" fill="#ff4a4a" stroke="#ff4a4a"/>`),
+  photoTools: svg(`<rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M7 10h4M9 8v4M14 13.5h4M7 16l4-4" stroke="${GOLD}"/>`),
   guide: svg(`<path d="M12 6.5C10 5 7 4.6 3.5 5v13c3.5-.4 6.5 0 8.5 1.5 2-1.5 5-1.9 8.5-1.5V5C17 4.6 14 5 12 6.5z"/><path d="M12 6.5v13" stroke-opacity=".6"/><path d="M15.5 5.2v5l1.5-1.2 1.5 1.2V5.1" stroke="${GOLD}"/>`),
 };
 

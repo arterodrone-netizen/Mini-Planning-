@@ -26,6 +26,7 @@ import { initSats, ISS } from './sats.js';
 import { initWelcome } from './welcome.js';
 import { Birds, Cicadas } from './fauna.js';
 import { initPhoto } from './photoui.js';
+import { initFovFrame } from './phototools.js';
 import { initTides } from './tideui.js';
 import { initSkyHub, planetObject, starObject } from './skyhub.js';
 import { initPlanetCard } from './planetcard.js';
@@ -72,7 +73,7 @@ function load() {
       const place = { name: String(s.place.name || 'Lieu'), detail: String(s.place.detail || ''), lat: Math.max(-90, Math.min(90, s.place.lat)), lon: ((s.place.lon + 180) % 360 + 360) % 360 - 180, tz };
       const clouds = {};
       if (s.clouds && typeof s.clouds === 'object' && !Array.isArray(s.clouds)) for (const c of CLOUD_ALL) if (s.clouds[c.id] === true) clouds[c.id] = true;
-      Object.assign(state, { place, view: ['field', 'dome', 'moon'].includes(s.view) ? s.view : 'field', stars: s.stars !== false, lines: s.lines !== false, path: s.path !== false, speed: Number.isInteger(s.speed) && s.speed >= 0 && s.speed < SPEEDS.length ? s.speed : 0, clouds, cloudAmt: Number.isFinite(s.cloudAmt) ? Math.max(0, Math.min(1, s.cloudAmt)) : 0.5, ghost: s.ghost !== false, nightPath: s.nightPath !== false, env: ENV_NAMES[s.env] || s.env === 'auto' ? s.env : s.biomeOn === false ? 'M' : 'auto', planets: s.planets !== false, sats: s.sats === true, wx: s.wx === true, cloudQ: ['eco', 'normal', 'high'].includes(s.cloudQ) ? s.cloudQ : 'normal', birds: s.birds !== false, cicadas: s.cicadas !== false });
+      Object.assign(state, { place, view: ['field', 'dome', 'moon'].includes(s.view) ? s.view : 'field', stars: s.stars !== false, lines: s.lines !== false, path: s.path !== false, speed: Number.isInteger(s.speed) && s.speed >= 0 && s.speed < SPEEDS.length ? s.speed : 0, clouds, cloudAmt: Number.isFinite(s.cloudAmt) ? Math.max(0, Math.min(1, s.cloudAmt)) : 0.5, ghost: s.ghost !== false, nightPath: s.nightPath !== false, env: ENV_NAMES[s.env] || s.env === 'auto' ? s.env : s.biomeOn === false ? 'M' : 'auto', planets: s.planets !== false, sats: s.sats === true, wx: s.wx === true, cloudQ: ['eco', 'normal', 'high'].includes(s.cloudQ) ? s.cloudQ : 'normal', birds: s.birds !== false, cicadas: s.cicadas !== false, night: s.night === true, guides: s.guides && typeof s.guides === 'object' ? { grid: s.guides.grid === true, ecl: s.guides.ecl === true, mer: s.guides.mer === true, equ: s.guides.equ === true } : {} });
     }
   } catch (e) { /* rien */ }
   const n = nowInPlace();
@@ -80,7 +81,7 @@ function load() {
 }
 function save() {
   try {
-    localStorage.setItem(STORE, JSON.stringify({ place: state.place, view: state.view, stars: state.stars, lines: state.lines, path: state.path, speed: state.speed, clouds: state.clouds, cloudAmt: state.cloudAmt, ghost: state.ghost, nightPath: state.nightPath, env: state.env, cloudQ: state.cloudQ, planets: state.planets, sats: !!state.sats, wx: !!state.wx, birds: state.birds, cicadas: state.cicadas }));
+    localStorage.setItem(STORE, JSON.stringify({ place: state.place, view: state.view, stars: state.stars, lines: state.lines, path: state.path, speed: state.speed, clouds: state.clouds, cloudAmt: state.cloudAmt, ghost: state.ghost, nightPath: state.nightPath, env: state.env, cloudQ: state.cloudQ, planets: state.planets, sats: !!state.sats, wx: !!state.wx, birds: state.birds, cicadas: state.cicadas, night: !!state.night, guides: state.guides || {} }));
   } catch (e) { /* rien */ }
 }
 
@@ -536,6 +537,32 @@ function placeLabels() {
       if (p.visible && p.x > 0 && p.x < 1 && p.y > 0 && p.y < 1) put(p.x, p.y, c[1], 'const');
     }
   }
+  // repères : noms des lignes et hauteurs de la grille
+  if (field && cur && state.guides) {
+    const G = state.guides, eps = 23.44 * Math.PI / 180;
+    const best = (pts, name, color) => {
+      let b = null, bs = 1e9;
+      for (const [alt, az] of pts) {
+        if (alt < 3) continue;
+        const p = sky.skyPointScreen(alt, az, 0.97);
+        if (!p.visible || p.x < 0.08 || p.x > 0.92 || p.y < 0.12 || p.y > 0.78) continue;
+        const sc = Math.abs(p.x - 0.68) + Math.abs(p.y - 0.4) * 0.5;
+        if (sc < bs) { bs = sc; b = p; }
+      }
+      if (b) { put(b.x, b.y - 0.014, name, 'guide'); const el = labelPool[n - 1]; if (el) el.style.setProperty('--gc', color); }
+    };
+    const radec = (ra, dec) => { const hz = equToHorizontal(ra, dec, cur.lst, state.place.lat); return [hz.alt, hz.az]; };
+    if (G.ecl) { const pts = []; for (let l = 0; l < 360; l += 4) { const L = l * Math.PI / 180; pts.push(radec(((Math.atan2(Math.sin(L) * Math.cos(eps), Math.cos(L)) * 180 / Math.PI) + 360) % 360, Math.asin(Math.sin(L) * Math.sin(eps)) * 180 / Math.PI)); } best(pts, 'Écliptique', '#ffbf4d'); }
+    if (G.equ) { const pts = []; for (let r = 0; r < 360; r += 4) pts.push(radec(r, 0)); best(pts, 'Équateur céleste', '#59d9ff'); }
+    if (G.mer) { const pts = []; for (let a = 6; a < 88; a += 4) { pts.push([a, 180]); pts.push([a, 0]); } best(pts, 'Méridien', '#ff7388'); }
+    if (G.grid) {
+      const az = Math.round(sky.look.yaw / 15) * 15 + 7.5;
+      for (let a = 10; a < 90; a += 10) {
+        const p = sky.skyPointScreen(a, az, 0.97);
+        if (p.visible && p.x > 0.03 && p.x < 0.97 && p.y > 0.08 && p.y < 0.9) put(p.x, p.y - 0.01, a + '°', 'guide alt');
+      }
+    }
+  }
   // zoom profond : noms des galaxies, nébuleuses et amas
   if (state.view === 'field' && state.stars) deep.labels(put);
   // noms des planètes visibles, juste au-dessus d'elles
@@ -821,12 +848,40 @@ $('#btnStars').onclick = () => { state.stars = !state.stars; syncToggles(); save
 $('#btnLines').onclick = () => { state.lines = !state.lines; syncToggles(); save(); update(); };
 $('#btnPath').onclick = () => { state.path = !state.path; syncToggles(); save(); update(); };
 $('#btnPlanets').onclick = () => { state.planets = !state.planets; syncToggles(); save(); update(); };
+// vision nocturne : tout l'écran passe en rouge (l'œil garde son adaptation au noir)
+function setNight(on) {
+  state.night = !!on;
+  $('#nightRed').hidden = !state.night;
+  document.body.classList.toggle('night', state.night);
+  $('#btnNight').setAttribute('aria-pressed', String(state.night));
+  const mc = document.querySelector('meta[name="theme-color"]');
+  if (mc) mc.content = state.night ? '#000000' : mc.dataset.c || mc.content;
+}
+$('#btnNight').onclick = () => { setNight(!state.night); save(); };
+// repères : grille, écliptique, méridien, équateur céleste
+const GUIDE_IDS = { grid: 'gGrid', ecl: 'gEcl', mer: 'gMer', equ: 'gEqu' };
+const GUIDE_NAMES = { grid: 'grille', ecl: 'écliptique', mer: 'méridien', equ: 'équateur' };
+function syncGuides() {
+  const g = state.guides || (state.guides = {});
+  sky.setGuides(g);
+  for (const k in GUIDE_IDS) $('#' + GUIDE_IDS[k]).checked = !!g[k];
+  const on = Object.keys(GUIDE_NAMES).filter((k) => g[k]).map((k) => GUIDE_NAMES[k]);
+  $('#guidesSub').textContent = on.length ? 'Affichés : ' + on.join(', ') : 'Grille, écliptique, méridien…';
+  dirty = true;
+}
+for (const k in GUIDE_IDS) $('#' + GUIDE_IDS[k]).onchange = (e) => { state.guides[k] = e.target.checked; syncGuides(); save(); };
+const guidesWrap = $('#guidesSheet'), guidesSh = $('#guidesSheet .sheet');
+function closeGuides() { hideSheet(guidesWrap, guidesSh); }
+$('#btnGuides').onclick = () => { setMenu(false); showSheet(guidesWrap); };
+$('#guidesSheet .close').onclick = closeGuides;
+guidesWrap.addEventListener('click', (e) => { if (e.target === guidesWrap) closeGuides(); });
+attachSheetDrag(guidesWrap, guidesSh, [$('#guidesSheet .grab'), $('#guidesSheet header')], closeGuides);
 // Soleil éteint : pas enregistré, il se rallume au prochain lancement
-function setSunOff(on) {
+function setSunOff(on, quiet) {
   state.sunOff = on;
   syncToggles();
   update();
-  if (on && cur && cur.alt < -12) toast('Il fait déjà nuit : le ciel est le même');
+  if (on && !quiet && cur && cur.alt < -12) toast('Il fait déjà nuit : le ciel est le même');
 }
 $('#btnSunOff').onclick = () => setSunOff(!state.sunOff);
 $('#btnWx').onclick = () => {
@@ -979,6 +1034,7 @@ const orient = initOrientation();
 function applyOrientUI() {
   const act = !!state.orient && state.view === 'field' && !solar.on;
   $('#orientBar').hidden = !act;
+  if (!act && AR) stopAR();
   $('#aim').hidden = !act;
   if (sky.sensorMode !== act) {
     sky.sensorMode = act;
@@ -986,7 +1042,45 @@ function applyOrientUI() {
     dirty = true;
   }
 }
+// caméra AR : la vidéo de l'appareil photo derrière les astres (pendant le suivi réaliste)
+var AR = null;
+async function startAR() {
+  if (AR) return;
+  const v = $('#arVid');
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast('Caméra indisponible sur cet appareil'); return; }
+  $('#orientCam').setAttribute('aria-pressed', 'true');
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+    if (!state.orient) { stream.getTracks().forEach((t) => t.stop()); $('#orientCam').setAttribute('aria-pressed', 'false'); return; }
+    AR = { stream, fov: sky.look.fov, sunOff: state.sunOff };
+    v.srcObject = stream; v.hidden = false;
+    try { await v.play(); } catch (e) {}
+    document.body.classList.add('ar');
+    sky.arMode = true;
+    sky.look.fov = matchMedia('(orientation: portrait)').matches ? 64 : 48; // champ de l'objectif principal (environ)
+    if (!state.sunOff) setSunOff(true, true);
+    toast('Caméra active : les astres se superposent à l’image réelle');
+    dirty = true;
+  } catch (e) {
+    $('#orientCam').setAttribute('aria-pressed', 'false');
+    toast(e && e.name === 'NotAllowedError' ? 'Accès à la caméra refusé (réglages de Safari)' : 'Caméra indisponible');
+  }
+}
+function stopAR() {
+  if (!AR) return;
+  AR.stream.getTracks().forEach((t) => t.stop());
+  const v = $('#arVid'); v.srcObject = null; v.hidden = true;
+  document.body.classList.remove('ar');
+  sky.arMode = false;
+  sky.look.fov = AR.fov;
+  if (!AR.sunOff && state.sunOff) setSunOff(false);
+  AR = null;
+  $('#orientCam').setAttribute('aria-pressed', 'false');
+  dirty = true;
+}
+$('#orientCam').onclick = () => (AR ? stopAR() : startAR());
 function stopOrient() {
+  stopAR();
   state.orient = false;
   orient.stop();
   $('#btnOrient').setAttribute('aria-pressed', 'false');
@@ -1000,7 +1094,7 @@ $('#btnOrient').onclick = async () => {
   const r = await orient.start(); // l'iPhone demande l'autorisation ici (il faut un appui)
   orientBusy = false;
   if (r !== 'ok') {
-    toast(r === 'denied' ? 'Accès aux capteurs refusé : autorise « Mouvement et orientation » pour Safari' : 'Ce téléphone ne donne pas son orientation');
+    toast(r === 'denied' ? 'Accès aux capteurs refusé : autoriser « Mouvement et orientation » dans les réglages de Safari' : 'Ce téléphone ne donne pas son orientation');
     return;
   }
   state.orient = true;
@@ -1010,7 +1104,7 @@ $('#btnOrient').onclick = async () => {
   $('#btnOrient').setAttribute('aria-pressed', 'true');
   applyOrientUI();
   setMenu(false);
-  toast('Pointe ton téléphone vers le ciel');
+  toast('Orienter le téléphone vers le ciel');
   setTimeout(() => { if (state.orient && !orient.fresh) toast('Aucun capteur ne répond sur cet appareil'); }, 2500);
 };
 $('#orientOff').onclick = stopOrient;
@@ -1134,9 +1228,9 @@ let passData = [];
 function renderPasses() {
   const list = $('#passList');
   $('#passIntro').textContent = 'Depuis ' + state.place.name + ', ces 4 prochains jours';
-  if (!sats.count) { list.innerHTML = `<div class="passempty">${satLoading ? 'Chargement des orbites…' : 'Orbites indisponibles : vérifie la connexion'}</div>`; return; }
+  if (!sats.count) { list.innerHTML = `<div class="passempty">${satLoading ? 'Chargement des orbites…' : 'Orbites indisponibles : connexion à vérifier'}</div>`; return; }
   const from = Date.now() - 5 * 60000;
-  if (!sats.knownAt(from)) { list.innerHTML = '<div class="passempty">Orbites trop anciennes : connecte-toi pour les mettre à jour</div>'; return; }
+  if (!sats.knownAt(from)) { list.innerHTML = '<div class="passempty">Orbites trop anciennes : une connexion est nécessaire pour les mettre à jour</div>'; return; }
   passData = sats.passes(ISS, from, state.place, (u) => sunHorizontal(u, state.place.lat, state.place.lon).alt, 4);
   if (!passData.length) { list.innerHTML = '<div class="passempty">Aucun passage visible ces 4 prochains jours.<br>L’ISS ne se voit que le soir ou le matin, quand elle est éclairée et que le ciel est sombre.</div>'; return; }
   const today = localParts(Date.now());
@@ -1581,12 +1675,21 @@ async function startSensor() {
   if (state.orient) return 'ok';
   const r = await orient.start();
   if (r === 'ok') { state.orient = true; $('#btnOrient').setAttribute('aria-pressed', 'true'); applyOrientUI(); dirty = true; }
-  else toast(r === 'denied' ? 'Accès aux capteurs refusé : fais glisser le ciel pour viser' : 'Ce téléphone ne donne pas son orientation : fais glisser le ciel');
+  else toast(r === 'denied' ? 'Accès aux capteurs refusé : faire glisser le ciel pour viser' : 'Ce téléphone ne donne pas son orientation : faire glisser le ciel');
   return r;
 }
 let aimPrev = null;
+const fovFrame = initFovFrame({ sky, onClose: () => { dirty = true; } });
+function showFov(fov) {
+  if (OB) exitObs();
+  if (PM) exitPass();
+  if (solar.on) exitSystem();
+  if (state.view !== 'field') setView('field');
+  fovFrame.show(fov);
+  dirty = true;
+}
 const photo = initPhoto({
-  $, state, sky, showSheet, hideSheet, attachSheetDrag, toast, fmtMin, curUtc: () => curUtc(), jumpTo, observe: (o, j) => observe(o, j), simulateEclipse, startSensor,
+  $, state, sky, showSheet, hideSheet, attachSheetDrag, toast, fmtMin, curUtc: () => curUtc(), showFov, jumpTo, observe: (o, j) => observe(o, j), simulateEclipse, startSensor,
   beforeOpen: () => setMenu(false),
   enterAim: () => {
     if (OB) exitObs();
@@ -1639,11 +1742,11 @@ async function obSensor(on) {
   if (state.orient) return;
   const r = await orient.start();
   if (!OB) { if (r === 'ok' && !state.orient) orient.stop(); return; }
-  if (r !== 'ok') { toast(r === 'denied' ? 'Accès aux capteurs refusé : fais glisser le ciel pour regarder' : 'Ce téléphone ne donne pas son orientation : fais glisser le ciel'); obSync(); return; }
+  if (r !== 'ok') { toast(r === 'denied' ? 'Accès aux capteurs refusé : faire glisser le ciel pour regarder' : 'Ce téléphone ne donne pas son orientation : faire glisser le ciel'); obSync(); return; }
   state.orient = true;
   $('#btnOrient').setAttribute('aria-pressed', 'true');
   applyOrientUI();
-  toast('Pointe ton téléphone vers la flèche');
+  toast('Orienter le téléphone vers la flèche');
   obSync();
 }
 function enterObs(o) {
@@ -1675,7 +1778,7 @@ function enterObs(o) {
   obSync();
   if (sensorP) sensorP.then((r) => {
     if (!OB) { if (r === 'ok' && !state.orient) orient.stop(); return; }
-    if (r === 'ok') { state.orient = true; $('#btnOrient').setAttribute('aria-pressed', 'true'); applyOrientUI(); toast('Pointe ton téléphone vers la flèche'); }
+    if (r === 'ok') { state.orient = true; $('#btnOrient').setAttribute('aria-pressed', 'true'); applyOrientUI(); toast('Orienter le téléphone vers la flèche'); }
     obSync();
   });
 }
@@ -1764,8 +1867,8 @@ function obsPlace() {
   arrow.style.transform = `translate(${(cx + Math.cos(a) * rx).toFixed(1)}px,${(cy + Math.sin(a) * ry).toFixed(1)}px)`;
   arrow.style.setProperty('--a', (a * 180 / Math.PI) + 'deg');
   const horiz = Math.abs(Math.cos(a)) > 0.6;
-  const verb = sky.sensorMode ? 'Tourne-toi ' : 'Glisse ';
-  $('#obArrowT').textContent = horiz ? (sky.sensorMode ? verb : 'Plus ') + (Math.cos(a) > 0 ? 'à droite' : 'à gauche') : Math.sin(a) < 0 ? (sky.sensorMode ? 'Lève le téléphone' : 'Plus haut') : h.alt < 0 ? 'Sous l’horizon' : (sky.sensorMode ? 'Baisse le téléphone' : 'Plus bas');
+  const verb = sky.sensorMode ? 'Pivoter ' : 'Glisser ';
+  $('#obArrowT').textContent = horiz ? (sky.sensorMode ? verb : 'Plus ') + (Math.cos(a) > 0 ? 'à droite' : 'à gauche') : Math.sin(a) < 0 ? (sky.sensorMode ? 'Lever le téléphone' : 'Plus haut') : h.alt < 0 ? 'Sous l’horizon' : (sky.sensorMode ? 'Baisser le téléphone' : 'Plus bas');
   arrow.style.display = '';
 }
 
@@ -1815,7 +1918,7 @@ function applyBiome() {
     tdcWait = true;
     const t = setTimeout(() => toast('Chargement du relief de la Côte d’Azur…'), 400);
     tdcLoad().then(() => { tdcWait = false; clearTimeout(t); if (envKey() === 'TDC') { sky.setBiome('TDC'); dirty = true; needUpdate = true; } })
-      .catch(() => { tdcWait = false; clearTimeout(t); toast('Relief indisponible : vérifie la connexion'); });
+      .catch(() => { tdcWait = false; clearTimeout(t); toast('Relief indisponible : connexion à vérifier'); });
     return;
   }
   sky.setBiome(k);
@@ -2787,6 +2890,7 @@ function frame(now) {
     dirty = false;
   }
   photo.frame(now);
+  fovFrame.update();
   // après le démarrage : préparation des shaders, une étape par image quand l'écran est au repos
   wxFx.frame(dt); // pluie / neige (ne fait rien quand il n'y en a pas)
   satTick(now);
@@ -2800,6 +2904,8 @@ fillIcons();
 load();
 syncCloudBtn();
 syncToggles();
+syncGuides();
+setNight(state.night);
 syncSpeed();
 sky.setQuality(state.cloudQ);
 applyBiome();
@@ -2840,6 +2946,7 @@ const guide = initGuide({
   },
   closeAll() {
     setMenu(false); closeSettings(); closeDeep(); closePasses(); photo.close();
+    pcard.close(); closeGuides(); hideDso(); applyOrientUI();
     if (solar.on) exitSystem();
     if (tide.on) tide.exit();
   },
@@ -2862,6 +2969,25 @@ const guide = initGuide({
     if (open && sel) { const el = $(sel); if (el) el.scrollIntoView({ block: 'nearest' }); }
   },
   view(v) { if (state.view !== v) setView(v); },
+  orientBar(on) { if (on) { if (state.view !== 'field') setView('field'); $('#orientBar').hidden = false; } else applyOrientUI(); },
+  sky(tab) { if (deepWrap.hidden) openDeep(tab); else hub.setTab(tab); },
+  card(id) { if (id) pcard.open(id, curUtc()); else pcard.close(); },
+  hideCards() { hideDso(); pcard.close(); },
+  starCard() {
+    if (!cur) return;
+    // l'étoile nommée la plus brillante assez haute dans le ciel
+    let best = null;
+    for (const st of STARCAT) {
+      if (!st[3] || st[2] > 1.6) continue;
+      const hz = equToHorizontal(st[0], st[1], cur.lst, state.place.lat);
+      if (hz.alt < 15 || hz.alt > 70) continue;
+      if (!best || st[2] < best.st[2]) best = { st, hz };
+    }
+    if (!best) return;
+    Object.assign(sky.look, { yaw: best.hz.az, pitch: Math.max(5, best.hz.alt - 12), fov: 60 });
+    dirty = true;
+    showDso(starCard(best.st));
+  },
   night() {
     if (state.view !== 'field') setView('field');
     state.minutes = 22 * 60 + 30; update();
@@ -2896,7 +3022,7 @@ const guide = initGuide({
 $('#btnGuide').onclick = () => { setMenu(false); guide.open(); };
 $('#setGuide').onclick = () => { closeSettings(); guide.open(); };
 
-window.__sv = { pcard, skyHit, guide, tide, deep, hub, openDeep, photo, jumpTo, solar, state, sky, birds, cicadas, faunaTick, update, setView, setDate, recomputeDay, lookAtSun, lookAtMoon, choosePlace, get cur() { return cur; }, get moonDay() { return moonDay; }, get lun() { return lun; } };
+window.__sv = { pcard, skyHit, startAR, stopAR, applyOrientUI, guide, tide, deep, hub, openDeep, photo, jumpTo, solar, state, sky, birds, cicadas, faunaTick, update, setView, setDate, recomputeDay, lookAtSun, lookAtMoon, choosePlace, get cur() { return cur; }, get moonDay() { return moonDay; }, get lun() { return lun; } };
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});

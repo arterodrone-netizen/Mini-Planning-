@@ -9,6 +9,7 @@ import { PROFILES, profileById, MODULES, FACTS, coefLabel, coefClass, around } f
 import { renderCalendar } from './calendar.js';
 import { renderLearn } from './learn.js';
 import { renderPorts, portListHTML, hydrate } from './ports.js';
+import { weatherFor, weatherAt, sector, knots, windWord, seaWord } from './weather.js';
 import { dayStart, addDays, hm, dayLong, dayShort, duration, meters, num, parts, sameDay, weekdayLetter, HOUR } from './time.js';
 
 // ——— Données ———
@@ -123,6 +124,54 @@ function updateHero(fast = false) {
     cb.querySelector('b').textContent = rg < 1 ? Math.round(rg * 100) : num(rg, 1);
     cb.querySelector('span').textContent = rg < 1 ? 'cm de marnage' : 'm de marnage';
   }
+  updateWx(t);
+}
+
+// ——— Météo marine ———
+function loadWx(port) {
+  if (app.wxPort !== port.id) { app.wxPort = port.id; app.wx = null; }
+  const d = weatherFor(port, nd => { app.wxLoading = false; if (app.wxPort === port.id) { if (nd) app.wx = nd; if (X && app.tab === 'maree') updateHero(true); } });
+  if (d) app.wx = d;
+  app.wxLoading = !d;
+}
+// Unité du vent selon l'activité : nœuds pour la mer, km/h pour les autres
+const wUnit = () => st.profile === 'voile' || st.profile === 'surf' ? 'nds' : 'km/h';
+const wVal = kmh => Math.round(wUnit() === 'nds' ? knots(kmh) : kmh);
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+function updateWx(t) {
+  const w = weatherAt(app.wx, t), pill = $('#wxPill'), tile = $('#essWx');
+  hero.setWx(w);
+  const setAvoid = () => { hero.s.avoid = pill.hidden ? null : { x: pill.offsetLeft, y: pill.offsetTop }; };
+  if (!w) {
+    pill.hidden = true; setAvoid();
+    if (tile) {
+      const last = app.wx ? app.wx.t0 + (app.wx.n - 1) * HOUR : null;
+      tile.hidden = !app.wx && !app.wxLoading;
+      tile.classList.add('off');
+      tile.innerHTML = `<span class="k-k">${I.wind} Mer et vent</span><span class="k-s">${app.wx ? (t > last ? `Prévisions météo disponibles jusqu'au ${dayLong(X.tz, last)}.` : 'Pas de météo pour ce moment.') : 'Chargement de la météo…'}</span>`;
+    }
+    return;
+  }
+  const arrow = `<i class="wx-ar" style="--rot:${(w.dir + 180) % 360}deg">${I.arrowN}</i>`;
+  pill.hidden = false;
+  pill.innerHTML = `${arrow}<b>${wVal(w.wind)}</b><small>${wUnit()}</small>${w.wave != null ? `<span class="wx-sep"></span>${I.wave}<b>${num(w.wave, 1)}</b><small>m</small>` : ''}`;
+  setAvoid();
+  pill.setAttribute('aria-label', `Vent ${wVal(w.wind)} ${wUnit()} de ${sector(w.dir)}${w.wave != null ? `, vagues ${num(w.wave, 1)} m` : ''}. Voir la météo marine.`);
+  if (!tile) return;
+  tile.hidden = false; tile.classList.remove('off');
+  const sea = w.wave != null ? `, mer ${seaWord(w.wave)}` : '';
+  const sw = w.swell != null && w.swell >= 0.2 ? w.swell : null;
+  const surge = w.surge != null && Math.abs(w.surge) >= 5
+    ? `<span class="wx-surge ${w.surge > 0 ? 'up' : 'dn'}">Pression ${Math.round(w.p)} hPa : la mer devrait être environ <b>${Math.abs(w.surge)} cm plus ${w.surge > 0 ? 'haute' : 'basse'}</b> que prévu.</span>`
+    : `<span class="wx-surge">Pression ${Math.round(w.p)} hPa : pas d'effet notable sur la hauteur d'eau.</span>`;
+  tile.innerHTML = `<span class="k-k">${I.wind} Mer et vent<em>${cap(windWord(w.wind))} de ${sector(w.dir)}${sea}</em></span>
+    <div class="wx-cols">
+      <div>${arrow}<b>${wVal(w.wind)}<small> ${wUnit()}</small></b><span>de ${sector(w.dir)} · rafales ${wVal(w.gust)}</span></div>
+      ${w.wave != null ? `<div>${I.wave}<b>${num(w.wave, 1)}<small> m</small></b><span>${sw != null ? `houle ${num(sw, 1)} m · ${Math.round(w.sper)} s` : `vagues · ${Math.round(w.wper)} s`}</span></div>` : ''}
+      ${w.sst != null ? `<div>${I.thermo}<b>${Math.round(w.sst)}<small> °C</small></b><span>dans l'eau</span></div>` : ''}
+    </div>
+    ${surge}
+    <span class="wx-src">Prévisions Open-Meteo</span>`;
 }
 
 // Repères sur la mer : la plus haute et la plus basse eau du jour
@@ -208,6 +257,7 @@ function dayStrip(x) {
 function renderTide(animate = true) {
   stopPlay();
   const x = compute();
+  loadWx(x.port);
   const prof = profileById(st.profile), mod = MODULES[prof.id];
   const today = dayStart(x.tz, app.now);
   const body = $('#tideBody');
@@ -231,6 +281,7 @@ function renderTide(animate = true) {
   <h3 class="ess-t">${I.tide} L'essentiel</h3>
   <div class="ess">
     <div id="essNext" class="ess-tile wide"></div>
+    <div id="essWx" class="ess-tile wx" hidden></div>
     <div id="essHour" class="ess-tile"></div>
     ${x.port.coef
       ? `<div class="ess-tile ${coefClass(x.coefDay)}"><span class="k-k">Coefficient du jour</span><b class="kc">${x.coefDay}</b><span class="k-s">${coefLabel(x.coefDay).toLowerCase()}</span></div>`
@@ -395,6 +446,7 @@ function bind() {
       return;
     }
     if (t.closest('#playBtn')) return togglePlay();
+    if (t.closest('#wxPill')) { const el = $('#essWx'); if (el) el.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'center' }); return; }
     if (t.closest('#nowBtn')) { app.cursor = null; app.day = dayStart(app.port.tz, app.now); return app.tab === 'maree' ? renderTide(true) : go('maree'); }
   });
   $('#sheetSearch').addEventListener('input', e => { $('#sheetPortList').innerHTML = portListHTML(app, e.target.value); hydrate($('#sheetPortList'), app); });

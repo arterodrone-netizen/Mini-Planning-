@@ -8,6 +8,11 @@ Les marées de tous les ports de France (Manche, Atlantique, Méditerranée, Cor
 - **Courbe de la journée**, juste en dessous et visible sans défiler : on glisse le doigt dessus, la mer suit.
 - **L'essentiel** : prochaine marée, heure de marée (règle des douzièmes) et force du courant, coefficient
   (ou type de marée hors Atlantique), marnage, variation de hauteur la plus rapide.
+- **Météo marine** : une petite pastille sur la mer (vent et vagues à l'heure choisie) et un bloc « Mer et vent »
+  dans L'essentiel : vent et rafales (nœuds en navigation et surf, km/h sinon), vagues et houle, température de
+  l'eau, et l'effet de la pression sur la hauteur d'eau (environ 1 cm par hPa d'écart à 1013 hPa). La scène suit
+  la météo : vagues plus ou moins fortes, nuages poussés par le vent, ciel couvert, pluie, moutons par vent fort.
+  Prévisions sur 7 jours, gardées 45 min (et lisibles hors ligne jusqu'à 12 h).
 - **Quatre profils**, qui changent ce que l'appli met en avant (et sa couleur) :
   - *Pêche à pied* : créneaux de pêche autour de chaque basse mer, heure limite pour quitter l'estran,
     note selon le coefficient, coupe de l'estran, meilleures basses mers de jour du mois.
@@ -25,6 +30,9 @@ Les marées de tous les ports de France (Manche, Atlantique, Méditerranée, Cor
   installable sur l'écran d'accueil (PWA), fonctionne hors connexion.
 
 ## Les données
+
+- **Météo marine** : [Open-Meteo](https://open-meteo.com) (prévisions et modèle de vagues, licence CC BY 4.0),
+  interrogé directement depuis le téléphone, sans clé ni compte.
 
 - **Constantes harmoniques** : TICON-4 (Hart-Davis, Dettmering & Seitz, DGFI-TUM, 2025),
   DOI [10.17882/109129](https://doi.org/10.17882/109129), licence CC BY 4.0. 50 ondes par port.

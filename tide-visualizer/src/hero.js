@@ -28,7 +28,8 @@ function sunColor(alt) {
   const k = Math.max(0, Math.min(1, alt / 18));
   return mix([255, 106, 61], [255, 246, 220], k);
 }
-const CLOUDS = [[0.12, 0.2, 1.1], [0.55, 0.12, 0.8], [0.78, 0.3, 1.3], [0.32, 0.38, 0.9]];
+const CLOUDS = [[0.12, 0.2, 1.1], [0.55, 0.12, 0.8], [0.78, 0.3, 1.3], [0.32, 0.38, 0.9], [0.95, 0.16, 1.0], [0.42, 0.24, 1.2], [0.68, 0.06, 0.9], [0.2, 0.31, 1.25]];
+const lerp = (a, b, k) => a + (b - a) * k;
 
 export class Hero {
   constructor(canvas) {
@@ -37,6 +38,9 @@ export class Hero {
     this.s = { ymin: 0, ymax: 8, h: 4, sunAlt: 20, elong: 90, rising: true, marks: [] };
     this.stars = Array.from({ length: 70 }, () => [Math.random(), Math.random() * 0.55, Math.random() * 1.2 + 0.3, Math.random() * 6]);
     this.t0 = performance.now();
+    // Météo : valeurs visées et valeurs affichées (qui glissent doucement vers les visées)
+    this.wx = { wave: 0.7, wind: 12, dx: 1, cloud: 35, rain: 0 }; this.wxs = { ...this.wx }; this.cph = 0; this.last = null;
+    this.drops = Array.from({ length: 90 }, () => [Math.random(), Math.random(), 0.6 + Math.random() * 0.8]);
     this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(canvas);
     this.resize();
     const vis = () => { this.visible = !document.hidden; if (this.visible) this.loop(); };
@@ -55,6 +59,11 @@ export class Hero {
     if (this.level == null || reduced()) this.level = this.target;
     if (reduced()) this.draw(performance.now());
   }
+  setWx(w) {
+    if (!w) { this.wx = { wave: 0.7, wind: 12, dx: this.wx.dx, cloud: 35, rain: 0 }; return; }
+    this.wx = { wave: w.wave ?? 0.7, wind: w.wind, dx: Math.sin((w.dir + 180) * Math.PI / 180), cloud: w.cloud ?? 35, rain: w.rain ?? 0 };
+    if (reduced()) { this.wxs = { ...this.wx }; this.draw(performance.now()); }
+  }
   yOf(frac) { const top = Math.max(this.h * 0.36, Math.min(this.h - 120, (this.s.textBottom || this.h * 0.47) + 26)), bot = this.h - 14; return bot - frac * (bot - top); }
   loop() {
     if (this.raf || reduced()) { this.draw(performance.now()); return; }
@@ -72,6 +81,11 @@ export class Hero {
     const t = Math.max(0, now - this.t0) / 1000;
     if (this.level == null) this.level = this.target;
     this.level += (this.target - this.level) * 0.08;
+    const dt = this.last == null ? 0 : Math.min(100, now - this.last); this.last = now;
+    const X = this.wxs; for (const k in this.wx) X[k] = lerp(X[k], this.wx[k], 0.04);
+    this.cph += dt / 1000 * 0.004 * (0.35 + X.wind / 18) * (X.dx >= 0 ? 1 : -1) * (0.4 + 0.6 * Math.abs(X.dx));
+    const fw = Math.max(0.5, Math.min(2.4, 0.5 + X.wave * 0.62)); // force des vagues
+    const nCl = Math.round(Math.max(1, Math.min(8, 1 + X.cloud / 100 * 7))), grey = Math.max(0, (X.cloud - 60) / 40);
     // Ciel
     const a = s.sunAlt, sky = skyAt(a);
     const night = Math.max(0, Math.min(1, (-a - 4) / 8));
@@ -92,17 +106,19 @@ export class Hero {
     const sunX = w * 0.8, sunY = ly0 - 6 - Math.max(-30, Math.min(a, 40)) / 40 * (ly0 - h * 0.34);
     this._sun = { x: sunX, y: sunY, a, warm };
     if (a > -4) {
+      ctx.globalAlpha = 1 - grey * 0.65;
       const col = sunColor(a), R = 15 + warm * 5;
       const glow = ctx.createRadialGradient(sunX, sunY, 2, sunX, sunY, 90 + warm * 110);
       glow.addColorStop(0, `rgba(${col},${0.75})`); glow.addColorStop(0.25, `rgba(${col},${0.28 + warm * 0.2})`); glow.addColorStop(1, `rgba(${col},0)`);
       ctx.fillStyle = glow; ctx.fillRect(0, 0, w, h);
       ctx.fillStyle = rgb(mix(col, [255, 255, 240], 0.35)); ctx.beginPath(); ctx.arc(sunX, sunY, R, 0, 7); ctx.fill();
+      ctx.globalAlpha = 1;
     }
     // Nuages, éclairés en rose et orange au lever et au coucher
-    const cTop = mix([255, 255, 255], [255, 170, 140], warm), cBot = mix([225, 236, 244], [190, 90, 120], warm);
-    const cAlpha = night > 0.5 ? 0.1 : 0.32 + warm * 0.3;
-    for (const [cx, cy, sc] of CLOUDS) {
-      const x = ((cx + t * 0.004 * sc) % 1.3 - 0.15) * w, y = cy * ly0, r = 22 * sc;
+    const cTop = mix(mix([255, 255, 255], [255, 170, 140], warm), [176, 184, 196], grey * 0.8), cBot = mix(mix([225, 236, 244], [190, 90, 120], warm), [112, 122, 140], grey * 0.8);
+    const cAlpha = (night > 0.5 ? 0.1 : 0.32 + warm * 0.3) * (1 + grey * 0.6);
+    for (const [cx, cy, sc] of CLOUDS.slice(0, nCl)) {
+      const x = (((cx + this.cph * sc) % 1.3 + 1.3) % 1.3 - 0.15) * w, y = cy * ly0, r = 22 * sc;
       const cg = ctx.createLinearGradient(0, y - r, 0, y + r * 0.6);
       cg.addColorStop(0, `rgba(${night > 0.5 ? '120,135,170' : cTop},${cAlpha})`); cg.addColorStop(1, `rgba(${night > 0.5 ? '60,70,110' : cBot},${cAlpha * 0.8})`);
       ctx.fillStyle = cg; ctx.beginPath();
@@ -146,10 +162,10 @@ export class Hero {
     ];
     for (const L of layers) {
       ctx.fillStyle = L.c; ctx.beginPath(); ctx.moveTo(0, h);
-      for (let x = 0; x <= w; x += 6) ctx.lineTo(x, ly + L.dy + Math.sin(x * L.k + t * L.sp * 2) * L.amp + Math.sin(x * L.k * 2.3 - t * 0.7) * L.amp * 0.4);
+      for (let x = 0; x <= w; x += 6) ctx.lineTo(x, ly + L.dy * fw + Math.sin(x * L.k + t * L.sp * 2) * L.amp * fw + Math.sin(x * L.k * 2.3 - t * 0.7) * L.amp * 0.4 * fw);
       ctx.lineTo(w, h); ctx.fill();
     }
-    const wy = x => ly + 4 + Math.sin(x * 0.021 - t * 1.6) * 3.5 + Math.sin(x * 0.047 + t) * 1.5;
+    const wy = x => ly + 4 + Math.sin(x * 0.021 - t * (1.3 + fw * 0.3)) * 3.5 * fw + Math.sin(x * 0.047 + t) * 1.5 * fw;
     const fg = ctx.createLinearGradient(0, ly, 0, h);
     fg.addColorStop(0, 'rgba(19,196,163,.88)'); fg.addColorStop(0.35, 'rgba(27,127,158,.92)'); fg.addColorStop(1, '#0B2545');
     ctx.fillStyle = fg; ctx.beginPath(); ctx.moveTo(0, h);
@@ -158,6 +174,16 @@ export class Hero {
     ctx.lineTo(w, h); ctx.fill();
     ctx.strokeStyle = 'rgba(244,241,232,.75)'; ctx.lineWidth = 2; ctx.beginPath();
     surf.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke();
+    // Moutons : petites crêtes blanches quand le vent forcit
+    const caps = Math.max(0, Math.min(14, Math.round((X.wind - 22) / 3)));
+    if (caps) {
+      ctx.fillStyle = 'rgba(244,241,232,.7)';
+      for (let i = 0; i < caps; i++) {
+        const ph = (t * 0.35 + i * 0.618) % 1, x = ((i * 0.37 + t * 0.02 * (X.dx >= 0 ? 1 : -1)) % 1 + 1) % 1 * w;
+        const y = ly + 14 + (i % 5) * 16; if (y > h - 6) continue;
+        ctx.globalAlpha = Math.sin(ph * Math.PI); ctx.fillRect(x, y, 6 + (i % 3) * 4, 2); ctx.globalAlpha = 1;
+      }
+    }
     // Reflet du Soleil sur l'eau et teinte chaude au crépuscule
     const S = this._sun;
     if (S.a > -3 && S.a < 25) {
@@ -194,6 +220,17 @@ export class Hero {
     ctx.beginPath(); ctx.moveTo(1.5, -34); ctx.lineTo(16, -7); ctx.lineTo(1.5, -7); ctx.fill();
     ctx.fillStyle = 'rgba(244,241,232,.8)'; ctx.beginPath(); ctx.moveTo(-1.5, -30); ctx.lineTo(-13, -7); ctx.lineTo(-1.5, -7); ctx.fill();
     ctx.restore();
+    // Pluie, penchée par le vent
+    const nDrops = X.rain < 0.08 ? 0 : Math.min(this.drops.length, Math.round(12 + X.rain * 35));
+    if (nDrops) {
+      const lean = X.dx * Math.min(1, X.wind / 40) * 0.5;
+      ctx.strokeStyle = 'rgba(214,228,240,.42)'; ctx.lineWidth = 1.2; ctx.beginPath();
+      for (let i = 0; i < nDrops; i++) {
+        const [rx, ry, v] = this.drops[i], y = ((ry + t * 0.9 * v) % 1) * h, x = ((rx + lean * y / h) % 1 + 1) % 1 * w;
+        ctx.moveTo(x, y); ctx.lineTo(x + lean * 14, y + 14);
+      }
+      ctx.stroke();
+    }
     // Niveaux de pleine et basse mer du jour
     ctx.setLineDash([5, 6]); ctx.lineWidth = 1.5;
     ctx.textAlign = 'left'; ctx.font = '800 10.5px Manrope, system-ui, sans-serif';
@@ -206,6 +243,8 @@ export class Hero {
       let lx = px - 52 - tw;
       // deux étiquettes trop proches en hauteur : on décale la suivante vers la gauche
       for (const q of placed) if (Math.abs(q.y - y) < 20 && lx + tw > q.lx - 6) lx = q.lx - 8 - tw;
+      // la pastille météo occupe le coin en bas à droite : l'étiquette passe à sa gauche
+      const av = s.avoid; if (av && y + 10 > av.y - 4 && lx + tw > av.x - 6) lx = av.x - 8 - tw;
       lx = Math.max(8, lx); placed.push({ y, lx });
       ctx.setLineDash([]);
       ctx.fillStyle = m.high ? 'rgba(19,196,163,.95)' : 'rgba(255,122,89,.95)';

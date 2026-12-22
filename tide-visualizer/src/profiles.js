@@ -18,10 +18,10 @@ function estranLabels(L, W, H) {
 }
 
 export const PROFILES = [
-  { id: 'peche', name: 'Pêche à pied', color: '#FF8A5B', desc: 'Basses mers, coefficients, créneaux de pêche et heure de retour.' },
-  { id: 'voile', name: 'Navigation', color: '#5AA9FF', desc: 'Hauteur d\'eau à l\'heure près, passage de seuils, règle des douzièmes.' },
-  { id: 'surf', name: 'Surf & glisse', color: '#19D3B0', desc: 'Marée montante ou descendante, créneaux selon ton spot.' },
-  { id: 'decouverte', name: 'Découverte', color: '#B69CFF', desc: 'Comprendre la marée du jour : Lune, Soleil, vives-eaux.' },
+  { id: 'peche', name: 'Pêche à pied', color: '#FF9500', desc: 'Basses mers, coefficients, créneaux de pêche et heure de retour.' },
+  { id: 'voile', name: 'Navigation', color: '#0A84FF', desc: 'Hauteur d\'eau à l\'heure près, passage de seuils, règle des douzièmes.' },
+  { id: 'surf', name: 'Surf & glisse', color: '#00C7BE', desc: 'Marée montante ou descendante, créneaux selon ton spot.' },
+  { id: 'decouverte', name: 'Découverte', color: '#AF52DE', desc: 'Comprendre la marée du jour : Lune, Soleil, vives-eaux.' },
 ];
 export const profileById = id => PROFILES.find(p => p.id === id) || PROFILES[3];
 

@@ -145,7 +145,7 @@ export class Hero {
     const px = w - 30, pTop = this.yOf(fr(s.ymax)) - 6, pBot = h;
     ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(px + 2, pTop + 2, 14, pBot - pTop);
     ctx.fillStyle = '#F4F1E8'; ctx.fillRect(px, pTop, 14, pBot - pTop);
-    ctx.font = '700 11px Manrope, system-ui, sans-serif'; ctx.textAlign = 'right';
+    ctx.font = '700 11px -apple-system, BlinkMacSystemFont, InterVar, system-ui, sans-serif'; ctx.textAlign = 'right';
     // Pas des graduations : le plus fin qui laisse au moins 20 px entre deux repères
     const pxm = Math.abs(this.yOf(fr(s.ymin)) - this.yOf(fr(s.ymin + 1)));
     const st = [0.1, 0.2, 0.5, 1, 2, 5].find(v => v * pxm >= 20) || 5;
@@ -233,7 +233,7 @@ export class Hero {
     }
     // Niveaux de pleine et basse mer du jour
     ctx.setLineDash([5, 6]); ctx.lineWidth = 1.5;
-    ctx.textAlign = 'left'; ctx.font = '800 10.5px Manrope, system-ui, sans-serif';
+    ctx.textAlign = 'left'; ctx.font = '800 10.5px -apple-system, BlinkMacSystemFont, InterVar, system-ui, sans-serif';
     const placed = [];
     for (const m of s.marks || []) {
       const y = this.yOf(fr(m.h));

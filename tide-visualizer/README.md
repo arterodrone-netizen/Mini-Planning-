@@ -26,6 +26,7 @@ Les marées de tous les ports de France (Manche, Atlantique, Méditerranée, Cor
 - **Comprendre** : la marée en cinq idées, avec un schéma à manipuler, et un petit lexique.
 - **Ports** : 217 ports, de Dunkerque à Menton, la Corse et l'outre-mer ; filtres par zone, recherche, favoris,
   ports proches, mini-courbe de chacun.
+- Style iOS : police du système, couleurs et fonds d'Apple, barre d'onglets flottante en verre qui épouse les coins de l'écran.
 - Thème sombre ou clair selon le téléphone, animations douces (désactivées si le téléphone demande moins d'animations),
   installable sur l'écran d'accueil (PWA), fonctionne hors connexion.
 
@@ -73,4 +74,4 @@ Pour régénérer `data/ports.json` : télécharger le fichier CSV de TICON-4 et
 `python3 tools/build_data.py ticon.csv ram.json --loo test.json && node tools/datum.mjs`
 (`--loo` écrit aussi le test « marégraphe retiré »).
 
-Polices : Manrope et Fraunces (SIL Open Font License, voir `fonts/`).
+Polices : celle du système (San Francisco sur iPhone) ; Inter en secours (SIL Open Font License, voir `fonts/`).

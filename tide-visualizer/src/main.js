@@ -162,8 +162,8 @@ function updateWx(t) {
   const sea = w.wave != null ? `, mer ${seaWord(w.wave)}` : '';
   const sw = w.swell != null && w.swell >= 0.2 ? w.swell : null;
   const surge = w.surge != null && Math.abs(w.surge) >= 5
-    ? `<span class="wx-surge ${w.surge > 0 ? 'up' : 'dn'}">Pression ${Math.round(w.p)} hPa : la mer devrait être environ <b>${Math.abs(w.surge)} cm plus ${w.surge > 0 ? 'haute' : 'basse'}</b> que prévu.</span>`
-    : `<span class="wx-surge">Pression ${Math.round(w.p)} hPa : pas d'effet notable sur la hauteur d'eau.</span>`;
+    ? `<span class="wx-surge ${w.surge > 0 ? 'up' : 'dn'}">Pression ${Math.round(w.p)} hPa : niveau environ <b>${Math.abs(w.surge)} cm plus ${w.surge > 0 ? 'haut' : 'bas'}</b> que prévu.</span>`
+    : `<span class="wx-surge">Pression ${Math.round(w.p)} hPa : sans effet notable.</span>`;
   tile.innerHTML = `<span class="k-k">${I.wind} Mer et vent<em>${cap(windWord(w.wind))} de ${sector(w.dir)}${sea}</em></span>
     <div class="wx-cols">
       <div>${arrow}<b>${wVal(w.wind)}<small> ${wUnit()}</small></b><span>de ${sector(w.dir)} · rafales ${wVal(w.gust)}</span></div>
@@ -274,7 +274,7 @@ function renderTide(animate = true) {
       ${x.port.coef ? `<span class="ch-coef pill ${coefClass(x.coefDay)}">coef ${x.coefDay}</span>` : ''}
       <button class="icon-btn sm press" data-shift="1" aria-label="Jour suivant">${I.chevronRight}</button>
     </div>
-    <svg id="chart" class="chart" role="img" aria-label="Courbe de marée de la journée : fais glisser le doigt pour changer l'heure"></svg>
+    <svg id="chart" class="chart" role="img" aria-label="Courbe de marée de la journée : glisser pour changer l'heure"></svg>
   </section>`;
   const FORM = { semi: ['Semi-diurne', '2 pleines mers par jour'], 'mixte-semi': ['Mixte', '2 marées par jour, inégales'], 'mixte-diurne': ['Mixte diurne', 'souvent 1 seule marée par jour'], diurne: ['Diurne', '1 pleine mer par jour'] }[x.port.form];
   body.innerHTML = `
@@ -304,7 +304,7 @@ function renderTide(animate = true) {
     <div><span class="sm-i">${I.sunset}</span><span class="sm-k">Coucher</span><b>${sun.set ? hm(x.tz, sun.set) : '–'}</b></div>
     <div><span class="sm-i moon">${moonSVG(elong, 22)}</span><span class="sm-k">Lune</span><b>${A.phaseName(x.day + 12 * HOUR)}</b></div>
   </section>
-  <p class="disclaimer">${I.info}<span>Prédictions astronomiques pour une pression normale, sans vent. Hauteurs au-dessus du zéro des cartes. ${x.port.datumComputed ? 'Zéro des cartes estimé pour ce port. ' : ''}${x.port.kind === 'sec' ? `Ce port n'a pas de marégraphe : sa marée est calculée à partir de ${x.port.from.map(f => esc(ports.find(p => p.id === f[0])?.name || f[0])).join(' et ')}, avec les niveaux officiels du SHOM. Heures à ± ${x.port.unc} min environ. ` : ''}${!x.port.coef ? 'Le coefficient de marée ne concerne que la Manche et l\'Atlantique. ' : ''}Ne remplace pas les documents officiels pour la navigation.</span></p>`;
+  <p class="disclaimer">${I.info}<span>Prédictions astronomiques pour une pression normale, sans vent. Hauteurs au-dessus du zéro des cartes. ${x.port.datumComputed ? 'Zéro des cartes estimé pour ce port. ' : ''}${x.port.kind === 'sec' ? `Port sans marégraphe : marée calculée d'après ${x.port.from.map(f => esc(ports.find(p => p.id === f[0])?.name || f[0])).join(' et ')} et les niveaux officiels du Shom. Heures à ± ${x.port.unc} min environ. ` : ''}${!x.port.coef ? 'Coefficient : Manche et Atlantique uniquement. ' : ''}Ne remplace pas les documents officiels de navigation.</span></p>`;
   drawChart(animate);
   mod.bind?.(body, x, rerenderProfile);
   updateHero();
@@ -401,7 +401,7 @@ function setDay(d) {
   if (app.tab !== 'maree') go('maree'); else renderTide(true);
 }
 function locate(cb) {
-  if (!navigator.geolocation) { toast('La localisation n\'est pas disponible ici.'); return; }
+  if (!navigator.geolocation) { toast('Localisation indisponible.'); return; }
   navigator.geolocation.getCurrentPosition(pos => {
     app.here = { lat: pos.coords.latitude, lon: pos.coords.longitude };
     cb?.();

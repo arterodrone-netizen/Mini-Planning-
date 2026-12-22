@@ -18,7 +18,7 @@ Les marées de tous les ports de France (Manche, Atlantique, Méditerranée, Cor
     note selon le coefficient, coupe de l'estran, meilleures basses mers de jour du mois.
   - *Navigation* : calcul de passage de seuil (tirant d'eau, pied de pilote, sonde), règle des douzièmes
     comparée au calcul exact, hauteurs heure par heure.
-  - *Surf & glisse* : phases de marée (basse, montante, haute, descendante) et créneaux selon ton spot,
+  - *Surf & glisse* : phases de marée (basse, montante, haute, descendante) et créneaux selon le spot,
     vitesse de la marée.
   - *Découverte* : la marée du jour expliquée (Lune, Soleil, vives-eaux, mortes-eaux), schéma Soleil-Terre-Lune.
 - **Calendrier** : courbe des coefficients du mois avec les phases de la Lune, grille des jours, grandes marées

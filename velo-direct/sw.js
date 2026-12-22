@@ -1,5 +1,5 @@
 // Réseau d'abord, copie locale si hors ligne.
-const CACHE = "velo-direct-v1";
+const CACHE = "velo-direct-v2";
 const SHELL = ["./", "app.js", "style.css", "manifest.webmanifest", "icons/180.png"];
 self.addEventListener("install", e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));

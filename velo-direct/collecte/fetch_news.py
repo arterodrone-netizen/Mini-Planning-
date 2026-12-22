@@ -89,12 +89,14 @@ def merge(items, now):
     seen = {}
     # À titre égal, on garde la version illustrée et on cumule les disciplines.
     for it in sorted(items, key=lambda i: not i["image"]):
-        key = re.sub(r"\W+", "", fold(it["title"]))
+        key = re.sub(r"\W+", "", fold(it.get("orig") or it["title"]))
         date = datetime.fromisoformat(it["date"])
         if date < now - timedelta(days=MAX_DAYS) or date > now + timedelta(hours=1):
             continue
         if key in seen:
             seen[key]["discs"] = sorted({*seen[key]["discs"], *it["discs"]})
+            if it.get("orig"):  # déjà traduit lors d'une collecte précédente
+                seen[key].update(title=it["title"], orig=it["orig"])
         else:
             seen[key] = dict(it)
     return sorted(seen.values(), key=lambda i: i["date"], reverse=True)[:MAX_ITEMS]

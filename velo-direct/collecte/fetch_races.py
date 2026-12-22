@@ -21,6 +21,36 @@ MONTHS = {m: i for i, m in enumerate("Jan Feb Mar Apr May Jun Jul Aug Sep Oct No
 COUNTRIES = dict(p.split(":") for p in """AFG:Afghanistan|ALB:Albanie|ALG:Algérie|AND:Andorre|ANG:Angola|ARG:Argentine|ARM:Arménie|ARU:Aruba|AUS:Australie|AUT:Autriche|AZE:Azerbaïdjan|BEL:Belgique|BEN:Bénin|BER:Bermudes|BIH:Bosnie-Herzégovine|BOL:Bolivie|BRA:Brésil|BRN:Bahreïn|BUL:Bulgarie|BUR:Burkina Faso|CAM:Cambodge|CAN:Canada|CHI:Chili|CHN:Chine|CIV:Côte d'Ivoire|CMR:Cameroun|COL:Colombie|CRC:Costa Rica|CRO:Croatie|CUB:Cuba|CYP:Chypre|CZE:Tchéquie|DEN:Danemark|DOM:République dominicaine|ECU:Équateur|EGY:Égypte|ERI:Érythrée|ESA:Salvador|ESP:Espagne|EST:Estonie|ETH:Éthiopie|FIN:Finlande|FRA:France|GAB:Gabon|GBR:Royaume-Uni|GEO:Géorgie|GER:Allemagne|GRE:Grèce|GUA:Guatemala|HKG:Hong Kong|HON:Honduras|HUN:Hongrie|INA:Indonésie|IND:Inde|IRI:Iran|IRL:Irlande|ISL:Islande|ISR:Israël|ITA:Italie|JAM:Jamaïque|JPN:Japon|KAZ:Kazakhstan|KEN:Kenya|KGZ:Kirghizistan|KOR:Corée du Sud|KOS:Kosovo|KSA:Arabie saoudite|KUW:Koweït|LAO:Laos|LAT:Lettonie|LTU:Lituanie|LUX:Luxembourg|MAR:Maroc|MAS:Malaisie|MDA:Moldavie|MEX:Mexique|MGL:Mongolie|MKD:Macédoine du Nord|MLT:Malte|MNE:Monténégro|MON:Monaco|MRI:Maurice|NAM:Namibie|NED:Pays-Bas|NOR:Norvège|NZL:Nouvelle-Zélande|OMA:Oman|PAK:Pakistan|PAN:Panama|PAR:Paraguay|PER:Pérou|PHI:Philippines|POL:Pologne|POR:Portugal|PUR:Porto Rico|QAT:Qatar|ROU:Roumanie|RSA:Afrique du Sud|RWA:Rwanda|SEN:Sénégal|SGP:Singapour|SLO:Slovénie|SRB:Serbie|SUI:Suisse|SVK:Slovaquie|SWE:Suède|THA:Thaïlande|TPE:Taïwan|TTO:Trinité-et-Tobago|TUN:Tunisie|TUR:Turquie|UAE:Émirats arabes unis|UGA:Ouganda|UKR:Ukraine|URU:Uruguay|USA:États-Unis|UZB:Ouzbékistan|VEN:Venezuela|VIE:Viêt Nam|ZIM:Zimbabwe|BLR:Biélorussie|BDI:Burundi|JOR:Jordanie|NEP:Népal|GHA:Ghana|NGR:Nigeria|ZAM:Zambie|LBN:Liban|LIE:Liechtenstein|SIN:Singapour|TJK:Tadjikistan|BAR:Barbade|---:""".split("|"))
 
 
+SPORT = {"road": "route", "track": "piste", "mountain bike": "VTT", "mtb": "VTT", "cyclo-cross": "cyclo-cross",
+         "gravel": "gravel", "trials": "trial", "bmx racing": "BMX Racing", "bmx freestyle": "BMX Freestyle", "bmx": "BMX",
+         "cross-country marathon": "VTT marathon", "snow bike": "VTT sur neige", "cycling": "cyclisme",
+         "masters mountain bike": "VTT Masters", "masters track": "piste Masters", "masters road": "route Masters"}
+SPORT_RX = "|".join(sorted(SPORT, key=len, reverse=True))
+CONTINENT = {"african": "d'Afrique", "asian": "d'Asie", "european": "d'Europe", "pan american": "panaméricains",
+             "panamerican": "panaméricains", "pan-american": "panaméricains", "oceania": "d'Océanie", "oceanian": "d'Océanie"}
+BY_CODE = {"road": "route", "mountain-bike": "VTT", "cyclo-cross": "cyclo-cross", "track": "piste", "gravel": "gravel",
+           "bmx-racing": "BMX Racing", "bmx-freestyle": "BMX Freestyle", "trials": "trial"}
+
+
+def french(name, country, code):
+    """Traduit les intitulés génériques ; les noms propres (Amstel Gold Race…) restent tels quels."""
+    if country and re.search(r"\bNationals?\b", name) and re.search(r"\b(Championships?|Nationals)\b", name):
+        extra = re.findall(r"\b(?:E-)?(?:XC[OCMERT]|EDR|DHI|PUM|SNO|Park|Flatland|Omnium|Juniors?|Masters|U23|IRR|ITT)\b|#\d+", name)
+        return f"Championnats nationaux {BY_CODE[code]} – {country}" + (f" ({', '.join(dict.fromkeys(extra))})" if extra else "")
+    sport = lambda m, g=1: SPORT[m.group(g).lower()]
+    name = re.sub(rf"\bUCI ({SPORT_RX}) World Cup\b", lambda m: f"Coupe du monde UCI – {sport(m)}", name, flags=re.I)
+    name = re.sub(rf"\bUCI ({SPORT_RX}) World Championships\b", lambda m: f"Championnats du monde UCI – {sport(m)}", name, flags=re.I)
+    name = re.sub(rf"\bUCI ({SPORT_RX}) Conti\w+ Series\b", lambda m: f"Série continentale UCI – {sport(m)}", name, flags=re.I)
+    name = re.sub(rf"\b({'|'.join(CONTINENT)})(?: Continental)?(?: ({SPORT_RX}))?(?: Continental)? Championships?\b",
+                  lambda m: f"Championnats {CONTINENT[m.group(1).lower()]}" + (f" – {sport(m, 2)}" if m.group(2) else ""), name, flags=re.I)
+    for a, b in ((r"\bWorld Championships\b", "Championnats du monde"), (r"\bWorld Cup\b", "Coupe du monde"),
+                 (r"\bUCI XCO Junior Series\b", "Série juniors UCI XCO"), (r"\bJunior Series\b", "Série juniors"), (r"\bRound #?(\d+)", r"manche \1"), (r"\bWomen Elite\b|\bElite Women\b", "Femmes élite"),
+                 (r"\bMen Elite\b|\bElite Men\b", "Hommes élite"), (r"\bMen & Women\b", "Hommes et femmes"),
+                 (r"\bWomen\b(?!['’])", "Femmes"), (r"\bMen\b(?!['’])", "Hommes")):
+        name = re.sub(a, b, name)
+    return name
+
+
 def get(url):
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (compatible; RSSReader/1.0)"})
     with urllib.request.urlopen(req, timeout=40) as r:
@@ -57,7 +87,8 @@ def build(everything, by_class, extreme):
             continue
         code, label = levels.get(url, ("", ""))
         country = COUNTRIES.get(e["country"], e["country"] or "")
-        out[url] = {"name": re.sub(r"\s+", " ", re.sub(r"^20\d\d(-20\d\d)? ", "", e["name"].strip())), "start": str(dates[0]), "end": str(dates[1]),
+        name = re.sub(r"\s+", " ", re.sub(r"^20\d\d(-20\d\d)? ", "", e["name"].strip()))
+        out[url] = {"name": french(name, country, e["colourCode"]), "start": str(dates[0]), "end": str(dates[1]),
                     "place": country, "level": label, "major": code in MAJOR,
                     "discs": [disc] + (["extreme"] if url in extreme and disc != "extreme" else []),
                     "link": "https://www.uci.org" + url}

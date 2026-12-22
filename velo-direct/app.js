@@ -1,6 +1,6 @@
 const $ = id => document.getElementById(id);
 const DISCS = { tout: "Tout", route: "Route", vtt: "VTT", cross: "Cyclo-cross", extreme: "Extrême", gravel: "Gravel", piste: "Piste" };
-const SCOPES = { news: ["Tous les articles", "En français"], races: ["Toutes", "Grandes courses"] };
+const SCOPES = { news: ["Toutes les sources", "Presse française"], races: ["Toutes", "Grandes courses"] };
 const DATA = "https://raw.githubusercontent.com/arterodrone-netizen/Mini-Planning-/velo-direct-data/";
 const PAGE = 40;
 const state = { view: "news", disc: "tout", scope: { news: 0, races: 0 }, limit: PAGE };
@@ -20,19 +20,29 @@ const age = iso => {
   return new Date(iso).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
 };
 
+// Article anglais : ouvert en français par Google Traduction (impossible pour les liens Google Actualités).
+const readable = link => link.startsWith("https://news.google.com/") ? link :
+  "https://translate.google.com/translate?sl=en&tl=fr&hl=fr&u=" + encodeURIComponent(link);
+
 function newsCard(i) {
-  const a = make("a", "card"), box = make("div");
-  a.href = i.link; a.target = "_blank"; a.rel = "noopener noreferrer";
+  const card = make("article", "card"), a = make("a"), box = make("div");
+  a.href = i.orig ? readable(i.link) : i.link; a.target = "_blank"; a.rel = "noopener noreferrer";
   const d = i.discs.includes(state.disc) ? state.disc : i.discs[0];
-  a.style.setProperty("--c", `var(--${d})`);
+  card.style.setProperty("--c", `var(--${d})`);
   if (i.image) {
     const img = make("img"); img.alt = ""; img.loading = "lazy"; img.referrerPolicy = "no-referrer";
     img.onerror = () => img.remove(); img.src = i.image; a.append(img);
   }
-  const title = make("h2", "", i.title); title.lang = i.lang;
+  const title = make("h2", "", i.title); title.lang = "fr";
   box.append(make("p", "tag", DISCS[d]), title, make("p", "meta", `${i.source} · ${age(i.date)}`));
-  a.append(box);
-  return a;
+  a.append(box); card.append(a);
+  if (i.orig) {
+    const pill = make("a", "pill", "EN");
+    pill.href = i.link; pill.target = "_blank"; pill.rel = "noopener noreferrer"; pill.title = i.orig;
+    pill.setAttribute("aria-label", "Article en anglais, traduit automatiquement. Ouvrir l'original");
+    card.append(pill);
+  }
+  return card;
 }
 
 function raceRow(r) {
@@ -88,7 +98,7 @@ function render() {
     out.push(...raceGroups(list));
   } else if (q) {
     const r = cut(upcoming().filter(r => fold(`${r.name} ${r.place} ${r.level}`).includes(q)));
-    const n = cut((news?.items || []).filter(i => inDisc(disc, i.discs) && fold(`${i.title} ${i.summary} ${i.source}`).includes(q)));
+    const n = cut((news?.items || []).filter(i => inDisc(disc, i.discs) && fold(`${i.title} ${i.orig || ""} ${i.summary} ${i.source}`).includes(q)));
     if (r.length) out.push(...raceGroups(r));
     if (n.length) out.push(make("h2", "section", "Actus"), newsGrid(n));
   }
@@ -118,7 +128,8 @@ async function load() {
   loading = true; $("refresh").classList.add("busy");
   const get = async f => { const r = await fetch(f, { cache: "no-cache" }); if (!r.ok) throw new Error(r.status); return r.json(); };
   const [n, c] = await Promise.allSettled([get(DATA + "news.json"), get(DATA + "races.json")]);
-  if (n.value) news = n.value;
+  // Un titre anglais pas encore traduit attend la prochaine collecte.
+  if (n.value) news = { ...n.value, items: n.value.items.filter(i => i.lang === "fr" || i.orig) };
   if (c.value) races = c.value;
   failed = !navigator.onLine || !n.value || !c.value;
   loading = false; $("refresh").classList.remove("busy"); render();

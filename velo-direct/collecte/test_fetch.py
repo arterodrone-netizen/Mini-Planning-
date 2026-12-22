@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fetch_news import merge, parse_feed
-from fetch_races import build, parse_dates
+from fetch_races import build, french, parse_dates
 
 RSS = """<rss xmlns:media="http://search.yahoo.com/mrss/"><channel><item>
 <title>Pogačar s&amp;#39;impose - L'Équipe</title><link>https://ex.fr/1</link>
@@ -36,6 +36,14 @@ class T(unittest.TestCase):
         r = build([e, e], {"CDM": {"/x"}, "CN": {"/x"}}, {"/x"})
         self.assertEqual(len(r), 1)
         self.assertEqual((r[0]["level"], r[0]["major"], r[0]["discs"]), ("Coupe du monde", True, ["vtt", "extreme"]))
+
+    def test_french(self):
+        for name, code, want in (
+            ("National Road Championships - India", "road", "Championnats nationaux route – Inde"),
+            ("UCI Cyclo-cross World Cup #6, Gavere", "cyclo-cross", "Coupe du monde UCI – cyclo-cross #6, Gavere"),
+            ("Oceania Road Championships", "road", "Championnats d'Océanie – route"),
+            ("UAE Tour Women", "road", "UAE Tour Femmes"), ("Amstel Gold Race", "road", "Amstel Gold Race")):
+            self.assertEqual(french(name, "Inde", code), want)
 
 
 unittest.main()

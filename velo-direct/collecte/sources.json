@@ -1,0 +1,12 @@
+[
+  {"name": "Google Actualités", "lang": "fr", "disc": "route", "url": "https://news.google.com/rss/search?q=cyclisme+route+when:7d&hl=fr&gl=FR&ceid=FR:fr"},
+  {"name": "Google Actualités", "lang": "fr", "disc": "vtt", "url": "https://news.google.com/rss/search?q=VTT+(course+OR+championnat+OR+%22coupe+du+monde%22)+when:7d&hl=fr&gl=FR&ceid=FR:fr"},
+  {"name": "Google Actualités", "lang": "fr", "disc": "cross", "url": "https://news.google.com/rss/search?q=%22cyclo-cross%22+when:7d&hl=fr&gl=FR&ceid=FR:fr"},
+  {"name": "Google Actualités", "lang": "fr", "disc": "extreme", "url": "https://news.google.com/rss/search?q=(BMX+OR+%22VTT+descente%22+OR+%22VTT+freeride%22+OR+ultracyclisme)+when:7d&hl=fr&gl=FR&ceid=FR:fr"},
+  {"name": "Google News", "lang": "en", "disc": "extreme", "url": "https://news.google.com/rss/search?q=(%22downhill+mountain+bike%22+OR+%22red+bull+rampage%22+OR+%22freeride+mtb%22+OR+%22ultra+cycling%22)+when:7d&hl=en-GB&gl=GB&ceid=GB:en"},
+  {"name": "Google Actualités", "lang": "fr", "disc": "gravel", "url": "https://news.google.com/rss/search?q=gravel+v%C3%A9lo+when:7d&hl=fr&gl=FR&ceid=FR:fr"},
+  {"name": "Google Actualités", "lang": "fr", "disc": "piste", "url": "https://news.google.com/rss/search?q=%22cyclisme+sur+piste%22+when:7d&hl=fr&gl=FR&ceid=FR:fr"},
+  {"name": "Franceinfo", "lang": "fr", "url": "https://www.francetvinfo.fr/sports/cyclisme.rss"},
+  {"name": "Cyclingnews", "lang": "en", "url": "https://www.cyclingnews.com/feeds.xml"},
+  {"name": "Cycling Weekly", "lang": "en", "url": "https://www.cyclingweekly.com/feeds.xml"}
+]

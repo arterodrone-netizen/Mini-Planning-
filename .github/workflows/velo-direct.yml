@@ -1,0 +1,33 @@
+name: Vélo Direct (actus et courses)
+on:
+  push:
+    branches: [main]
+    paths: ["velo-direct/collecte/**", ".github/workflows/velo-direct.yml"]
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: velo-direct
+jobs:
+  collecte:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SITE_URL: https://raw.githubusercontent.com/${{ github.repository }}/velo-direct-data
+      FORCE: ${{ github.event_name == 'push' && '1' || '0' }}
+      OUT_DIR: ${{ github.workspace }}/data
+    steps:
+      - uses: actions/checkout@v4
+      - run: mkdir data && python3 velo-direct/collecte/test_fetch.py
+      - run: python3 velo-direct/collecte/fetch_news.py
+      - run: python3 velo-direct/collecte/fetch_races.py
+      # Branche dédiée, réduite à un seul commit : l'historique du dépôt ne grossit pas.
+      - name: Publier les données
+        working-directory: data
+        run: |
+          git init -q -b velo-direct-data
+          git add news.json races.json
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Données Vélo Direct"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" velo-direct-data

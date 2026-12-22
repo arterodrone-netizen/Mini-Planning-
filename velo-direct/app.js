@@ -139,5 +139,9 @@ $("refresh").onclick = load;
 $("search").oninput = () => { state.limit = PAGE; render(); };
 document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
 setInterval(() => { if (!document.hidden) load(); }, 120000);
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js");
+  // Première visite : on recharge les données pour qu'elles soient gardées hors ligne.
+  if (!navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener("controllerchange", () => { loading = false; load(); }, { once: true });
+}
 render(); load();

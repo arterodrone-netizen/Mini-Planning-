@@ -43,7 +43,7 @@ export function renderCalendar(root, app) {
   // Grandes marées à venir (12 mois)
   const big = app.bigTides();
   root.innerHTML = `
-  <div class="view-head"><h1>Calendrier</h1><p class="muted">Coefficients calculés pour Brest, valables de Dunkerque à Saint-Jean-de-Luz.${app.port.coef ? '' : ` Ils ne s'appliquent pas à ${esc(app.port.name)} : en Méditerranée et outre-mer, la marée suit son propre rythme.`}</p></div>
+  <div class="view-head"><h1>Calendrier</h1><p class="muted">Coefficients de Brest, valables de Dunkerque à Saint-Jean-de-Luz.${app.port.coef ? '' : ` Sans objet pour ${esc(app.port.name)} (Méditerranée et outre-mer).`}</p></div>
   <section class="card">
     <div class="month-nav"><button class="icon-btn press" data-month="-1" aria-label="Mois précédent">${I.chevronLeft}</button><h2>${monthYear(tz, m0 + 5 * 864e5)}</h2><button class="icon-btn press" data-month="1" aria-label="Mois suivant">${I.chevronRight}</button></div>
     <div class="coefwrap">${chart}</div>
@@ -52,9 +52,9 @@ export function renderCalendar(root, app) {
   <section class="card">
     <div class="cal-head">${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(d => `<span>${d}</span>`).join('')}</div>
     <div class="cal-grid">${cells}</div>
-    <p class="hint">Chaque case montre le plus fort coefficient du jour. Touche un jour pour voir sa marée.</p>
+    <p class="hint">Plus fort coefficient de chaque jour. Toucher un jour pour afficher sa marée.</p>
   </section>
-  <section class="card"><h3>${I.star} Grandes marées à venir</h3><p class="muted">Coefficient de 100 ou plus, sur les 12 prochains mois.</p>
+  <section class="card"><h3>${I.star} Grandes marées à venir</h3><p class="muted">Coefficient de 100 ou plus, sur 12 mois.</p>
     <div class="list">${big.length ? big.map(g => `<button class="row press" data-goto="${g.t}"><span class="row-d">${dayShort(tz, g.t)}</span><span class="row-t">PM ${hm(tz, g.t)} à Brest</span><span class="pill c5">${g.c}</span></button>`).join('') : '<p class="muted">Aucune.</p>'}</div>
   </section>`;
 }

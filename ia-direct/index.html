@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>IA Direct</title>
+<meta name="description" content="Toute l'actualité et l'agenda de l'intelligence artificielle">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="IA Direct">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="apple-touch-icon" href="icons/180.png">
+<link rel="icon" href="icons/192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-view="news">
+<div id="dock">
+  <p class="brand">IA Direct</p>
+  <nav id="discs" aria-label="Catégories"></nav>
+  <nav id="tabs" aria-label="Sections">
+    <button data-view="news"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3.5"/><path d="M7.5 9h9M7.5 12.5h9M7.5 16h5"/></svg>Actus</button>
+    <button data-view="events"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Agenda</button>
+    <button data-view="search"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>Recherche</button>
+  </nav>
+</div>
+<div id="page">
+  <header>
+    <div><h1 id="title"></h1><p id="status" role="status"></p></div>
+    <button id="refresh" aria-label="Actualiser"><svg viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L19.5 9M19.5 4v5h-5"/></svg></button>
+  </header>
+  <input id="search" type="search" placeholder="IA, entreprise, événement" aria-label="Rechercher" enterkeyhint="search">
+  <div id="scope" class="segmented"></div>
+  <main id="list"></main>
+</div>
+<aside id="soon" aria-label="Prochains rendez-vous"></aside>
+<script src="app.js"></script>
+</body>
+</html>

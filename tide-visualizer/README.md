@@ -7,13 +7,18 @@ Les marées de tous les ports de France (Manche, Atlantique, Méditerranée, Cor
   Lune avec sa phase. On glisse le doigt sur la mer pour voyager dans la journée, ou ▶ pour la voir défiler en 12 s.
 - **Courbe de la journée**, juste en dessous et visible sans défiler : on glisse le doigt dessus, la mer suit.
 - **L'essentiel** : prochaine marée, heure de marée (règle des douzièmes) et force du courant, coefficient
-  (ou type de marée hors Atlantique), marnage, courant le plus fort.
+  (ou type de marée hors Atlantique), marnage, variation de hauteur la plus rapide.
+- **Météo marine** : une petite pastille sur la mer (vent et vagues à l'heure choisie) et un bloc « Mer et vent »
+  dans L'essentiel : vent et rafales (nœuds en navigation et surf, km/h sinon), vagues et houle, température de
+  l'eau, et l'effet de la pression sur la hauteur d'eau (environ 1 cm par hPa d'écart à 1013 hPa). La scène suit
+  la météo : vagues plus ou moins fortes, nuages poussés par le vent, ciel couvert, pluie, moutons par vent fort.
+  Prévisions sur 7 jours, gardées 45 min (et lisibles hors ligne jusqu'à 12 h).
 - **Quatre profils**, qui changent ce que l'appli met en avant (et sa couleur) :
   - *Pêche à pied* : créneaux de pêche autour de chaque basse mer, heure limite pour quitter l'estran,
     note selon le coefficient, coupe de l'estran, meilleures basses mers de jour du mois.
   - *Navigation* : calcul de passage de seuil (tirant d'eau, pied de pilote, sonde), règle des douzièmes
     comparée au calcul exact, hauteurs heure par heure.
-  - *Surf & glisse* : phases de marée (basse, montante, haute, descendante) et créneaux selon ton spot,
+  - *Surf & glisse* : phases de marée (basse, montante, haute, descendante) et créneaux selon le spot,
     vitesse de la marée.
   - *Découverte* : la marée du jour expliquée (Lune, Soleil, vives-eaux, mortes-eaux), schéma Soleil-Terre-Lune.
 - **Calendrier** : courbe des coefficients du mois avec les phases de la Lune, grille des jours, grandes marées
@@ -21,10 +26,14 @@ Les marées de tous les ports de France (Manche, Atlantique, Méditerranée, Cor
 - **Comprendre** : la marée en cinq idées, avec un schéma à manipuler, et un petit lexique.
 - **Ports** : 217 ports, de Dunkerque à Menton, la Corse et l'outre-mer ; filtres par zone, recherche, favoris,
   ports proches, mini-courbe de chacun.
+- Style iOS : police du système, couleurs et fonds d'Apple, barre d'onglets flottante en verre qui épouse les coins de l'écran.
 - Thème sombre ou clair selon le téléphone, animations douces (désactivées si le téléphone demande moins d'animations),
   installable sur l'écran d'accueil (PWA), fonctionne hors connexion.
 
 ## Les données
+
+- **Météo marine** : [Open-Meteo](https://open-meteo.com) (prévisions et modèle de vagues, licence CC BY 4.0),
+  interrogé directement depuis le téléphone, sans clé ni compte.
 
 - **Constantes harmoniques** : TICON-4 (Hart-Davis, Dettmering & Seitz, DGFI-TUM, 2025),
   DOI [10.17882/109129](https://doi.org/10.17882/109129), licence CC BY 4.0. 50 ondes par port.
@@ -65,4 +74,4 @@ Pour régénérer `data/ports.json` : télécharger le fichier CSV de TICON-4 et
 `python3 tools/build_data.py ticon.csv ram.json --loo test.json && node tools/datum.mjs`
 (`--loo` écrit aussi le test « marégraphe retiré »).
 
-Polices : Manrope et Fraunces (SIL Open Font License, voir `fonts/`).
+Polices : celle du système (San Francisco sur iPhone) ; Inter en secours (SIL Open Font License, voir `fonts/`).

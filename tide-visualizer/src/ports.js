@@ -53,7 +53,7 @@ export function portListHTML(app, q = '') {
   let h = chips;
   if (app.here && reg === 'all') {
     const near = [...ports].map(p => [p, distKm(app.here, p)]).sort((a, b) => a[1] - b[1]).slice(0, 3);
-    h += `<h4 class="group-t">Près de toi</h4><div class="group">${near.map(([p, d]) => row(app, p, `${Math.round(d)} km · ${p.zone}`)).join('')}</div>`;
+    h += `<h4 class="group-t">À proximité</h4><div class="group">${near.map(([p, d]) => row(app, p, `${Math.round(d)} km · ${p.zone}`)).join('')}</div>`;
   }
   const favs = ports.filter(p => app.st.favs.includes(p.id) && inReg(p, reg));
   if (favs.length) h += `<h4 class="group-t">${I.starFill} Favoris</h4><div class="group">${favs.map(p => row(app, p)).join('')}</div>`;
@@ -68,7 +68,7 @@ export function renderPorts(root, app) {
   root.innerHTML = `
   <div class="view-head"><h1>Ports</h1><p class="muted">${n} ports de France : Manche, Atlantique, Méditerranée, Corse et outre-mer.</p></div>
   <div class="search"><span>${I.search}</span><input id="portSearch" type="search" placeholder="Rechercher un port" autocomplete="off" aria-label="Rechercher un port"></div>
-  <button class="btn ghost press" data-locate>${I.locate} Trouver les ports près de moi</button>
+  <button class="btn ghost press" data-locate>${I.locate} Ports à proximité</button>
   <div id="portList">${portListHTML(app)}</div>`;
   hydrate(root, app);
   const inp = root.querySelector('#portSearch');

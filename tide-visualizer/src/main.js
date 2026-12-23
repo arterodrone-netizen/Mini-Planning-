@@ -9,6 +9,7 @@ import { PROFILES, profileById, MODULES, FACTS, coefLabel, coefClass, around } f
 import { renderCalendar } from './calendar.js';
 import { renderLearn } from './learn.js';
 import { renderPorts, portListHTML, hydrate } from './ports.js';
+import { weatherFor, weatherAt, sector, knots, windWord, seaWord } from './weather.js';
 import { dayStart, addDays, hm, dayLong, dayShort, duration, meters, num, parts, sameDay, weekdayLetter, HOUR } from './time.js';
 
 // ——— Données ———
@@ -109,7 +110,7 @@ function updateHero(fast = false) {
   if (eh && prev && next) {
     const k = (t - prev.t) / (next.t - prev.t), n = Math.min(5, Math.floor(k * 6));
     const strong = n === 2 || n === 3, weak = n === 0 || n === 5;
-    eh.innerHTML = `<span class="k-k">Heure de marée</span><span class="hh-bar ${next.high ? 'up' : 'dn'}">${[0, 1, 2, 3, 4, 5].map(i => `<i class="${i < n ? 'f' : i === n ? 'c' : ''}" style="--w:${[1, 2, 3, 3, 2, 1][i]}"></i>`).join('')}</span><span class="k-v">${ORD[n]} heure de ${next.high ? 'montée' : 'descente'}</span><span class="k-s">${up || down ? `${rate > 0 ? '+' : '−'}${Math.abs(Math.round(rate * 100))} cm/h · ` : ''}${strong ? '<b>courant fort</b>' : weak ? 'courant faible' : 'courant moyen'}</span>`;
+    eh.innerHTML = `<span class="k-k">Heure de marée</span><span class="hh-bar ${next.high ? 'up' : 'dn'}">${[0, 1, 2, 3, 4, 5].map(i => `<i class="${i < n ? 'f' : i === n ? 'c' : ''}" style="--w:${[1, 2, 3, 3, 2, 1][i]}"></i>`).join('')}</span><span class="k-v">${ORD[n]} heure de ${next.high ? 'montée' : 'descente'}</span><span class="k-s">${up || down ? `${rate > 0 ? '+' : '−'}${Math.abs(Math.round(rate * 100))} cm/h · ` : ''}${strong ? '<em class="hot">l\'eau bouge le plus vite</em>' : weak ? 'l\'eau bouge peu' : 'l\'eau bouge vite'}</span>`;
   }
   const cb = $('#coefBadge');
   if (x.port.coef) {
@@ -123,6 +124,54 @@ function updateHero(fast = false) {
     cb.querySelector('b').textContent = rg < 1 ? Math.round(rg * 100) : num(rg, 1);
     cb.querySelector('span').textContent = rg < 1 ? 'cm de marnage' : 'm de marnage';
   }
+  updateWx(t);
+}
+
+// ——— Météo marine ———
+function loadWx(port) {
+  if (app.wxPort !== port.id) { app.wxPort = port.id; app.wx = null; }
+  const d = weatherFor(port, nd => { app.wxLoading = false; if (app.wxPort === port.id) { if (nd) app.wx = nd; if (X && app.tab === 'maree') updateHero(true); } });
+  if (d) app.wx = d;
+  app.wxLoading = !d;
+}
+// Unité du vent selon l'activité : nœuds pour la mer, km/h pour les autres
+const wUnit = () => st.profile === 'voile' || st.profile === 'surf' ? 'nds' : 'km/h';
+const wVal = kmh => Math.round(wUnit() === 'nds' ? knots(kmh) : kmh);
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+function updateWx(t) {
+  const w = weatherAt(app.wx, t), pill = $('#wxPill'), tile = $('#essWx');
+  hero.setWx(w);
+  const setAvoid = () => { hero.s.avoid = pill.hidden ? null : { x: pill.offsetLeft, y: pill.offsetTop }; };
+  if (!w) {
+    pill.hidden = true; setAvoid();
+    if (tile) {
+      const last = app.wx ? app.wx.t0 + (app.wx.n - 1) * HOUR : null;
+      tile.hidden = !app.wx && !app.wxLoading;
+      tile.classList.add('off');
+      tile.innerHTML = `<span class="k-k">${I.wind} Mer et vent</span><span class="k-s">${app.wx ? (t > last ? `Prévisions météo disponibles jusqu'au ${dayLong(X.tz, last)}.` : 'Pas de météo pour ce moment.') : 'Chargement de la météo…'}</span>`;
+    }
+    return;
+  }
+  const arrow = `<i class="wx-ar" style="--rot:${(w.dir + 180) % 360}deg">${I.arrowN}</i>`;
+  pill.hidden = false;
+  pill.innerHTML = `${arrow}<b>${wVal(w.wind)}</b><small>${wUnit()}</small>${w.wave != null ? `<span class="wx-sep"></span>${I.wave}<b>${num(w.wave, 1)}</b><small>m</small>` : ''}`;
+  setAvoid();
+  pill.setAttribute('aria-label', `Vent ${wVal(w.wind)} ${wUnit()} de ${sector(w.dir)}${w.wave != null ? `, vagues ${num(w.wave, 1)} m` : ''}. Voir la météo marine.`);
+  if (!tile) return;
+  tile.hidden = false; tile.classList.remove('off');
+  const sea = w.wave != null ? `, mer ${seaWord(w.wave)}` : '';
+  const sw = w.swell != null && w.swell >= 0.2 ? w.swell : null;
+  const surge = w.surge != null && Math.abs(w.surge) >= 5
+    ? `<span class="wx-surge ${w.surge > 0 ? 'up' : 'dn'}">Pression ${Math.round(w.p)} hPa : niveau environ <b>${Math.abs(w.surge)} cm plus ${w.surge > 0 ? 'haut' : 'bas'}</b> que prévu.</span>`
+    : `<span class="wx-surge">Pression ${Math.round(w.p)} hPa : sans effet notable.</span>`;
+  tile.innerHTML = `<span class="k-k">${I.wind} Mer et vent<em>${cap(windWord(w.wind))} de ${sector(w.dir)}${sea}</em></span>
+    <div class="wx-cols">
+      <div>${arrow}<b>${wVal(w.wind)}<small> ${wUnit()}</small></b><span>de ${sector(w.dir)} · rafales ${wVal(w.gust)}</span></div>
+      ${w.wave != null ? `<div>${I.wave}<b>${num(w.wave, 1)}<small> m</small></b><span>${sw != null ? `houle ${num(sw, 1)} m · ${Math.round(w.sper)} s` : `vagues · ${Math.round(w.wper)} s`}</span></div>` : ''}
+      ${w.sst != null ? `<div>${I.thermo}<b>${Math.round(w.sst)}<small> °C</small></b><span>dans l'eau</span></div>` : ''}
+    </div>
+    ${surge}
+    <span class="wx-src">Prévisions Open-Meteo</span>`;
 }
 
 // Repères sur la mer : la plus haute et la plus basse eau du jour
@@ -208,6 +257,7 @@ function dayStrip(x) {
 function renderTide(animate = true) {
   stopPlay();
   const x = compute();
+  loadWx(x.port);
   const prof = profileById(st.profile), mod = MODULES[prof.id];
   const today = dayStart(x.tz, app.now);
   const body = $('#tideBody');
@@ -224,19 +274,20 @@ function renderTide(animate = true) {
       ${x.port.coef ? `<span class="ch-coef pill ${coefClass(x.coefDay)}">coef ${x.coefDay}</span>` : ''}
       <button class="icon-btn sm press" data-shift="1" aria-label="Jour suivant">${I.chevronRight}</button>
     </div>
-    <svg id="chart" class="chart" role="img" aria-label="Courbe de marée de la journée : fais glisser le doigt pour changer l'heure"></svg>
+    <svg id="chart" class="chart" role="img" aria-label="Courbe de marée de la journée : glisser pour changer l'heure"></svg>
   </section>`;
   const FORM = { semi: ['Semi-diurne', '2 pleines mers par jour'], 'mixte-semi': ['Mixte', '2 marées par jour, inégales'], 'mixte-diurne': ['Mixte diurne', 'souvent 1 seule marée par jour'], diurne: ['Diurne', '1 pleine mer par jour'] }[x.port.form];
   body.innerHTML = `
   <h3 class="ess-t">${I.tide} L'essentiel</h3>
   <div class="ess">
     <div id="essNext" class="ess-tile wide"></div>
+    <div id="essWx" class="ess-tile wx" hidden></div>
     <div id="essHour" class="ess-tile"></div>
     ${x.port.coef
       ? `<div class="ess-tile ${coefClass(x.coefDay)}"><span class="k-k">Coefficient du jour</span><b class="kc">${x.coefDay}</b><span class="k-s">${coefLabel(x.coefDay).toLowerCase()}</span></div>`
       : `<div class="ess-tile"><span class="k-k">Type de marée</span><b class="sm">${FORM[0]}</b><span class="k-s">${FORM[1]}</span></div>`}
     <div class="ess-tile"><span class="k-k">Marnage du jour</span><b>${hiH - loH < 1 ? Math.round((hiH - loH) * 100) + '<small> cm</small>' : num(hiH - loH) + '<small> m</small>'}</b><span class="k-s">de ${meters(loH)} à ${meters(hiH)}</span></div>
-    <div class="ess-tile"><span class="k-k">Courant le plus fort</span><b>${Math.abs(Math.round(vmax.r * 100))}<small> cm/h</small></b><span class="k-s">${vmax.r > 0 ? 'en montée' : 'en descente'} vers ${hm(x.tz, vmax.t)}</span></div>
+    <div class="ess-tile"><span class="k-k">Variation la plus rapide</span><b>${Math.abs(Math.round(vmax.r * 100))}<small> cm/h</small></b><span class="k-s">${vmax.r > 0 ? 'en montée' : 'en descente'}, vers ${hm(x.tz, vmax.t)}</span></div>
   </div>
   <div id="profileArea">${mod.render(x)}</div>
   <h3 class="ess-t">${I.clock} Pleines et basses mers du jour</h3>
@@ -253,7 +304,7 @@ function renderTide(animate = true) {
     <div><span class="sm-i">${I.sunset}</span><span class="sm-k">Coucher</span><b>${sun.set ? hm(x.tz, sun.set) : '–'}</b></div>
     <div><span class="sm-i moon">${moonSVG(elong, 22)}</span><span class="sm-k">Lune</span><b>${A.phaseName(x.day + 12 * HOUR)}</b></div>
   </section>
-  <p class="disclaimer">${I.info}<span>Prédictions astronomiques pour une pression normale, sans vent. Hauteurs au-dessus du zéro des cartes. ${x.port.datumComputed ? 'Zéro des cartes estimé pour ce port. ' : ''}${x.port.kind === 'sec' ? `Ce port n'a pas de marégraphe : sa marée est calculée à partir de ${x.port.from.map(f => esc(ports.find(p => p.id === f[0])?.name || f[0])).join(' et ')}, avec les niveaux officiels du SHOM. Heures à ± ${x.port.unc} min environ. ` : ''}${!x.port.coef ? 'Le coefficient de marée ne concerne que la Manche et l\'Atlantique. ' : ''}Ne remplace pas les documents officiels pour la navigation.</span></p>`;
+  <p class="disclaimer">${I.info}<span>Prédictions astronomiques pour une pression normale, sans vent. Hauteurs au-dessus du zéro des cartes. ${x.port.datumComputed ? 'Zéro des cartes estimé pour ce port. ' : ''}${x.port.kind === 'sec' ? `Port sans marégraphe : marée calculée d'après ${x.port.from.map(f => esc(ports.find(p => p.id === f[0])?.name || f[0])).join(' et ')} et les niveaux officiels du Shom. Heures à ± ${x.port.unc} min environ. ` : ''}${!x.port.coef ? 'Coefficient : Manche et Atlantique uniquement. ' : ''}Ne remplace pas les documents officiels de navigation.</span></p>`;
   drawChart(animate);
   mod.bind?.(body, x, rerenderProfile);
   updateHero();
@@ -325,7 +376,6 @@ function renderHeader() {
   $('#profileBtn').innerHTML = `${PI[prof.id]}<span>${esc(prof.name)}</span>`;
   document.documentElement.style.setProperty('--acc', prof.color);
   document.body.dataset.prof = prof.id;
-  $('meta[name=theme-color]')?.setAttribute('content', '#0B2545');
 }
 function profileCards(sel) {
   return PROFILES.map(p => `<button class="prof-card press${p.id === sel ? ' on' : ''}" data-profile="${p.id}" style="--pc:${p.color}" aria-pressed="${p.id === sel}">
@@ -351,7 +401,7 @@ function setDay(d) {
   if (app.tab !== 'maree') go('maree'); else renderTide(true);
 }
 function locate(cb) {
-  if (!navigator.geolocation) { toast('La localisation n\'est pas disponible ici.'); return; }
+  if (!navigator.geolocation) { toast('Localisation indisponible.'); return; }
   navigator.geolocation.getCurrentPosition(pos => {
     app.here = { lat: pos.coords.latitude, lon: pos.coords.longitude };
     cb?.();
@@ -381,7 +431,7 @@ function bind() {
     if ((b = t.closest('[data-port]'))) { hideSheet(); return setPort(b.dataset.port); }
     if ((b = t.closest('[data-reg]'))) {
       app.portReg = b.dataset.reg;
-      for (const l of [$('#portList'), $('#sheetPortList')]) if (l && l.offsetParent) { l.innerHTML = portListHTML(app); hydrate(l, app); stagger(l, '.group-t, .port-row'); }
+      for (const l of [$('#portList'), $('#sheetPortList')]) if (l && l.offsetParent) { l.innerHTML = portListHTML(app); hydrate(l, app); stagger(l, '.group-t, .port-row'); centerChip(l); }
       return;
     }
     if ((b = t.closest('[data-locate]'))) return locate(() => { const l = $('#portList') ; if (l) { l.innerHTML = portListHTML(app); hydrate(l, app); } });
@@ -396,6 +446,7 @@ function bind() {
       return;
     }
     if (t.closest('#playBtn')) return togglePlay();
+    if (t.closest('#wxPill')) { const el = $('#essWx'); if (el) el.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'center' }); return; }
     if (t.closest('#nowBtn')) { app.cursor = null; app.day = dayStart(app.port.tz, app.now); return app.tab === 'maree' ? renderTide(true) : go('maree'); }
   });
   $('#sheetSearch').addEventListener('input', e => { $('#sheetPortList').innerHTML = portListHTML(app, e.target.value); hydrate($('#sheetPortList'), app); });
@@ -410,6 +461,13 @@ function bind() {
       if (Math.floor(before / 3e5) !== Math.floor(app.now / 3e5)) drawChart(false);
     }
   }, 30000);
+}
+
+// Garde la puce de région choisie visible dans sa rangée défilante
+function centerChip(root) {
+  const c = root.querySelector('.reg-chip.on'), row = c?.parentElement; if (!row) return;
+  const a = row.getBoundingClientRect(), b = c.getBoundingClientRect();
+  row.scrollLeft += (b.left + b.width / 2) - (a.left + a.width / 2);
 }
 
 // ——— Démarrage ———

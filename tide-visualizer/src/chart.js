@@ -35,13 +35,14 @@ export function tideChart(svg, o) {
     g += `<line class="grid" x1="${m.l}" x2="${W - m.r}" y1="${Y(h)}" y2="${Y(h)}"/><text class="ylab" x="${m.l - 7}" y="${Y(h) + 4}" text-anchor="end">${lab}</text>`;
   }
   g += `<text class="ylab unit" x="${m.l - 7}" y="${m.t - 10}" text-anchor="end">m</text>`;
-  // Heures
+  // Heures (pas de 6 h si le graphique est étroit)
+  const hs = iw < 300 ? 6 : 3;
   for (let k = 0; k <= 24; k += 3) {
     const t = o.start + k * HOUR;
     if (t > o.end) break;
     const x = X(t);
     g += `<line class="grid v" x1="${x}" x2="${x}" y1="${m.t}" y2="${m.t + ih}"/>`;
-    if (k < 24) g += `<text class="xlab" x="${x + (k === 0 ? 2 : 0)}" y="${Hh - 7}" text-anchor="${k === 0 ? 'start' : 'middle'}">${k}h</text>`;
+    if (k < 24 && k % hs === 0) g += `<text class="xlab" x="${x + (k === 0 ? 2 : 0)}" y="${Hh - 7}" text-anchor="${k === 0 ? 'start' : 'middle'}">${k}h</text>`;
   }
   // Créneaux (bandes du profil)
   for (const b of o.bands || []) {
@@ -55,17 +56,20 @@ export function tideChart(svg, o) {
   // Ligne de hauteur choisie
   if (o.threshold != null && o.threshold > o.ymin && o.threshold < o.ymax) {
     const y = Y(o.threshold);
-    g += `<line class="thr" x1="${m.l}" x2="${W - m.r}" y1="${y}" y2="${y}"/><text class="thr-lab" x="${W - m.r - 4}" y="${y - 6}" text-anchor="end">${num(o.threshold)} m</text>`;
+    g += `<line class="thr" x1="${m.l}" x2="${W - m.r}" y1="${y}" y2="${y}"/><text class="thr-lab" x="${m.l + 4}" y="${y - 5}" text-anchor="start">${num(o.threshold)} m</text>`;
   }
   g += `<path class="curve" d="${line}" pathLength="1000"/>`;
-  // Pleines et basses mers
+  // Pleines et basses mers : étiquette dans le graphique, du côté où il y a la place, sans toucher le point
   for (const e of o.ex) {
     if (e.t < o.start || e.t > o.end) continue;
     const x = X(e.t), y = Y(e.h);
-    const tx = Math.min(W - m.r - 22, Math.max(m.l + 22, x));
-    const ly = e.high ? y - 22 : y + 20;
+    const tx = Math.min(W - m.r - 24, Math.max(m.l + 24, x));
+    const LH = 24, gap = 9; // hauteur des deux lignes, écart au point
+    const roomUp = y - gap - LH >= m.t - 2, roomDn = y + gap + LH <= m.t + ih + 2;
+    const above = e.high ? (roomUp || !roomDn) : (!roomDn && roomUp);
+    const top = above ? y - gap - LH : y + gap; // haut du bloc texte
     g += `<circle class="ext ${e.high ? 'hi' : 'lo'}" cx="${x}" cy="${y}" r="4.5"/>`;
-    g += `<text class="ext-lab" x="${tx}" y="${e.high ? Math.max(m.t + 2, ly) : Math.min(m.t + ih - 4, ly)}" text-anchor="middle"><tspan class="ext-t">${hm(o.tz, e.t)}</tspan><tspan class="ext-h" x="${tx}" dy="12">${num(e.h)} m</tspan></text>`;
+    g += `<text class="ext-lab" x="${tx}" y="${top + 10}" text-anchor="middle"><tspan class="ext-t">${hm(o.tz, e.t)}</tspan><tspan class="ext-h" x="${tx}" dy="12">${num(e.h)} m</tspan></text>`;
   }
   // Maintenant
   if (o.now >= o.start && o.now <= o.end) {

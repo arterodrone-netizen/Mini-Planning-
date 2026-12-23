@@ -1,0 +1,9 @@
+[
+  {"name": "CES 2027", "start": "2027-01-06", "end": "2027-01-09", "place": "Las Vegas, États-Unis", "level": "Salon", "discs": ["robots", "business"], "link": "https://www.ces.tech/"},
+  {"name": "World AI Cannes Festival", "start": "2027-02-10", "end": "2027-02-11", "place": "Cannes, France", "level": "Salon", "discs": ["business", "societe"], "link": "https://www.waicf.com/"},
+  {"name": "NVIDIA GTC", "start": "2027-03-15", "end": "2027-03-18", "place": "San José, États-Unis", "level": "Annonces", "discs": ["business", "robots", "modeles"], "link": "https://www.nvidia.com/gtc/"},
+  {"name": "VivaTech", "start": "2027-06-16", "end": "2027-06-19", "place": "Paris, France", "level": "Salon", "discs": ["business", "robots"], "link": "https://vivatech.com/"},
+  {"name": "Sommet mondial de l'IA (Geneva AI Summit)", "start": "2027-06-21", "end": "2027-06-22", "place": "Genève, Suisse", "level": "Sommet", "discs": ["societe"], "link": "https://www.bakom.admin.ch/en/geneva-ai-summit-2027-international-summit-on-artificial-intelligence-in-geneva"},
+  {"name": "AI for Good Global Summit", "start": "2027-06-21", "end": "2027-06-24", "place": "Genève, Suisse", "level": "Sommet", "discs": ["societe", "robots"], "link": "https://aiforgood.itu.int/"},
+  {"name": "Big Data & AI Paris", "start": "2027-09-29", "end": "2027-09-30", "place": "Paris, France", "level": "Salon", "discs": ["business"], "link": "https://www.bigdataparis.com/"}
+]

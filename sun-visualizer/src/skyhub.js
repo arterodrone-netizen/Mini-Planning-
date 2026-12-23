@@ -1,6 +1,7 @@
 // Le hub « Ciel » : recherche d'un astre, la soirée (conditions, aurores, planètes) et le calendrier des événements.
 // Les objets du ciel profond (onglet « Objets ») restent gérés par main.js.
 import { STARCAT } from './starcat.js';
+import { greenFlash, CHANCE } from './greenflash.js';
 import { CONST_NAMES } from './skydata.js';
 import { CLINES } from './constlines.js';
 import { CONSTS, icsEvent, findEclipses, localYMD } from './photo.js';
@@ -259,12 +260,29 @@ export function initSkyHub(api) {
         </ul>
         <p class="sk-sub">Note sur 10 : nuages (Open-Meteo), Lune et pollution lumineuse estimée d’après la distance aux grandes villes (échelle de Bortle, de 1 : ciel parfaitement noir, à 9 : centre-ville).</p></div>`;
     }
+    html += `<div class="sk-card" id="skGreen" hidden></div>`;
     html += `<div class="sk-card" id="skAur">${auroraHtml()}</div>`;
     // planètes visibles cette nuit
     const pl = visiblePlanetsTonight(c.N);
     html += `<div class="sk-card"><h4>Planètes visibles cette nuit</h4>${pl.length ? pl.map((x) => `<button class="sk-row" data-p="${x.id}"><span class="sk-dot" style="background:rgb(${x.rgb})"></span><span class="sk-rt"><b>${x.name}</b><small>${x.when} · ${x.dir} · magnitude ${num(x.mag)}</small></span><i class="sk-go">${ICONS.target}</i></button>`).join('') : '<p class="sk-sub">Aucune planète brillante au-dessus de l’horizon cette nuit.</p>'}</div>`;
     el.innerHTML = html;
     el.querySelectorAll('[data-p]').forEach((b) => (b.onclick = () => { const o = planetObject(b.dataset.p, Date.now()); rateItem(o, place()); api.observe(o); }));
+    renderGreen();
+  }
+  // ---------- rayon vert : seulement sur une côte, quand le Soleil se couche (ou se lève) sur la mer ----------
+  function renderGreen() {
+    const p = place();
+    greenFlash(p).then((G) => {
+      const el = $('#skGreen');
+      if (!el || !G.coast || !G.events.length) return;
+      const rows = G.events.slice(0, 5).map((e, i) => {
+        const c = e.chance, w = c ? CHANCE[c] : 'prévision indisponible';
+        return `<button class="sk-row" data-gf="${i}"><span class="sk-gdot c${c || 0}"></span><span class="sk-rt"><b>${dayLabel(e.t)} · ${e.kind === 'set' ? 'coucher' : 'lever'} à ${hm(e.t + 30000)}</b><small>Chance ${w} · direction ${dirName(e.az)} (${Math.round(e.az)}°)</small></span><i class="sk-go">${ICONS.target}</i></button>`;
+      }).join('');
+      el.innerHTML = `<h4>Rayon vert</h4><p class="sk-sub">Ici, le Soleil ${G.events.some((e) => e.kind === 'set') ? 'se couche' : 'se lève'} sur la mer. Le rayon vert dure une à deux secondes, juste au moment où le dernier point du Soleil disparaît, si l’horizon est net.</p>${rows}<p class="sk-sub">Chance estimée d’après les nuages bas et moyens et la visibilité prévus au-dessus de la mer (Open-Meteo). Ne jamais regarder le Soleil avant qu’il ne touche l’horizon.</p>`;
+      el.hidden = false;
+      el.querySelectorAll('[data-gf]').forEach((b) => (b.onclick = () => { const e = G.events[+b.dataset.gf]; api.jumpTo(e.t + (e.kind === 'set' ? -60000 : 60000), e.az, 0.6, 8); }));
+    }).catch(() => {});
   }
   function visiblePlanetsTonight(N) {
     if (!N || !N.dark.length) return [];

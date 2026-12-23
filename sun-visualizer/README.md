@@ -50,6 +50,32 @@ supposé parfaitement dégagé : pas de nuages ni de pollution.
 - Flèches de date : la date et le ciel suivent immédiatement ; le calcul complet de la journée attend la fin des appuis. Décalages horaires mémorisés (Intl est lent sur Safari).
 - Nuages : recalculés seulement si le ciel change vraiment ; l'affinage à l'arrêt attend qu'on ne touche plus l'écran et se fait par petites images (1/9 ou 1/16 des points) recopiées dans l'image finale, au lieu d'un motif en damier qui coûtait une image entière à chaque passe ; calcul léger pendant le mouvement.
 
+## Version 40 (Lumière du jour)
+
+- **Lumière du jour** (menu) : quatre onglets.
+  - **Ombre** : longueur et direction de l'ombre d'une personne (1,75 m), d'un arbre, d'une maison ou d'un immeuble, heure par heure, avec un dessin vu du dessus ; hauteur réglable.
+  - **Soleil reçu** : heures de soleil du jour et du 21 de chaque mois ; avec l'horizon relevé au téléphone (immeubles, arbres, collines), le soleil réellement reçu par un balcon ou un jardin.
+  - **UV** : indice heure par heure (prévision Open-Meteo, nuages compris ; estimation par ciel clair hors connexion), niveau et protection conseillée.
+  - **Durée** : courbe de l'année, jours le plus long et le plus court, et ce que le jour gagne ou perd chaque jour.
+
+## Version 39 (Lune détaillée, Soleil en direct, rayon vert)
+
+- **Noms sur la Lune** (vue Lune, menu) : 182 mers, cratères, reliefs et sites Apollo ; plus de noms en zoomant ; un toucher sur un nom ouvre sa fiche (taille, position, meilleur jour pour l'observer). Nomenclature UAI/USGS.
+- **Le Soleil en direct** (fiche du Soleil) : dernières images du satellite SDO de la NASA (visible, couronne, chromosphère) et activité du Soleil (éruptions, NOAA).
+- **Rayon vert** (panneau Ciel, Ce soir, et Photo, Lumières) : sur une côte où le Soleil se couche ou se lève sur la mer, prochains couchers avec une chance faible, moyenne ou bonne, d'après les nuages bas et la visibilité prévus au-dessus de l'eau.
+
+## Version 38 (qualité Ultra)
+
+- Nouvelle qualité **Ultra** (Réglages, Qualité du rendu) pour les décors Tempéré, Sud de la France, Tête de Chien et Plage : sol photographique, arbres détaillés (pins, chênes, oliviers, cyprès…), végétation plus dense.
+- Textures téléchargées seulement à ce moment-là, gardées en mémoire et effacées à la fermeture. L'appli s'ouvre toujours en qualité Normale.
+- Textures : Poly Haven (CC0).
+
+## Version 37 (Suivi réaliste)
+
+- Le bouton appareil photo de l'écran lance le **Suivi réaliste** (orange quand il est actif, un second toucher l'arrête). La caméra réelle s'active ensuite par son bouton dans la barre du suivi.
+- Suivi bien plus fluide et stable, sans saut, y compris vers le zénith ou le sol.
+- Le mode **Photo** s'ouvre maintenant depuis le menu.
+
 ## Version 36 (style Apple)
 
 - Nouveau style graphique inspiré d'iOS, minimaliste, sans aucun élément retiré : verre dépoli plus léger et plus flou, bordures fines, ombres douces, police système d'Apple, grands titres en gras, heure en chiffres fins.

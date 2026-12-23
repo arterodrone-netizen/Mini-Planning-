@@ -222,7 +222,7 @@ export function initSolar({ getPlace, onExit, onCard }) {
     ul.innerHTML = '<li><i></i><b>Saturne</b><span>x</span><em>00h00</em></li>'.repeat(5);
     const tr = top.getBoundingClientRect(), pr = panel.getBoundingClientRect();
     ul.innerHTML = keep;
-    if (pr.right < W * 0.6 && tr.right < W * 0.6) {
+    if (W > H && pr.right < W * 0.6 && tr.right < W * 0.6) {
       // paysage : les cadres à gauche, le système solaire à droite sur toute la hauteur
       const x0 = Math.max(tr.right, pr.right);
       S.lay = { cx: (x0 + W) / 2, cy: H / 2, rMax: Math.max(60, Math.min((W - x0) / 2 - 22, H / 2 - 14)) };

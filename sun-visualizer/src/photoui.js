@@ -4,6 +4,7 @@ import { DEEP, objectImage } from './deepsky.js';
 import { CONST_NAMES } from './skydata.js';
 import { ICONS } from './icons.js';
 import { toolsTab } from './phototools.js';
+import { greenFlash, CHANCE } from './greenflash.js';
 
 const DAY = 86400000;
 const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
@@ -108,8 +109,17 @@ export function initPhoto(api) {
       const f = (a, b) => (a != null ? hm(a) : '—') + (b != null && a != null ? ` <span>(${Math.round((a - b) / 60000) >= 0 ? '+' : ''}${Math.round((a - b) / 60000)} min)</span>` : '');
       h += `<div class="phhz"><b>Avec l’horizon enregistré</b><span>Le Soleil apparaît à ${f(D.realRise, D.sunrise)} et disparaît à ${f(D.realSet, D.sunset)}.</span></div>`;
     }
+    h += '<div id="phGreen"></div>';
     h += '<p class="phnote">Toucher une case pour voir le ciel à ce moment-là, tourné dans la bonne direction.</p>';
     body.innerHTML = h;
+    // rayon vert possible ce jour-là (côtes avec horizon marin)
+    greenFlash(place()).then((G) => {
+      const el = body.querySelector('#phGreen');
+      if (!el || !G.coast) return;
+      const ev = G.events.filter((e) => e.t >= t0 - 6 * 3600000 && e.t < t0 + 30 * 3600000 && localYMD(place(), e.t).d === L.d);
+      if (!ev.length) return;
+      el.innerHTML = ev.map((e) => `<div class="phgf"><span class="sk-gdot c${e.chance || 0}"></span><span><b>Rayon vert ${e.chance ? '· chance ' + CHANCE[e.chance] : ''}</b>${e.kind === 'set' ? 'Coucher' : 'Lever'} sur la mer à ${hm(e.t + 30000)}${e.chance ? '' : ' · prévision disponible jusqu’à 7 jours'}</span></div>`).join('');
+    }).catch(() => {});
   }
 
   // ---------- Alignement ----------

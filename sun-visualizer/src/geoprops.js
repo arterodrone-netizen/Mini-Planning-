@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GEO, fbm, plgCoast, bzhCoast, parLL, parFrame, parXY, parSeineD, parBlockD, parPark, parGround, PAR_SEINE, PAR_SEINE2, PAR_CLEAR, PAR_A, PAR_BU, PAR_BV, PAR_SU, PAR_SV, PAR_U0, PAR_V0 } from './geoenv.js';
 import { noise2, smooth } from './envs.js';
+import { treeGeo, treeMaterials } from './ultra.js';
 
 const D2R = Math.PI / 180;
 function rng(seed) {
@@ -148,7 +149,7 @@ function lowOf(geo) {
 // ---------- outil commun ----------
 export function buildGeoProps(S, b) {
   const shape = S.shape, G = GEO[shape];
-  const out = [], qd = S.qd, hi = S.Q === 'high', eco = S.Q === 'eco';
+  const out = [], qd = S.qd, hi = S.Q === 'high', eco = S.Q === 'eco', UL = S._ultraHere(b);
   const SH = S._geoShapes?.[hi ? 1 : 0] || ((S._geoShapes ||= [])[hi ? 1 : 0] = shapes(hi));
   const rand = rng(1234 + b.charCodeAt(0) * 7);
   const toScene = (xr, yr) => { const D = Math.hypot(xr, yr), s = G.scene(D), k = D > 1e-6 ? D / s : G.K; return [xr / k, -yr / k, k]; };
@@ -165,7 +166,7 @@ export function buildGeoProps(S, b) {
   };
   // une forêt (ou un champ de touffes) : jusqu'à n objets, tirés au hasard dans [sMin, sMax] (scène)
   const forest = (geo, n, o) => {
-    n = Math.max(0, Math.round(n * qd));
+    n = Math.max(0, Math.round(n * (UL && o.ultra ? Math.min(qd, 1.3) : qd)));
     if (!n) return;
     const near = [], far = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), vp = new THREE.Vector3(), vs = new THREE.Vector3();
     const tries = n * (o.tries || 10);
@@ -188,6 +189,25 @@ export function buildGeoProps(S, b) {
     // au-delà d'une certaine distance, une forme simplifiée suffit (elle ne fait que quelques pixels)
     const lodS = o.lodS ?? (hi ? 110 : eco ? 40 : 80);
     const mid = far.filter((m) => Math.hypot(m.elements[12], m.elements[14]) < lodS), farL = far.filter((m) => Math.hypot(m.elements[12], m.elements[14]) >= lodS);
+    // Ultra : arbres détaillés jusqu'à lodS (deux niveaux de détail), formes simples au-delà
+    if (UL && o.ultra) {
+      const mats = treeMaterials(o.ultra), P = new THREE.Vector3(), Qt = new THREE.Quaternion(), Sc = new THREE.Vector3();
+      const all = [...near.map((m) => [m, true]), ...mid.map((m) => [m, false])];
+      const groups = {};
+      for (const [m, sh] of all) {
+        m.decompose(P, Qt, Sc);
+        const d = Math.hypot(P.x, P.z), lod = d < 45 ? 1 : 0.5, v = Math.floor(rand() * 3);
+        (groups[v + ':' + lod] ||= { v, lod, sh: false, list: [] }).list.push(new THREE.Matrix4().compose(P, Qt, Sc.set(Sc.y, Sc.y, Sc.y)));
+        if (sh) groups[v + ':' + lod].sh = true;
+      }
+      for (const G2 of Object.values(groups)) {
+        const im = new THREE.InstancedMesh(treeGeo(o.ultra, G2.v, G2.lod), mats, G2.list.length);
+        G2.list.forEach((m, i) => { im.setMatrixAt(i, m); im.setColorAt(i, c.setRGB(1, 1, 1).multiplyScalar(0.85 + rand() * 0.25)); });
+        im.castShadow = G2.sh || G2.lod === 1; im.receiveShadow = true; im.userData.ultra = true;
+        const g = new THREE.Group(); g.add(im); wrap(g, 1);
+      }
+      near.length = 0; mid.length = 0;
+    }
     for (const [list, sh, g0] of [[near, true, geo], [mid, false, geo], [farL, false, lowOf(geo)]]) {
       if (!list.length) continue;
       const im = new THREE.InstancedMesh(g0, mat, list.length);
@@ -250,7 +270,7 @@ function alps({ S, G, forest, putReal, merged, Lm, SH, box, rand, slope }) {
 function beach({ S, G, forest, putReal, merged, Lm, SH, box, rand, toScene }) {
   const dOf = (x, y) => x - plgCoast(y);
   // la pinède
-  forest(SH.pineMar(), 2600, { sMin: 70, sMax: 640, pow: 1.5, ok: (x, y, r) => r.d > 112 + 10 * noise2(y / 60, 1) && r.d < 900, size: (r) => 16 + r() * 9, w: 0.9, shadowS: 0 });
+  forest(SH.pineMar(), 2600, { sMin: 70, sMax: 640, pow: 1.5, ok: (x, y, r) => r.d > 112 + 10 * noise2(y / 60, 1) && r.d < 900, size: (r) => 16 + r() * 9, w: 0.9, shadowS: 0, ultra: 'mar' });
   // les oyats sur la dune
   forest(SH.tuft(['#b7b27a', '#a7a56a', '#c9c08a']), 3200, { sMin: 2.5, sMax: 160, pow: 1.6, ok: (x, y, r) => r.d > 56 && r.d < 150 && fbm(x / 14, y / 14, 3) > 0.42, size: (r) => 0.6 + r() * 0.5, w: 1.4, tilt: 0.25, shadowS: 30 });
   forest(SH.shrub(['#5d6a35', '#6b6a40', '#56602f']), 500, { sMin: 30, sMax: 180, ok: (x, y, r) => r.d > 100 && r.d < 160, size: (r) => 0.8 + r() * 1.2, w: 2.2, shadowS: 0 });

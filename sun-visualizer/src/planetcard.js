@@ -237,6 +237,61 @@ export function initPlanetCard(api) {
     return { lines, best };
   }
 
+  // ---------- Soleil en direct : images du satellite SDO (NASA) et activité (NOAA) ----------
+  const LIVE = [['HMIIF', 'Visible', 'La surface telle qu’on la verrait avec un filtre solaire : les taches sombres sont des zones plus froides, liées au champ magnétique.'],
+    ['0171', 'Couronne', 'L’atmosphère du Soleil à environ un million de degrés : boucles magnétiques au-dessus des taches.'],
+    ['0304', 'Chromosphère', 'La couche juste au-dessus de la surface : filaments et protubérances au bord du disque.']];
+  let liveK = 0, act = null, actT = 0;
+  const liveHtml = () => `<section class="pc-live"><h4>Le Soleil en direct</h4>
+      <div class="pt-seg pc-lseg">${LIVE.map((L, i) => `<button data-k="${i}" aria-pressed="${i === liveK}">${L[1]}</button>`).join('')}</div>
+      <div class="pc-limg"><img id="pcLiveImg" alt="Le Soleil aujourd’hui" src="https://sdo.gsfc.nasa.gov/assets/img/latest/latest_512_${LIVE[liveK][0]}.jpg"><span id="pcLiveOff" hidden>Image indisponible hors connexion</span></div>
+      <p class="pc-lcap" id="pcLiveCap">${LIVE[liveK][2]}</p>
+      <dl id="pcAct"><div><dt>Activité</dt><dd>…</dd></div></dl>
+      <small class="pc-lsrc">Image du jour : satellite SDO (NASA), mise à jour toutes les 15 min environ · activité : NOAA</small></section>`;
+  const flareTxt = (c) => { const k = c[0]; return k === 'X' ? 'éruption majeure (classe ' + c + ')' : k === 'M' ? 'éruption moyenne (classe ' + c + ')' : k === 'C' ? 'petite éruption (classe ' + c + ')' : 'calme (classe ' + c + ')'; };
+  async function loadActivity() {
+    if (act && Date.now() - actT < 10 * 60000) return act;
+    const [fl, xr] = await Promise.all([
+      fetch('https://services.swpc.noaa.gov/json/goes/primary/xray-flares-7-day.json').then((r) => r.json()).catch(() => null),
+      fetch('https://services.swpc.noaa.gov/json/goes/primary/xrays-6-hour.json').then((r) => r.json()).catch(() => null),
+    ]);
+    const cls = (f) => (f >= 1e-4 ? 'X' + (f / 1e-4).toFixed(1) : f >= 1e-5 ? 'M' + (f / 1e-5).toFixed(1) : f >= 1e-6 ? 'C' + (f / 1e-6).toFixed(1) : f >= 1e-7 ? 'B' + (f / 1e-7).toFixed(1) : 'A' + (f / 1e-8).toFixed(1));
+    const out = {};
+    if (Array.isArray(xr)) { const L = xr.filter((x) => x.energy === '0.1-0.8nm' && x.flux > 0).pop(); if (L) out.now = cls(L.flux); }
+    if (Array.isArray(fl) && fl.length) {
+      const day = Date.now() - 86400000;
+      const best = (list) => list.reduce((a, b) => (!a || (b.max_xrlong || 0) > (a.max_xrlong || 0) ? b : a), null);
+      const b24 = best(fl.filter((x) => Date.parse(x.max_time) > day)), b7 = best(fl);
+      if (b24) out.d1 = b24.max_class;
+      if (b7) out.d7 = b7.max_class, out.d7t = Date.parse(b7.max_time);
+    }
+    if (!out.now && !out.d7) throw new Error('act');
+    act = out; actT = Date.now();
+    return out;
+  }
+  function bindLive() {
+    const seg = body.querySelector('.pc-lseg');
+    if (!seg) return;
+    const img = body.querySelector('#pcLiveImg'), off = body.querySelector('#pcLiveOff');
+    img.onerror = () => { off.hidden = false; img.style.visibility = 'hidden'; };
+    img.onload = () => { off.hidden = true; img.style.visibility = ''; };
+    seg.onclick = (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      liveK = +b.dataset.k;
+      seg.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      img.src = 'https://sdo.gsfc.nasa.gov/assets/img/latest/latest_512_' + LIVE[liveK][0] + '.jpg';
+      body.querySelector('#pcLiveCap').textContent = LIVE[liveK][2];
+    };
+    loadActivity().then((a) => {
+      const dl = body.querySelector('#pcAct'); if (!dl) return;
+      const rows = [];
+      if (a.now) rows.push(['En ce moment', flareTxt(a.now)]);
+      if (a.d1) rows.push(['Dernières 24 h', 'la plus forte : ' + flareTxt(a.d1)]);
+      if (a.d7) rows.push(['7 derniers jours', 'la plus forte : ' + flareTxt(a.d7)]);
+      dl.innerHTML = rows.map(([x, y]) => `<div><dt>${x}</dt><dd>${y}</dd></div>`).join('');
+    }).catch(() => { const dl = body.querySelector('#pcAct'); if (dl) dl.innerHTML = '<div><dt>Activité</dt><dd>indisponible hors connexion</dd></div>'; });
+  }
+
   const sec = (title, rows) => `<section><h4>${title}</h4><dl>${rows.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></section>`;
   function render() {
     const id = C.id, I = PINFO[id], utc = C.t;
@@ -246,6 +301,7 @@ export function initPlanetCard(api) {
     body.innerHTML = `<header class="pc-h"><i style="background:${COL[id]}"></i><div><h3>${I.name}</h3><small>${I.type}</small></div></header>
       <p class="pc-rank">${I.rank}</p>
       ${sec('Observation', o.lines)}
+      ${id === 'sun' ? liveHtml() : ''}
       ${api.canObserve && id !== 'earth' && id !== 'sun' ? `<button class="pc-see" id="pcSee">${ICONS.target}Voir dans le ciel</button>` : ''}
       ${sec('Orbite', I.orbit)}
       ${sec('Caractéristiques physiques', I.phys)}
@@ -257,6 +313,7 @@ export function initPlanetCard(api) {
     const see = body.querySelector('#pcSee');
     if (see) see.onclick = () => { const id2 = C.id; close(); api.observe(id2); };
     if (I.moons) requestAnimationFrame(() => drawMoons(id, utc));
+    if (id === 'sun') bindLive();
   }
 
   function open(id, utc) {

@@ -32,8 +32,8 @@ export function initGuide(g) {
         { before: () => g.reset(), target: '#seg', title: 'Trois vues', text: 'Champ : le ciel vu depuis le sol. Dôme : tout le ciel vu d’en haut. Lune : sa phase et ses heures.' },
         { target: null, title: 'Regarder autour', text: 'Faire glisser un doigt sur le ciel pour tourner la vue dans toutes les directions.', gesture: 'drag', demo: () => g.demoLook() },
         { target: null, title: 'Zoomer', text: 'Écarter deux doigts pour zoomer, les rapprocher pour élargir la vue.', gesture: 'pinch', demo: () => g.demoZoom(70, 35) },
-        { before: () => g.menu(true, '#btnOrient'), target: '#btnOrient', title: 'Suivi réaliste', text: 'Le ciel suit les mouvements du téléphone : il suffit de le lever vers une direction pour voir ce qui s’y trouve.', wait: 380 },
-        { before: () => { g.menu(false); g.orientBar(true); }, target: '#orientCam', title: 'Caméra', text: 'Pendant le suivi réaliste, ce bouton affiche l’image de l’appareil photo derrière les étoiles, les planètes et les constellations.', wait: 300 },
+        { before: () => g.menu(false), target: '#btnOrient', title: 'Suivi réaliste', text: 'Le ciel suit les mouvements du téléphone : il suffit de le pointer dans une direction, jusqu’au zénith, pour voir ce qui s’y trouve. Toucher à nouveau ce bouton pour arrêter.', gesture: 'tap' },
+        { before: () => g.orientBar(true), target: '#orientCam', title: 'Caméra', text: 'Pendant le suivi réaliste, ce bouton affiche l’image de l’appareil photo derrière les étoiles, les planètes et les constellations.', wait: 300 },
         { before: () => { g.orientBar(false); g.view('dome'); }, target: null, title: 'Le Dôme', text: 'Tout le ciel vu d’en haut, avec le trajet complet du Soleil sur la journée.', gesture: 'drag', wait: 500 },
       ],
     },
@@ -53,6 +53,7 @@ export function initGuide(g) {
         { before: () => g.reset(), target: '#btnDeep', title: 'Le panneau Ciel', text: 'Tout ce qui concerne l’observation : recherche, conditions du soir, calendrier des événements et objets à voir.', gesture: 'tap' },
         { before: () => g.sky('tonight'), target: '.sk-search', title: 'Recherche', text: 'Une étoile, une planète, une constellation ou une galaxie : le résultat montre où et quand la voir.', wait: 450 },
         { target: '#skTonight .sk-score', title: 'Ce soir', text: 'Une note sur 10 qui combine nuages, Lune et pollution lumineuse, avec le meilleur créneau de la nuit.', optional: true },
+        { target: '#skGreen', title: 'Rayon vert', text: 'Sur une côte où le Soleil se couche sur la mer : les prochains couchers avec la chance de voir le rayon vert, d’après les nuages prévus au-dessus de l’eau.', scroll: true, optional: true },
         { target: '#skAur', title: 'Aurores polaires', text: 'Indice d’activité du Soleil sur trois jours et chances d’aurores depuis le lieu choisi.', scroll: true, optional: true },
         { before: () => g.sky('events'), target: '#skTabs button[data-t="events"]', title: 'Événements', text: 'Éclipses, super-Lunes, rapprochements de planètes, étoiles filantes… Un toucher amène le ciel au bon moment ; la cloche crée un rappel.', wait: 300 },
         { before: () => g.sky('objects'), target: '#skTabs button[data-t="objects"]', title: 'Objets', text: 'Les plus beaux objets visibles ces prochaines nuits, avec le meilleur moment pour les voir.', wait: 300 },
@@ -64,6 +65,7 @@ export function initGuide(g) {
         { before: () => g.reset(), target: '#viewMoon', title: 'La vue Lune', text: 'Le bouton « Lune » montre la Lune de près.', gesture: 'tap' },
         { before: () => g.view('moon'), target: null, title: 'Sa phase exacte', text: 'La Lune telle qu’elle est ce jour-là, éclairée comme dans le vrai ciel.', wait: 600 },
         { target: ['#trackwrap', '#trackwrapMini'], title: 'Le cycle de la Lune', text: 'Faire glisser le rond pour parcourir le mois : nouvelle Lune, premier quartier, pleine Lune…', gesture: 'swipe' },
+        { before: () => g.menu(true, '#btnMoonNames'), target: '#btnMoonNames', title: 'Noms sur la Lune', text: 'Mers, cratères et sites des missions Apollo. En zoomant, des noms plus petits apparaissent ; un toucher sur un nom ouvre sa fiche.', wait: 380 },
         { before: () => g.menu(true, '#btnTint'), target: '#btnTint', title: 'Couleurs réalistes', text: 'Ajoute l’atmosphère et la lumière cendrée, comme à l’œil nu.', wait: 380 },
       ],
     },
@@ -82,12 +84,22 @@ export function initGuide(g) {
     {
       id: 'photo', ic: 'camera', title: 'Le mode Photo', dur: '40 s',
       steps: [
-        { before: () => g.reset(), target: '#btnPhoto', title: 'Le mode Photo', text: 'Tout pour préparer une photo du ciel : lumières, alignements, éclipses, étoiles.', gesture: 'tap' },
+        { before: () => { g.reset(); g.menu(true, '#btnPhoto'); }, target: '#btnPhoto', title: 'Le mode Photo', text: 'Dans le menu : tout pour préparer une photo du ciel, avec lumières, alignements, éclipses et étoiles.', wait: 380 },
         { before: () => g.photo('light'), target: '#phTabs button[data-t="light"]', title: 'Lumières', text: 'Les heures dorées et les heures bleues de chaque jour.', wait: 420 },
         { before: () => g.photo('align'), target: '#phTabs button[data-t="align"]', title: 'Alignement', text: 'Les jours où le Soleil ou la Lune se placent juste derrière un monument ou une montagne.', wait: 200 },
         { before: () => g.photo('hz'), target: '#phTabs button[data-t="hz"]', title: 'Horizon', text: 'L’horizon réel (collines, immeubles) s’enregistre avec le téléphone : les heures deviennent exactes.', wait: 200 },
         { before: () => g.photo('sky'), target: '#phTabs button[data-t="sky"]', title: 'Ciel', text: 'Éclipses, étoiles filantes, Voie lactée et constellations. La cloche crée un rappel dans le calendrier.', wait: 200 },
         { before: () => g.photo('tools'), target: '#phTabs button[data-t="tools"]', title: 'Outils', text: 'Cadre d’un objectif ou de jumelles affiché dans le ciel, temps de pose maximal, filé d’étoiles, time-lapse et carte des directions de lever et de coucher.', wait: 300 },
+      ],
+    },
+    {
+      id: 'daylight', ic: 'daylight', title: 'Lumière du jour', dur: '30 s',
+      steps: [
+        { before: () => { g.reset(); g.menu(true, '#btnDayLight'); }, target: '#btnDayLight', title: 'Lumière du jour', text: 'Dans le menu : l’ombre portée, le soleil reçu par un balcon ou un jardin, l’indice UV et la durée du jour.', wait: 380 },
+        { before: () => g.dayLight('shadow'), target: '#dlTabs button[data-t="shadow"]', title: 'Ombre', text: 'Longueur et direction de l’ombre d’une personne, d’un arbre ou d’un immeuble, heure par heure, vue du dessus.', wait: 420 },
+        { before: () => g.dayLight('sun'), target: '#dlTabs button[data-t="sun"]', title: 'Soleil reçu', text: 'Heures de soleil du jour et de chaque mois. Avec l’horizon relevé au téléphone, immeubles et arbres sont pris en compte.', wait: 300 },
+        { before: () => g.dayLight('uv'), target: '#dlTabs button[data-t="uv"]', title: 'Indice UV', text: 'Prévision heure par heure, nuages compris, et protection conseillée.', wait: 300 },
+        { before: () => g.dayLight('len'), target: '#dlTabs button[data-t="len"]', title: 'Durée du jour', text: 'La courbe de l’année et ce que le jour gagne ou perd chaque jour en ce moment.', wait: 300 },
       ],
     },
     {
@@ -220,7 +232,12 @@ export function initGuide(g) {
       // à côté si la cible est haute et étroite (ex. barre d'outils), sinon dessus / dessous
       if (below >= bh + 56) { by = r.bottom + 48; setArrow(arr, r.cx, r.bottom + 4, 0, bx, bw); }
       else if (above >= bh + 56) { by = r.top - 48 - bh; setArrow(arr, r.cx, r.top - 44, 180, bx, bw); }
-      else {
+      else if (r.left >= bw + 28 || vw - r.right >= bw + 28) {
+        // paysage : à côté de la cible, du côté le plus large
+        bx = r.left >= vw - r.right ? r.left - 16 - bw : r.right + 16;
+        by = Math.max(12, Math.min(vh - bh - 12, r.cy - bh / 2));
+        arr.style.opacity = 0;
+      } else {
         // grande cible : la bulle se pose dessus, sans flèche
         by = Math.max(12, Math.min(vh - bh - 12, (below > above ? r.bottom - bh - 16 : r.top + 16)));
         arr.style.opacity = 0;

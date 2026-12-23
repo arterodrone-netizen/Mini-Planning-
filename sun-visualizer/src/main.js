@@ -19,6 +19,10 @@ import { CONST_NAMES } from './skydata.js';
 import { CITIES } from './cities.js';
 import { initSolar } from './solar.js';
 import { skyPlanets } from './planets.js';
+import { loadUltra, ultraReady, freeUltra, purgeUltra } from './ultra.js';
+import { initMoonLabels, moonFeatureInfo } from './moonlabels.js';
+import { initDayLight } from './daylight.js';
+import * as AE from 'astronomy-engine';
 import { initOrientation } from './orient.js';
 import { initWeather, wxClouds, wxEffects, wxText } from './weather.js';
 import { initWxFx } from './wxfx.js';
@@ -53,7 +57,7 @@ const state = {
   view: 'field', stars: true, lines: true, path: true, planets: true, sats: false, wx: false, sunOff: false,
   playing: false, speed: 0,
   clouds: {}, cloudAmt: 0.5,
-  ghost: true, nightPath: true, env: 'auto', cloudQ: 'normal', birds: true, cicadas: true,
+  ghost: true, nightPath: true, env: 'auto', cloudQ: 'normal', birds: true, cicadas: true, moonNames: true,
 };
 
 function nowInPlace() {
@@ -73,7 +77,7 @@ function load() {
       const place = { name: String(s.place.name || 'Lieu'), detail: String(s.place.detail || ''), lat: Math.max(-90, Math.min(90, s.place.lat)), lon: ((s.place.lon + 180) % 360 + 360) % 360 - 180, tz };
       const clouds = {};
       if (s.clouds && typeof s.clouds === 'object' && !Array.isArray(s.clouds)) for (const c of CLOUD_ALL) if (s.clouds[c.id] === true) clouds[c.id] = true;
-      Object.assign(state, { place, view: ['field', 'dome', 'moon'].includes(s.view) ? s.view : 'field', stars: s.stars !== false, lines: s.lines !== false, path: s.path !== false, speed: Number.isInteger(s.speed) && s.speed >= 0 && s.speed < SPEEDS.length ? s.speed : 0, clouds, cloudAmt: Number.isFinite(s.cloudAmt) ? Math.max(0, Math.min(1, s.cloudAmt)) : 0.5, ghost: s.ghost !== false, nightPath: s.nightPath !== false, env: ENV_NAMES[s.env] || s.env === 'auto' ? s.env : s.biomeOn === false ? 'M' : 'auto', planets: s.planets !== false, sats: s.sats === true, wx: s.wx === true, cloudQ: ['eco', 'normal', 'high'].includes(s.cloudQ) ? s.cloudQ : 'normal', birds: s.birds !== false, cicadas: s.cicadas !== false, night: s.night === true, guides: s.guides && typeof s.guides === 'object' ? { grid: s.guides.grid === true, ecl: s.guides.ecl === true, mer: s.guides.mer === true, equ: s.guides.equ === true } : {} });
+      Object.assign(state, { place, view: ['field', 'dome', 'moon'].includes(s.view) ? s.view : 'field', stars: s.stars !== false, lines: s.lines !== false, path: s.path !== false, speed: Number.isInteger(s.speed) && s.speed >= 0 && s.speed < SPEEDS.length ? s.speed : 0, clouds, cloudAmt: Number.isFinite(s.cloudAmt) ? Math.max(0, Math.min(1, s.cloudAmt)) : 0.5, ghost: s.ghost !== false, nightPath: s.nightPath !== false, env: ENV_NAMES[s.env] || s.env === 'auto' ? s.env : s.biomeOn === false ? 'M' : 'auto', planets: s.planets !== false, sats: s.sats === true, wx: s.wx === true, cloudQ: 'normal' /* à chaque ouverture : qualité Normale */, birds: s.birds !== false, cicadas: s.cicadas !== false, night: s.night === true, moonNames: s.moonNames !== false, guides: s.guides && typeof s.guides === 'object' ? { grid: s.guides.grid === true, ecl: s.guides.ecl === true, mer: s.guides.mer === true, equ: s.guides.equ === true } : {} });
     }
   } catch (e) { /* rien */ }
   const n = nowInPlace();
@@ -81,7 +85,7 @@ function load() {
 }
 function save() {
   try {
-    localStorage.setItem(STORE, JSON.stringify({ place: state.place, view: state.view, stars: state.stars, lines: state.lines, path: state.path, speed: state.speed, clouds: state.clouds, cloudAmt: state.cloudAmt, ghost: state.ghost, nightPath: state.nightPath, env: state.env, cloudQ: state.cloudQ, planets: state.planets, sats: !!state.sats, wx: !!state.wx, birds: state.birds, cicadas: state.cicadas, night: !!state.night, guides: state.guides || {} }));
+    localStorage.setItem(STORE, JSON.stringify({ place: state.place, view: state.view, stars: state.stars, lines: state.lines, path: state.path, speed: state.speed, clouds: state.clouds, cloudAmt: state.cloudAmt, ghost: state.ghost, nightPath: state.nightPath, env: state.env, cloudQ: state.cloudQ, planets: state.planets, sats: !!state.sats, wx: !!state.wx, birds: state.birds, cicadas: state.cicadas, night: !!state.night, moonNames: state.moonNames !== false, guides: state.guides || {} }));
   } catch (e) { /* rien */ }
 }
 
@@ -666,6 +670,12 @@ const endPointer = (e) => {
     if (b && b.planet) { pcard.open(b.planet, curUtc()); tapStart = null; return; }
     if (b && b.star) { showDso(starCard(b.star)); tapStart = null; return; }
   }
+  // vue Lune : un toucher sur un nom ouvre sa fiche
+  if (e.type === 'pointerup' && tapStart && pointers.size === 0 && state.view === 'moon' &&
+      Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) < 8 && performance.now() - tapStart.t < 450) {
+    const f = moonNames.hit(e.clientX, e.clientY);
+    if (f) { showMoonFeat(f); tapStart = null; return; }
+  }
   // un simple toucher sur la Lune ouvre la vue Lune
   if (e.type === 'pointerup' && tapStart && pointers.size === 0 && state.view !== 'moon' &&
       Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) < 8 && performance.now() - tapStart.t < 450 && sky.moonMesh.visible) {
@@ -835,9 +845,9 @@ function syncToggles() {
   $('#btnPath').setAttribute('aria-pressed', state.path);
   $('#btnPlanets').setAttribute('aria-pressed', state.planets !== false);
   $('#btnTint').setAttribute('aria-pressed', !!state.moonTint);
+  $('#btnMoonNames').setAttribute('aria-pressed', state.moonNames !== false);
   $('#btnLines').disabled = !state.stars;
   $('#btnSats').setAttribute('aria-pressed', !!state.sats);
-  $('#btnOrient').setAttribute('aria-pressed', !!state.orient);
   $('#btnSunOff').setAttribute('aria-pressed', !!state.sunOff);
   $('#orientSun').setAttribute('aria-pressed', !!state.sunOff);
   $('#btnWx').setAttribute('aria-pressed', !!state.wx);
@@ -1034,10 +1044,13 @@ const orient = initOrientation();
 function applyOrientUI() {
   const act = !!state.orient && state.view === 'field' && !solar.on;
   $('#orientBar').hidden = !act;
+  document.body.classList.toggle('orientbar', !!act);
+  $('#btnOrient').setAttribute('aria-pressed', String(act));
   if (!act && AR) stopAR();
   $('#aim').hidden = !act;
   if (sky.sensorMode !== act) {
     sky.sensorMode = act;
+    sky.resetSensor();
     if (!act) { sky.look.roll = 0; sky.look.pitch = Math.max(-15, Math.min(89, sky.look.pitch)); }
     dirty = true;
   }
@@ -1088,7 +1101,8 @@ function stopOrient() {
 }
 let orientBusy = false;
 $('#btnOrient').onclick = async () => {
-  if (state.orient) { stopOrient(); return; }
+  if (state.orient && sky.sensorMode) { stopOrient(); return; }
+  if (state.orient) { if (solar.on) exitSystem(); if (state.view !== 'field') setView('field'); applyOrientUI(); setMenu(false); return; }
   if (orientBusy) return;
   orientBusy = true;
   const r = await orient.start(); // l'iPhone demande l'autorisation ici (il faut un appui)
@@ -1100,6 +1114,7 @@ $('#btnOrient').onclick = async () => {
   state.orient = true;
   togglePlay(false);
   snapNow();
+  if (solar.on) exitSystem();
   if (state.view !== 'field') setView('field');
   $('#btnOrient').setAttribute('aria-pressed', 'true');
   applyOrientUI();
@@ -1630,6 +1645,42 @@ function showDso(o) {
   el.hidden = false;
   requestAnimationFrame(() => el.classList.add('open'));
 }
+// ---------- Lune : noms des formations ----------
+const moonNames = initMoonLabels({ sky, layer: $('#moonLabels') });
+let moonMap = null;
+function moonCrop(f) {
+  // vignette : la région de la formation, découpée dans la carte de la Lune
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d');
+  const draw = () => {
+    const W = moonMap.naturalWidth, H = moonMap.naturalHeight;
+    const span = Math.max(14, Math.min(60, (f[3] || 120) / 30.3 * 2.6)); // degrés couverts
+    const cx = (0.5 + f[2] / 360) * W, cy = (0.5 - f[1] / 180) * H, sx = span / 360 * W / Math.max(0.25, Math.cos(f[1] * Math.PI / 180)), sy = span / 180 * H;
+    x.fillStyle = '#000'; x.fillRect(0, 0, 128, 128);
+    x.drawImage(moonMap, cx - sx / 2, cy - sy / 2, sx, sy, 0, 0, 128, 128);
+    x.fillStyle = 'rgba(255,159,10,.9)'; x.beginPath(); x.arc(64, 64, 3, 0, 6.29); x.fill();
+  };
+  if (moonMap && moonMap.complete) { draw(); return c.toDataURL('image/jpeg', 0.85); }
+  return 'assets/moon-small.jpg';
+}
+function showMoonFeat(f) {
+  if (!moonMap) { moonMap = new Image(); moonMap.src = 'assets/moon.jpg'; moonMap.onload = () => { if (!$('#dsoCard').hidden && $('#dsoName').textContent === f[0]) $('#dsoImg').src = moonCrop(f); }; }
+  const I = moonFeatureInfo(f, AE, curUtc());
+  $('#dsoImg').src = moonCrop(f);
+  $('#dsoName').textContent = f[0];
+  $('#dsoType').textContent = I.kind + (I.size ? ' · ' + I.size : '') + ' · ' + Math.abs(f[1]).toFixed(0) + '° ' + (f[1] >= 0 ? 'N' : 'S') + ', ' + Math.abs(f[2]).toFixed(0) + '° ' + (f[2] >= 0 ? 'E' : 'O');
+  const how = $('#dsoHow');
+  if (I.best) {
+    const d = I.best;
+    how.textContent = 'Relief le plus marqué : ' + d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', timeZone: state.place.tz });
+    how.className = 'dhow h1';
+  } else { how.textContent = ''; how.className = 'dhow'; }
+  $('#dsoDesc').textContent = I.note;
+  const el = $('#dsoCard');
+  el.hidden = false;
+  requestAnimationFrame(() => el.classList.add('open'));
+}
+$('#btnMoonNames').onclick = () => { state.moonNames = !state.moonNames; moonNames.set(state.moonNames); syncToggles(); save(); dirty = true; };
 function hideDso() { const el = $('#dsoCard'); el.classList.remove('open'); setTimeout(() => { if (!el.classList.contains('open')) el.hidden = true; }, 250); }
 $('#dsoClose').onclick = hideDso;
 canvas.addEventListener('pointerdown', () => { if (!$('#dsoCard').hidden) hideDso(); });
@@ -1708,6 +1759,8 @@ const photo = initPhoto({
   },
 });
 $('#btnPhoto').onclick = () => photo.open();
+const dayLight = initDayLight({ $, state, showSheet, hideSheet, attachSheetDrag, fmtMin, curUtc: () => curUtc(), year: () => YEAR, beforeOpen: () => setMenu(false), openHorizon: () => photo.open('hz') });
+$('#btnDayLight').onclick = () => dayLight.open();
 $('#setConst').onclick = () => { closeSettings(); photo.open('sky', 'const'); };
 
 // ---------- Mode « Observer » : le ciel de nuit, et l'objet montré du doigt ----------
@@ -1890,12 +1943,33 @@ $('#setGhost').onchange = (e) => { state.ghost = e.target.checked; save(); syncM
 $('#setNightPath').onchange = (e) => { state.nightPath = e.target.checked; save(); syncMoreDot(); update(); };
 $('#setBirds').onchange = (e) => { state.birds = e.target.checked; save(); dirty = true; };
 $('#setCicadas').onchange = (e) => { state.cicadas = e.target.checked; save(); cicadas.unlock(); faunaTick(true); };
+let ultraBusy = false;
+function applyQuality(q) {
+  const was = sky.ultra;
+  sky.setQuality(q);
+  if (was && !sky.ultra) { sky._ultraTemperate(false); freeUltra(); }
+  syncSettings(); dirty = true; update();
+}
 $('#cloudQ').onclick = (e) => {
   const q = e.target.closest('button')?.dataset.q;
   if (!q || q === state.cloudQ) return;
-  state.cloudQ = q; save(); sky.setQuality(q); syncSettings(); dirty = true; update();
+  state.cloudQ = q; save();
+  if (q !== 'ultra' || ultraReady()) { applyQuality(q); return; }
+  // Ultra : téléchargement en mémoire seulement (rien n'est gardé après la fermeture)
+  syncSettings();
+  if (ultraBusy) return;
+  ultraBusy = true;
+  const bar = $('#cqBar'); bar.hidden = false; bar.firstElementChild.style.width = '4%';
+  $('#cqSub').textContent = 'Téléchargement des textures et des arbres…';
+  loadUltra(sky.renderer, (k) => { bar.firstElementChild.style.width = Math.round(4 + k * 96) + '%'; $('#cqSub').textContent = 'Téléchargement des textures et des arbres… ' + Math.round(k * 100) + ' %'; })
+    .then(() => { ultraBusy = false; bar.hidden = true; if (state.cloudQ === 'ultra') applyQuality('ultra'); else syncSettings(); })
+    .catch(() => {
+      ultraBusy = false; bar.hidden = true;
+      if (state.cloudQ === 'ultra') { state.cloudQ = 'high'; save(); applyQuality('high'); }
+      toast('Ultra indisponible sans connexion : qualité Haute');
+    });
 };
-const CQ_SUB = { eco: 'Rendu léger : décors simplifiés, sans ombres, 30 images/s, pour ménager la batterie', normal: 'Équilibre entre beauté et batterie', high: 'Décors très détaillés, ombres fines, nuages riches : l’appareil peut chauffer en lecture prolongée' };
+const CQ_SUB = { eco: 'Rendu léger : décors simplifiés, sans ombres, 30 images/s, pour ménager la batterie', normal: 'Équilibre entre beauté et batterie', high: 'Décors très détaillés, ombres fines, nuages riches : l’appareil peut chauffer en lecture prolongée', ultra: 'Sol photographique, arbres détaillés, végétation dense (Tempéré, Sud de la France, Tête de Chien, Plage) : plus de batterie et de mémoire' };
 function syncSettings() {
   $('#cloudQ').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.q === state.cloudQ)));
   $('#cqSub').textContent = CQ_SUB[state.cloudQ];
@@ -2355,7 +2429,8 @@ function renderMoonPage() {
   const ph = [0, 90, 180, 270].map((a) => [findPhase(t0, a, 1), a]).sort((x, y) => x[0] - y[0]);
   $('#tlPhases').innerHTML = ph.map(([t, a], i) => {
     const dd = moonHorizontal(t, state.place.lat, state.place.lon).dist;
-    let sub = `dans ${Math.max(0, Math.round((t - t0) / 86400000))} jours`;
+    const hh = (t - t0) / 3600000, nd = Math.round(hh / 24);
+    let sub = hh < 20 ? (hh < 1.5 ? 'dans moins de 2 h' : 'dans ' + Math.round(hh) + ' h') : nd === 1 ? 'dans 1 jour' : `dans ${nd} jours`;
     if (a === 180 && dd < 362000) sub += ' · Super Lune';
     else if (a === 180 && dd > 405000) sub += ' · Micro Lune';
     return prow(moonPhaseSVG(a), names[a], sub, fmtUtcDate(t), i === 0);
@@ -2734,6 +2809,8 @@ function resize() {
   const side = SIDE.matches && !document.body.classList.contains('passmode') && !document.body.classList.contains('obsmode');
   document.body.classList.toggle('side', SIDE.matches);
   sky.leftInset = side && !document.body.classList.contains('sidemini') ? $('.panel').getBoundingClientRect().right + 6 : 0;
+  // iPhone en paysage : le panneau occupe la droite ; la vue Lune se centre à gauche
+  sky.rightInset = !portrait && !SIDE.matches && innerHeight <= 500 ? Math.max(0, innerWidth - $('.panel').getBoundingClientRect().left + 6) : 0;
   if (SIDE.matches) $('#grab').setAttribute('aria-label', document.body.classList.contains('sidemini') ? 'Agrandir le panneau' : 'Réduire le panneau');
   if (PM) {
     // mode passage : seules l'étiquette du haut et les commandes du bas occupent l'écran
@@ -2856,15 +2933,7 @@ function frame(now) {
   stepTween(now);
   pmFrameStep(dt);
   obsStep(now);
-  if (sky.sensorMode) {
-    const r = orient.read();
-    if (r) {
-      const L = sky.look, alt = Math.max(-85, Math.min(88, r.alt));
-      if (Math.abs(((r.az - L.yaw + 540) % 360) - 180) > 0.05 || Math.abs(alt - L.pitch) > 0.05 || Math.abs(r.roll - (L.roll || 0)) > 0.05) {
-        L.yaw = r.az; L.pitch = alt; L.roll = r.roll; dirty = true;
-      }
-    }
-  }
+  if (sky.sensorMode && orient.ready && sky.stepSensor(orient.basis(), dt)) dirty = true;
   if (state.playing) {
     if (state.view === 'moon') {
       // le cycle défile : ×1 ≈ une demi-journée par seconde
@@ -2887,6 +2956,7 @@ function frame(now) {
     if (cur) deep.frame(state.view, sky.look.fov, cur.lst, state.place.lat, cur.lim);
     sky.render(now / 1000);
     placeLabels();
+    moonNames.update();
     dirty = false;
   }
   photo.frame(now);
@@ -2901,11 +2971,13 @@ const warmAt = performance.now() + 1200;
 
 // ---------- Démarrage ----------
 fillIcons();
+purgeUltra(); // aucun reste du mode Ultra d’une session précédente
 load();
 syncCloudBtn();
 syncToggles();
 syncGuides();
 setNight(state.night);
+moonNames.set(state.moonNames !== false);
 syncSpeed();
 sky.setQuality(state.cloudQ);
 applyBiome();
@@ -2937,7 +3009,7 @@ function guideTween(fn, ms) {
 const guide = initGuide({
   toast: (t) => toast(t),
   prepare() {
-    setMenu(false); closeSettings(); closeDeep(); closePasses(); photo.close();
+    setMenu(false); closeSettings(); closeDeep(); closePasses(); photo.close(); dayLight.close();
     if (photo.aiming) photo.endAim();
     togglePlay(false);
   },
@@ -2945,7 +3017,7 @@ const guide = initGuide({
     return { view: state.view, y: YEAR, m: state.month, d: state.day, min: state.minutes, look: { ...sky.look }, orbit: { ...sky.orbit }, tint: state.moonTint, place: state.place };
   },
   closeAll() {
-    setMenu(false); closeSettings(); closeDeep(); closePasses(); photo.close();
+    setMenu(false); closeSettings(); closeDeep(); closePasses(); photo.close(); dayLight.close();
     pcard.close(); closeGuides(); hideDso(); applyOrientUI();
     if (solar.on) exitSystem();
     if (tide.on) tide.exit();
@@ -3008,6 +3080,7 @@ const guide = initGuide({
   },
   system(on) { if (on && !solar.on) enterSystem(); if (!on && solar.on) exitSystem(); },
   photo(tab) { photo.open(tab); },
+  dayLight(tab) { dayLight.open(tab); },
   passes(on) { if (on) openPasses(); else closePasses(); },
   tideDemo() { return tide.demoPan(); },
   tides(on) {
@@ -3022,7 +3095,7 @@ const guide = initGuide({
 $('#btnGuide').onclick = () => { setMenu(false); guide.open(); };
 $('#setGuide').onclick = () => { closeSettings(); guide.open(); };
 
-window.__sv = { pcard, skyHit, startAR, stopAR, applyOrientUI, guide, tide, deep, hub, openDeep, photo, jumpTo, solar, state, sky, birds, cicadas, faunaTick, update, setView, setDate, recomputeDay, lookAtSun, lookAtMoon, choosePlace, get cur() { return cur; }, get moonDay() { return moonDay; }, get lun() { return lun; } };
+window.__sv = { dayLight, applyBiome: () => applyBiome(), pcard, skyHit, startAR, stopAR, applyOrientUI, guide, tide, deep, hub, openDeep, photo, jumpTo, solar, state, sky, birds, cicadas, faunaTick, update, setView, setDate, recomputeDay, lookAtSun, lookAtMoon, choosePlace, get cur() { return cur; }, get moonDay() { return moonDay; }, get lun() { return lun; } };
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});

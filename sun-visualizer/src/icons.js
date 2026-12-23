@@ -63,6 +63,8 @@ export const ICONS = {
   // passages : satellite et arc
   pass: svg(`<path d="M3 19C5 10 9 6.5 12 6.5S19 10 21 19" stroke-dasharray="2 2.6" stroke-opacity=".7"/><circle cx="16.3" cy="9" r="2.1" fill="${GOLD}" stroke="none"/><path d="M2.5 19.5h19" stroke-opacity=".5"/>`),
   // appareil photo : objectif doré
+  moonNames: svg(`<circle cx="10" cy="12" r="7.5"/><circle cx="7.5" cy="10" r="1.4"/><circle cx="11.5" cy="14.5" r="1"/><path d="M15.5 6.5h6M17.5 10h4"/>`),
+  daylight: svg(`<circle cx="8" cy="7" r="3.2"/><path d="M8 1.2v1.3M2.2 7h1.3M3.9 2.9l.9.9M12.1 2.9l-.9.9"/><path d="M14 21V11"/><path d="M14 21l7-4.5" stroke-dasharray="0.1 2.6"/>`),
   camera: svg(`<path d="M4 8.2h3.2l1.6-2.4h6.4l1.6 2.4H20a1.5 1.5 0 0 1 1.5 1.5v8.6a1.5 1.5 0 0 1-1.5 1.5H4a1.5 1.5 0 0 1-1.5-1.5V9.7A1.5 1.5 0 0 1 4 8.2z"/><circle cx="12" cy="13.6" r="3.6"/><circle cx="12" cy="13.6" r="1.6" fill="${GOLD}" stroke="none"/>`),
   bell: svg(`<path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 1.8H5z"/><path d="M10.2 20.5a2 2 0 0 0 3.6 0" stroke="${GOLD}"/>`),
   target: svg(`<circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2" fill="${GOLD}" stroke="none"/><path d="M12 1.8v4M12 18.2v4M1.8 12h4M18.2 12h4"/>`),

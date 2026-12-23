@@ -91,6 +91,7 @@ export function acesSRGB(rgb, exposure) {
 const postFrag = /* glsl */ `
 varying vec2 vUv;
 uniform sampler2D tex;
+uniform vec2 uvS;
 uniform float La;
 uniform float invExposure;
 uniform vec3 bgTop;
@@ -120,7 +121,7 @@ float hash12(vec2 p) {
   return fract((p3.x + p3.y) * p3.z);
 }
 void main() {
-  vec4 t = texture2D(tex, vUv);
+  vec4 t = texture2D(tex, vUv * uvS);
   vec3 c = max(t.rgb, 0.0);
   float Y = dot(c, vec3(0.2126, 0.7152, 0.0722));
   float L = sqrt(max(Y * invExposure * CD, 1e-7) * max(La, 1e-7));
@@ -467,7 +468,7 @@ export class SkyScene {
   static CLOUD_LEVELS = [0.34, 0.42, 0.5, 0.56, 0.6];
   constructor(canvas) {
     this.canvas = canvas;
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true, powerPreference: 'high-performance' }); // le lissage se fait dans l'image intermédiaire
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.toneMapping = THREE.NoToneMapping;
     renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
@@ -1967,7 +1968,7 @@ export class SkyScene {
     this.setCloudQuality(q);
     const dpr = window.devicePixelRatio || 1;
     this.renderer.setPixelRatio(q === 'eco' ? Math.min(dpr, 1) : Math.min(dpr, ultra ? 2.6 : 2));
-    const samples = q === 'eco' ? 0 : 4;
+    const samples = q === 'eco' ? 0 : q === 'high' ? 4 : 2;
     if (this.rt.samples !== samples) { this.rt.samples = samples; this.rt.dispose(); }
     this._sizeKey = null;
     if (this.canvas.clientWidth) this.resize(this.canvas.clientWidth, this.canvas.clientHeight);
@@ -2503,6 +2504,7 @@ export class SkyScene {
     this.postMat = new THREE.ShaderMaterial({
       uniforms: {
         tex: { value: this.rt.texture },
+        uvS: { value: new THREE.Vector2(1, 1) },
         La: { value: 1000 },
         invExposure: { value: 0.1 },
         bgTop: { value: new THREE.Vector3(0.16, 0.19, 0.36) },
@@ -2620,7 +2622,8 @@ export class SkyScene {
         main: new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }),
         half: mk(half), byte: mk({ type: THREE.UnsignedByteType, format: THREE.RGBAFormat }),
       };
-      const scenePass = (dome, cast) => () => {
+      // état de la scène pour une variante (Champ / Dôme, avec ou sans ombres), puis retour à l'état réel
+      const withState = (dome, cast, fn) => {
         const sv = { fog: this.scene.fog, side: this.skyMat.side, tr: this.skyMat.transparent, cast: this.sunLight.castShadow, vis: [] };
         this.scene.traverse((o) => { if (!o.visible) { sv.vis.push(o); o.visible = true; } });
         this.scene.fog = dome ? null : this.fog;
@@ -2629,17 +2632,24 @@ export class SkyScene {
         this.sunLight.castShadow = cast;
         if (cast) r.shadowMap.needsUpdate = true;
         r.setRenderTarget(T.main);
-        r.compile(this.scene, this.camera); // tout, même hors du champ de la caméra
-        r.render(this.scene, this.camera);
+        fn();
         sv.vis.forEach((o) => (o.visible = false));
         this.scene.fog = sv.fog; this.skyMat.side = sv.side; this.skyMat.transparent = sv.tr; this.sunLight.castShadow = sv.cast;
         this.skyMat.needsUpdate = true;
         this.shadowDirty = true;
       };
+      // 1) compilation en parallèle (sans bloquer l'écran quand le navigateur le permet), 2) premier rendu
+      const scenePass = (dome, cast) => [
+        () => withState(dome, cast, () => {
+          if (r.compileAsync) this._warmWait = r.compileAsync(this.scene, this.camera).catch(() => {}).then(() => { this._warmWait = null; });
+          else r.compile(this.scene, this.camera);
+        }),
+        () => withState(dome, cast, () => r.render(this.scene, this.camera)),
+      ];
       const quad = (sc, rt, before, after) => () => { before && before(); r.setRenderTarget(rt); const ac = r.autoClear; r.autoClear = !after; r.render(sc, this.lutCam); r.autoClear = ac; after && after(); };
       const cm = this.cloudMat;
       this._warmQ = [
-        scenePass(false, true), scenePass(false, false), scenePass(true, true), scenePass(true, false),
+        ...scenePass(false, true), ...scenePass(false, false), ...scenePass(true, true), ...scenePass(true, false),
         quad(this.cloudScene, T.half, () => (cm.blending = THREE.NoBlending)),
         quad(this.cloudScene, T.byte, () => { cm.uniforms.shMode.value = 1; }, null),
         () => { cm.uniforms.shMode.value = 0; },
@@ -2650,6 +2660,7 @@ export class SkyScene {
       ];
       this._warmQ = this._warmQ.map((f) => () => { const prev = r.getRenderTarget(); f(); r.setRenderTarget(prev); });
     }
+    if (this._warmWait) return false; // compilation en cours en arrière-plan
     const f = this._warmQ.shift();
     if (f) f();
     if (!this._warmQ.length) {
@@ -2730,7 +2741,10 @@ export class SkyScene {
     q.frustumCulled = false;
     sc.add(q);
     const prev = r.getRenderTarget();
-    // 1) histogramme sur quelques tranches
+    // 1) histogramme sur quelques tranches (mémorisé : la lecture depuis la carte graphique bloque l'écran)
+    let cdfs = null;
+    try { const c = JSON.parse(localStorage.getItem('sunvisualizer:cdf1') || 'null'); if (Array.isArray(c) && c.length === 4 && c.every((a) => a.length === 33)) cdfs = c; } catch (e) {}
+    if (!cdfs) {
     const S = 64;
     const test = new THREE.WebGLRenderTarget(S, S, { type: THREE.UnsignedByteType, depthBuffer: false });
     const hist = [0, 1, 2, 3].map(() => new Float64Array(256));
@@ -2743,7 +2757,7 @@ export class SkyScene {
       for (let i = 0; i < S * S; i++) for (let c = 0; c < 4; c++) hist[c][buf[i * 4 + c]]++;
     }
     test.dispose();
-    const cdfs = hist.map((h) => {
+    cdfs = hist.map((h) => {
       const tot = h.reduce((a, b) => a + b, 0);
       const cum = new Float64Array(256);
       let acc = 0;
@@ -2753,6 +2767,8 @@ export class SkyScene {
       out[0] = 0;
       return out;
     });
+    try { localStorage.setItem('sunvisualizer:cdf1', JSON.stringify(cdfs.map((a) => a.map((v) => Math.round(v * 1e5) / 1e5)))); } catch (e) {}
+    }
     ['cdfR', 'cdfG', 'cdfB', 'cdfA'].forEach((n, i) => { mat.uniforms[n].value = cdfs[i]; });
     mat.uniforms.useCdf.value = 1;
     // 2) les tranches de la texture 3D
@@ -3136,7 +3152,7 @@ export class SkyScene {
     this.trees.children.forEach((t) => t.scale.setScalar(t.userData.base * (dome ? t.userData.domeK || 2.2 : 1)));
     this.cshU.domeClip.value = dome ? R * 1.002 : 0; // en vue Dôme, rien ne dépasse du disque
     this._syncSea();
-    this.starUniforms.pxScale.value = this.renderer.getPixelRatio() * (dome ? 0.8 : 1);
+    this._pxSync();
   }
 
   resize(w, h) {
@@ -3149,9 +3165,7 @@ export class SkyScene {
     this.rt.setSize(Math.max(1, Math.round(w * pr)), Math.max(1, Math.round(h * pr)));
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    this.starUniforms.pxScale.value = this.renderer.getPixelRatio() * (this.view === 'dome' ? 0.8 : 1);
-    this.hourDots.material.size = 7 * this.renderer.getPixelRatio() / 2 + 3;
-    this.satPx.value = this.renderer.getPixelRatio() * (this.view === 'dome' ? 0.8 : 1);
+    this._pxSync();
   }
 
   _zoomBoost() {
@@ -3528,8 +3542,25 @@ export class SkyScene {
     }
   }
 
+  // tailles en pixels (étoiles, satellites, points des heures) selon la résolution réellement rendue
+  _pxSync() {
+    const pr = this.renderer.getPixelRatio() * (this._rs || 1), dome = this.view === 'dome';
+    this.starUniforms.pxScale.value = pr * (dome ? 0.8 : 1);
+    if (this.hourDots) this.hourDots.material.size = 7 * pr / 2 + 3;
+    if (this.satPx) this.satPx.value = pr * (dome ? 0.8 : 1);
+  }
+  // résolution adaptative : un peu moins de points pendant un mouvement, pleine netteté à l'arrêt
+  setMotion(on) {
+    const pr = this.renderer.getPixelRatio();
+    const s = on && pr >= 1.5 ? (this.ultra ? 0.62 : 0.7) : 1;
+    if (s === this.resScale) return false;
+    this.resScale = s;
+    return true;
+  }
   render(t) {
     this.starUniforms.time.value = t;
+    const rs = this.resScale || 1;
+    if (rs !== this._rs) { this._rs = rs; this._pxSync(); }
     this.seaU.time.value = t % 1000;
     if (this._spin) for (const s of this._spin) s.rotation.z = -t * 1.1 + s.userData.ph;
     if (this._beams) for (const b of this._beams) b.rotation.y = t * (b.userData.w || 0.8);
@@ -3548,6 +3579,13 @@ export class SkyScene {
       this._shT = now;
       this.shadowDirty = false;
     }
+    // seule une partie de l'image intermédiaire est dessinée pendant un mouvement (moins de pixels à calculer)
+    const vw = Math.max(1, Math.round(this.rt.width * rs)), vh = Math.max(1, Math.round(this.rt.height * rs));
+    this.rt.viewport.set(0, 0, vw, vh);
+    this.rt.scissor.set(0, 0, vw, vh);
+    this.rt.scissorTest = rs < 1;
+    this.postMat.uniforms.uvS.value.set(vw / this.rt.width, vh / this.rt.height);
+    this.cloudU.cloudInv.value.set(1 / vw, 1 / vh);
     r.setRenderTarget(this.rt);
     r.render(this.scene, this.camera);
     r.setRenderTarget(null);

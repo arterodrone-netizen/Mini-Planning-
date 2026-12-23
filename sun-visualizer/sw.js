@@ -1,6 +1,6 @@
 // Sun Visualizer : fonctionne aussi sans connexion (sauf la recherche de villes en ligne)
-const CACHE = 'sunvisualizer-v40';
-const FILES = ['./', './index.html', './app.js?v=40', './assets/moon.jpg', './assets/moon-small.jpg', './assets/sky/stars8.bin', './manifest.webmanifest', './icons/icon.svg', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png', ...['M', 'D', 'S', 'T', 'B', 'N', 'P', 'ALP', 'PLG', 'PRV', 'TDC', 'NRD', 'PAR', 'BZH', 'CNY'].map((k) => './assets/env/' + k + '.jpg'), ...['near', 'mid', 'far'].map((k) => './assets/tdc/' + k + '.png'), ...['sun', 'mercury', 'venus', 'earth', 'mars', 'ceres', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto'].map((k) => './assets/planets/' + k + '.jpg'), './assets/planets/saturn_ring.png'];
+const CACHE = 'sunvisualizer-v41';
+const FILES = ['./', './index.html', './app.js?v=41', './assets/moon.jpg', './assets/moon-small.jpg', './assets/sky/stars8.bin', './manifest.webmanifest', './icons/icon.svg', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png', ...['M', 'D', 'S', 'T', 'B', 'N', 'P', 'ALP', 'PLG', 'PRV', 'TDC', 'NRD', 'PAR', 'BZH', 'CNY'].map((k) => './assets/env/' + k + '.jpg'), ...['near', 'mid', 'far'].map((k) => './assets/tdc/' + k + '.png'), ...['sun', 'mercury', 'venus', 'earth', 'mars', 'ceres', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto'].map((k) => './assets/planets/' + k + '.jpg'), './assets/planets/saturn_ring.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)));
   self.skipWaiting();

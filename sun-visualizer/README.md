@@ -50,6 +50,13 @@ supposé parfaitement dégagé : pas de nuages ni de pollution.
 - Flèches de date : la date et le ciel suivent immédiatement ; le calcul complet de la journée attend la fin des appuis. Décalages horaires mémorisés (Intl est lent sur Safari).
 - Nuages : recalculés seulement si le ciel change vraiment ; l'affinage à l'arrêt attend qu'on ne touche plus l'écran et se fait par petites images (1/9 ou 1/16 des points) recopiées dans l'image finale, au lieu d'un motif en damier qui coûtait une image entière à chaque passe ; calcul léger pendant le mouvement.
 
+## Version 41 (fluidité)
+
+- **Résolution adaptative** : pendant un glissement, un zoom, la lecture du temps ou le suivi réaliste, l'image est calculée avec un peu moins de points, puis retrouve toute sa netteté dès que le mouvement s'arrête.
+- **Rendu allégé** : lissage des bords fait une seule fois (et en ×2 en qualité Normale, ×4 en Haute et Ultra), au lieu d'un second lissage inutile.
+- **Batterie** : la nuit, le scintillement des étoiles est redessiné 15 fois par seconde au repos (30 en mouvement) ; plus aucune animation n'est calculée derrière une fenêtre qui couvre le ciel sur iPhone.
+- **Démarrage plus doux** : la préparation des effets 3D se fait en arrière-plan quand l'appareil le permet, et un calcul des nuages est mémorisé pour ne plus être refait à chaque ouverture.
+
 ## Version 40 (Lumière du jour)
 
 - **Lumière du jour** (menu) : quatre onglets.

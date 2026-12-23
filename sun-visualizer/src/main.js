@@ -2903,6 +2903,7 @@ const drawer = initDrawer($('.panel'), $('#grab'), $('#panelMain'), $('#more'), 
 
 let lastT = performance.now();
 let renderPauseUntil = 0;
+let lastMove = -1e9, lastSig = null, movedLast = false, frameMs = 16;
 let lastRender = 0;
 for (const ev of ['pointerdown', 'pointermove', 'keydown', 'wheel']) document.addEventListener(ev, (e) => { if (ev !== 'pointermove' || e.buttons || e.pointerType === 'touch') sky.lastInput = performance.now(); }, { capture: true, passive: true });
 // ---------- Oiseaux et cigales ----------
@@ -2945,16 +2946,27 @@ function frame(now) {
   if (needUpdate) { needUpdate = false; update(); }
   if (sky.needsFrame) { sky.needsFrame = false; dirty = true; }
   faunaTick(false);
-  if (birds.step(dt, sky.look.yaw, SEA_ENVS.includes(envKey()) && envKey() !== 'CNY' && envKey() !== 'ALP', sky.camera.position) && now - lastRender > 32) dirty = true;
-  // étoiles visibles : le scintillement demande de redessiner, mais 30 images/s suffisent (économie de batterie)
-  const starsShowing = state.stars && cur && cur.lim > -1 && state.view !== 'moon' && now - lastRender > 32;
-  const animShowing = sky.animating && now - lastRender > 66;
+  // une fenêtre couvre presque tout le ciel (iPhone) : pas d'animation continue derrière
+  const covered = innerWidth < 700 && document.querySelector('.sheetwrap.open') !== null;
+  if (!covered && birds.step(dt, sky.look.yaw, SEA_ENVS.includes(envKey()) && envKey() !== 'CNY' && envKey() !== 'ALP', sky.camera.position) && now - lastRender > 32) dirty = true;
+  // mouvement en cours (glisser, zoomer, lecture, suivi) : résolution un peu réduite, pleine netteté à l'arrêt
+  const moving = movedLast || now - lastMove < Math.max(250, 3 * frameMs); // fenêtre plus longue si l'appareil peine
+  if (sky.setMotion(moving)) dirty = true;
+  // étoiles visibles : le scintillement demande de redessiner ; au repos 15 images/s suffisent (batterie)
+  const starsShowing = !covered && state.stars && cur && cur.lim > -1 && state.view !== 'moon' && now - lastRender > (moving ? 32 : 66);
+  const animShowing = !covered && sky.animating && now - lastRender > 66;
   // qualité Économie : jamais plus de 30 images/s
   const capOk = state.cloudQ !== 'eco' || now - lastRender > 31;
   if (capOk && (dirty || starsShowing || animShowing || sky.resky || sky.probePending || sky.refineReady()) && now >= renderPauseUntil) {
+    frameMs += (Math.min(400, now - lastRender) - frameMs) * 0.1;
     lastRender = now;
     if (cur) deep.frame(state.view, sky.look.fov, cur.lst, state.place.lat, cur.lim);
     sky.render(now / 1000);
+    // la caméra ou l'heure a changé depuis l'image précédente : c'est un mouvement
+    const cq = sky.camera.quaternion, cp = sky.camera.position, sig = [cq.x, cq.y, cq.z, cq.w, cp.x, cp.y, cp.z, sky.camera.fov, state.minutes];
+    movedLast = !!lastSig && sig.some((v, i) => Math.abs(v - lastSig[i]) > 1e-4);
+    if (movedLast) lastMove = now;
+    lastSig = sig;
     placeLabels();
     moonNames.update();
     dirty = false;
@@ -2995,6 +3007,13 @@ if (state.sats) loadSats();
 setInterval(() => { if (state.wx && !document.hidden) loadWeather(); }, 20 * 60000);
 defaultOrbit();
 document.body.classList.add('ready');
+// premier affichage : les shaders se compilent en parallèle (l'écran ne se fige pas), 2,5 s d'attente au plus
+if (sky.renderer.compileAsync) {
+  renderPauseUntil = Infinity;
+  const go = () => { if (renderPauseUntil === Infinity) { renderPauseUntil = 0; dirty = true; } };
+  Promise.all([sky.renderer.compileAsync(sky.scene, sky.camera), sky.renderer.compileAsync(sky.postScene, sky.lutCam)]).then(go, go);
+  setTimeout(go, 2500);
+}
 requestAnimationFrame(frame);
 
 // accès pour les tests

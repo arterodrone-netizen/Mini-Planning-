@@ -1,5 +1,5 @@
 """Récupère les flux RSS/Atom et écrit news.json (bibliothèque standard uniquement)."""
-import html, json, os, re, sys, time, unicodedata, urllib.request
+import html, json, os, re, sys, time, unicodedata, urllib.error, urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
@@ -110,8 +110,9 @@ def merge(items, now):
 
 
 def main():
-    items, ok = [], 0
-    for source in json.loads((ROOT / "sources.json").read_text("utf-8")):
+    items, ok, retried = [], 0, set()
+    queue = json.loads((ROOT / "sources.json").read_text("utf-8"))
+    for source in queue:
         try:
             if "news.google.com" in source["url"]:
                 time.sleep(2)  # évite le blocage pour requêtes trop rapprochées
@@ -121,6 +122,11 @@ def main():
             ok += bool(found)
             items += found
             print(f"{'OK  ' if found else 'VIDE'} {source['url']} : {len(found)} articles")
+        except urllib.error.HTTPError as e:
+            print(f"::warning::{source['url']} : {e}")
+            if e.code == 429 and source["url"] not in retried:  # trop de requêtes : second essai à la fin
+                retried.add(source["url"])
+                queue.append(source)
         except Exception as e:  # un flux en panne ne doit pas bloquer les autres
             print(f"::warning::{source['url']} : {e}")
     if site := os.environ.get("SITE_URL", "").rstrip("/"):

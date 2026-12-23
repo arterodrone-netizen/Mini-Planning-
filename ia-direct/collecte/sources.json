@@ -1,0 +1,15 @@
+[
+  {"name": "Google Actualités", "lang": "fr", "disc": "societe", "url": "https://news.google.com/rss/search?q=%22intelligence+artificielle%22+when:7d&hl=fr&gl=FR&ceid=FR:fr"},
+  {"name": "Google Actualités", "lang": "fr", "disc": "modeles", "url": "https://news.google.com/rss/search?q=(ChatGPT+OR+OpenAI+OR+Anthropic+OR+%22Mistral+AI%22+OR+%22Google+Gemini%22)+when:7d&hl=fr&gl=FR&ceid=FR:fr"},
+  {"name": "Google Actualités", "lang": "fr", "disc": "images", "url": "https://news.google.com/rss/search?q=(deepfake+OR+Midjourney+OR+%22g%C3%A9n%C3%A9r%C3%A9e+par+IA%22+OR+%22vid%C3%A9o+IA%22+OR+%22musique+IA%22)+when:7d&hl=fr&gl=FR&ceid=FR:fr"},
+  {"name": "Google Actualités", "lang": "fr", "disc": "robots", "url": "https://news.google.com/rss/search?q=(%22robot+humano%C3%AFde%22+OR+%22robots+humano%C3%AFdes%22+OR+robotaxi)+when:7d&hl=fr&gl=FR&ceid=FR:fr"},
+  {"name": "Google Actualités", "lang": "fr", "disc": "science", "url": "https://news.google.com/rss/search?q=%22intelligence+artificielle%22+(chercheurs+OR+%C3%A9tude+OR+m%C3%A9decine)+when:7d&hl=fr&gl=FR&ceid=FR:fr"},
+  {"name": "Google Actualités", "lang": "fr", "disc": "business", "url": "https://news.google.com/rss/search?q=IA+(Nvidia+OR+%22lev%C3%A9e+de+fonds%22+OR+start-up+OR+%22data+center%22)+when:7d&hl=fr&gl=FR&ceid=FR:fr"},
+  {"name": "Le Monde", "lang": "fr", "disc": "societe", "url": "https://www.lemonde.fr/intelligence-artificielle/rss_full.xml"},
+  {"name": "ActuIA", "lang": "fr", "disc": "business", "url": "https://www.actuia.com/feed/"},
+  {"name": "OpenAI", "lang": "en", "disc": "modeles", "url": "https://openai.com/news/rss.xml"},
+  {"name": "Google DeepMind", "lang": "en", "disc": "modeles", "url": "https://deepmind.google/blog/rss.xml"},
+  {"name": "Hugging Face", "lang": "en", "disc": "science", "url": "https://huggingface.co/blog/feed.xml"},
+  {"name": "MIT Technology Review", "lang": "en", "disc": "science", "url": "https://www.technologyreview.com/topic/artificial-intelligence/feed"},
+  {"name": "TechCrunch", "lang": "en", "disc": "business", "url": "https://techcrunch.com/category/artificial-intelligence/feed/"}
+]

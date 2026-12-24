@@ -5,10 +5,10 @@
   "lang": "fr",
   "start_url": "./",
   "scope": "./",
-  "display": "standalone",
+  "display": "fullscreen",
   "orientation": "landscape",
   "background_color": "#f9cfae",
-  "theme_color": "#f9cfae",
+  "theme_color": "#000000",
   "icons": [
     {
       "src": "icons/icon-192.png?v=2",

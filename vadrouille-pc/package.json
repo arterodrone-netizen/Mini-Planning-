@@ -1,0 +1,41 @@
+{
+  "name": "vadrouille",
+  "productName": "Vadrouille",
+  "version": "1.0.0",
+  "description": "Vadrouille, balade en monde ouvert",
+  "author": "Vadrouille",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "fabrique": "node fabrique.js",
+    "jouer": "electron .",
+    "installateur": "node fabrique.js && electron-builder --win nsis --x64 --publish never"
+  },
+  "devDependencies": {
+    "@fontsource-variable/jost": "^5.0.0",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.vadrouille.pc",
+    "copyright": "Vadrouille",
+    "files": ["main.js", "pont.js", "app/**", "build/icon.png", "package.json"],
+    "directories": {"output": "sortie", "buildResources": "build"},
+    "electronLanguages": ["fr", "en-US"],
+    "compression": "maximum",
+    "publish": null,
+    "win": {"target": [{"target": "nsis", "arch": ["x64"]}], "icon": "build/icon.ico"},
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "Vadrouille",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "installerLanguages": ["fr_FR"],
+      "language": "1036",
+      "artifactName": "Vadrouille-Installation-${version}.${ext}"
+    }
+  }
+}

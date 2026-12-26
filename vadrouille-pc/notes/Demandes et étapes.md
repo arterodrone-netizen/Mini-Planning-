@@ -31,7 +31,7 @@ Demande : agrandir l'île de 80 % vers le milieu, ajouter une presqu'île à dro
 - [x] Forme naturelle de l'île, validée : côtes irrégulières, larges caps, presqu'île à l'est
 - [x] Île agrandie : Normandie, Val de Loire, Auvergne, Périgord, gorges du Verdon
 - [x] 21 villages, 9 lieux à visiter, 10 gares, 3 lignes de bus
-- [ ] Presqu'île corse : calanques roses, tours génoises, citadelle, petit train
+- [x] Presqu'île corse : calanques roses, tours génoises, citadelle, 3 villages, port, chapelle, bergerie, plage, petit train, bus 14 (1.3.0)
 - [ ] Ville de Saint-Marlo : remparts, port, forts, plage
 
 ## Étape 3 : conduite (attend un feu vert)

@@ -1,5 +1,5 @@
 /* ---------- Les lieux du pays du milieu ---------- */
-const lieuxV=()=>{const NP=(id,n,d,x,z,r=48)=>PL.push({id,n,d,u:1,x:round(x),z:round(z),f:0,r,y:H(x,z)}),rn=rng(7312),
+const LX9={},lieuxV=()=>{const NP=(id,n,d,x,z,r=48)=>PL.push({id,n,d,u:1,x:round(x),z:round(z),f:0,r,y:H(x,z)}),rn=rng(7312),
  // un terrain, son repère et de quoi bâtir dessus
  sit=(X,Z,w,d,dh,ry,R=420,bas=0)=>{Z=WZ(X,Z);let b=null;for(let t=0;t<1400;t++){const a=t*2.4,q=R*(t/1400)**.5,x=X+cos(a)*q,z=Z+sin(a)*q,k=siteOk(x,z,w,d,ry,dh);if(k&&k[0]>bas&&(!b||k[1]-k[0]+q*.012<b.v))b={x,z,v:k[1]-k[0]+q*.012,y:lerp(k[0],k[1],.6)}}if(!b){console.warn('sans place',X,Z);return null}
   const {x,z,y}=b;plat(x,z,w-10,d-10,ry,y,9);const V=new VB,L=LRP(V,x,y,z,ry),S={x,z,y,ry,V,L,w,d,
@@ -17,7 +17,7 @@ const lieuxV=()=>{const NP=(id,n,d,x,z,r=48)=>PL.push({id,n,d,u:1,x:round(x),z:r
   for(let i=0;i<n;i++){const u=i*l/n,v=(i+1)*l/n,b0=bt(u),b1=bt(v),t0=tp(u),t1=tp(v),m=max(2,round((max(t0,t1)-min(b0,b1))/4.5));for(const s of[-1,1]){for(let j=0;j<m;j++){const y=(b,t,k)=>lerp(b,t,k/m),k=j%3===2?ks[1]:hsh(i*.7,j)<.25?ks[2]:ks[0];qN(V,g(u,s,y(b0,t0,j)),g(v,s,y(b1,t1,j)),g(v,s,y(b1,t1,j+1)),g(u,s,y(b0,t0,j+1)),[uz*s,.12,-ux*s],k)}}
    qN(V,g(u,-1,t0),g(v,-1,t1),g(v,1,t1),g(u,1,t0),[0,1,0],top);qN(V,g(u,-1,b0),g(v,-1,b1),g(v,1,b1),g(u,1,b0),(q=>[ux*(b1-b0)/q,(u-v)/q,uz*(b1-b0)/q])(hypot(b1-b0,v-u)),ks[1]);if(b0<0){const c=x+ux*(u+2),d=z+uz*(u+2);obox(c,d,ep*1.15,4.4,ry,t0)}}
   for(const [u,s] of[[l,1],[0,-1]]){const m=6;for(let j=0;j<m;j++){const a=lerp(bt(u),tp(u),j/m),b=lerp(bt(u),tp(u),(j+1)/m);qN(V,g(u,-1,a),g(u,1,a),g(u,1,b),g(u,-1,b),[ux*s,0,uz*s],ks[j%3===2?1:0])}}V.mesh(3200)},
- aiguille=(x,z,r,h,ks)=>{const V=new VB,p=[],c=[];for(let i=0;i<=9;i++){const t=i/9;p.push([max(.3,r*(1-t**1.5)*(.9+.2*hsh(i,r))+(i%2?.5:0)),t*h]);c.push(ks[i%3===2?1:0])}V.re(x,-3,z,p,c,9);V.mesh(3200);solid(x,z,r)};
+ aiguille=(x,z,r,h,ks)=>{const V=new VB,p=[],c=[];for(let i=0;i<=9;i++){const t=i/9;p.push([max(.3,r*(1-t**1.5)*(.9+.2*hsh(i,r))+(i%2?.5:0)),t*h]);c.push(ks[i%3===2?1:0])}V.re(x,-3,z,p,c,9);V.mesh(3200);solid(x,z,r)};Object.assign(LX9,{arche,aiguille,sit});
  // le château de la Loire et ses parterres
  {const S=sit(4040,1800,128,104,11,PI,460);if(S){const {bl,to,tr,fe,so,p1,ar,L,mu}=S,K='#f3ead6',K2='#e4d8bd',R='#4f5b72',F=-20;so(0,F+1,78,40,'#e2d3b2');
   bl(0,0,F,46,13,15,K);to(0,13,F,46,9.5,15,R,.7);bl(0,0,F+4,13,15.5,15,K);to(0,15.5,F+4,13,11,15,R,.5);for(const s of[-1,1]){bl(s*27,0,F+9,13,10,26,K);to(s*27,10,F+9,13,8,26,R,.6);tr(s*23,F-8,4.4,16,11,K,R);tr(s*33.6,F+22,4.2,13,10,K,R);tr(s*20.6,F+22,3.4,11,8,K,R);tr(s*7,F+11.5,2.5,17,8,K,R,12)}

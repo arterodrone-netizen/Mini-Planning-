@@ -31,6 +31,7 @@ L'ancienne île est coupée du nord au sud et une bande de 7 200 m est insérée
 | `ile/ponts.txt` | ponts de pierre |
 | `ile/styles.txt` | maisons de chaque région |
 | `ile/lieux.txt` | lieux à visiter |
+| `ile/presqu.txt` | presqu'île corse : citadelle, tours, calanques, port |
 
 > [!warning] Forme validée
 > La forme de l'île a été choisie après plusieurs essais. Ne plus la changer sans demande.

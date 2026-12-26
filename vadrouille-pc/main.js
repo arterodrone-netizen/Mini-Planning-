@@ -8,7 +8,9 @@ if(process.env.VAD_PROFIL)app.setPath('userData',process.env.VAD_PROFIL);
 protocol.registerSchemesAsPrivileged([{scheme:'jeu',privileges:{standard:true,secure:true,supportFetchAPI:true,stream:true}}]);
 const FIC=()=>path.join(app.getPath('userData'),'sauvegarde.json');
 if(!app.requestSingleInstanceLock())app.quit();else{
- app.on('second-instance',()=>{if(F){if(F.isMinimized())F.restore();F.focus()}});
+ // rouvert pendant la fermeture : le programme se relance tout seul
+ let fin=0;app.on('before-quit',()=>{fin=1});
+ app.on('second-instance',()=>{if(fin){if(fin<2){fin=2;app.relaunch()}return}if(F){if(F.isMinimized())F.restore();F.focus()}});
  ipcMain.on('lire',e=>{e.returnValue=null;for(const f of[FIC(),FIC()+'.bak'])try{const t=fs.readFileSync(f,'utf8');JSON.parse(t);e.returnValue=t;return}catch{}});
  // écriture dans un fichier à côté puis échange : une coupure ne peut pas abîmer la partie
  ipcMain.on('sauver',(e,t)=>{e.returnValue=1;try{if(typeof t!=='string'||t.length>5e6)return;JSON.parse(t);const f=FIC();fs.writeFileSync(f+'.tmp',t);if(fs.existsSync(f))fs.copyFileSync(f,f+'.bak');fs.renameSync(f+'.tmp',f)}catch(x){console.error('sauvegarde',x.message)}});

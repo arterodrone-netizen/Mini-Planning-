@@ -7,7 +7,8 @@ const entre=(a,z,b)=>{const i=h.indexOf(a),j=h.indexOf(z,i);if(i<0||j<0||h.index
 // ---- page autonome, sans Internet ----
 entre('<link rel="stylesheet" href="https://fonts','<style>','');
 r('<style>\n:root{',"<style>\n@font-face{font-family:Jost;font-weight:100 900;src:url(jost.woff2) format('woff2')}\n:root{");
-h=h.replace(/<link rel="manifest"[^>]*>\n?|<link rel="(apple-touch-)?icon"[^>]*>\n?|<meta name="(apple|mobile|theme|claude|description)[^>]*>\n?/g,'').replace(/<script>if\('serviceWorker'in[\s\S]*?<\/script>/,'').replace('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js','vendor/three.min.js');
+h=h.replace(/<link rel="manifest"[^>]*>\n?|<link rel="(apple-touch-)?icon"[^>]*>\n?|<meta name="(apple|mobile|theme|claude|description)[^>]*>\n?/g,'').replace(/<script>if\('serviceWorker'in[\s\S]*?<\/script>/,'').replace('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js','vendor/moteur.js');
+h=h.replace('vendor/three.min.js','vendor/moteur.js');if(!h.includes('src="vendor/moteur.js"'))throw Error('moteur absent');
 if(/https?:\/\/(fonts|cdn)/.test(h))throw Error('adresse externe');
 // ---- état propre au PC ----
 r("let lookB=0,lookY=0,look=0,",`// PC : zoom, touches progressives, souris
@@ -101,7 +102,22 @@ r('<div id="dest" hidden></div>','<div id="dest" hidden></div><kbd id="kmap">M</
 // pastilles de touches sur les boutons du jeu
 for(const [i,k] of [['sac','I'],['gav','G'],['rap','V']]){const a=h.indexOf(`<button id="${i}"`),b=h.indexOf('</button>',a);if(a<0)throw Error(i);h=h.slice(0,b)+`<kbd>${k}</kbd>`+h.slice(b)}
 r("if(self.TEST)self.TEST({","if(self.TEST)self.TEST({DK,camMur,camT0,BXX:BX,BXS1:()=>self.BXS9||[],K9:K,MOD:()=>modal,");
+// ---- Three.js récent ----
+r('p.updateRange.offset=trI*36;p.updateRange.count=36;','p.clearUpdateRanges();p.addUpdateRange(trI*36,36);');
+r("c[k]=c[k].replace(/(float getShadow\\([\\s\\S]*?)return shadow;/,(m,a)=>a+'vec2 eb=abs(shadowCoord.xy-.5);return mix(shadow,1.,smoothstep(.41,.495,max(eb.x,eb.y)));')","c[k]=c[k].replace('return mix( 1.0, shadow, shadowIntensity );','vec2 eb=abs(shadowCoord.xy-.5);return mix(1.,mix(shadow,1.,smoothstep(.41,.495,max(eb.x,eb.y))),shadowIntensity);')");
+r("distance(vColor,vec3(","distance(vColor.rgb,vec3(");
+// ---- réglage des graphismes : 0 Léger, 1 Normal, 2 Élevé (par défaut), 3 Ultra ; NG() donne le niveau partout ----
+r("const CH=40,chunks=[];","const NG=()=>S.gq??2;const CH=40,chunks=[];");
+r("${['Économie','Normal','Élevé'].map((n,i)=>`<button data-gq=\"${i}\" class=\"${(S.eco?0:S.hq?2:1)===i?'on':''}\">${n}</button>`).join('')}","${['Léger','Normal','Élevé','Ultra'].map((n,i)=>`<button data-gq=\"${i}\" class=\"${NG()===i?'on':''}\">${n}</button>`).join('')}");
+entre("${S.eco?\"Économie : 30","</p>","${['Léger : à choisir si le jeu ralentit.','Normal : belle image, peu de travail pour la carte graphique.','Élevé : ombres douces, lumière et longue distance. Si le jeu ralentit, il s’allège tout seul.','Ultra : tout au maximum, pour une carte graphique puissante.'][NG()]}");
+r("S.eco=d.gq==='0';S.hq=d.gq==='2';grafQ();","S.gq=+d.gq;S.eco=false;S.hq=S.gq>0;grafQ();");
+r("adopt(loc);\n","adopt(loc);S.eco=false;S.hq=NG()>0;\n");
+// vue de test : DK.cam=[x,y,z, regard x,y,z]
+r("camMur=dt=>{if(!started||VUE.on)return;","camMur=dt=>{if(DK.cam){cam.position.set(...DK.cam.slice(0,3));cam.lookAt(...DK.cam.slice(3));return}if(!started||VUE.on)return;");
+r("DK,camMur,camT0,","DK,NG,inf:()=>({appels:R.info.render.calls,triangles:R.info.render.triangles,geo:R.info.memory.geometries}),VIL9:VIL,camMur,camT0,");
+// ---- modules de la version PC : chacun change son sujet ----
+for(const f of fs.readdirSync(path.join(__dirname,'pc')).filter(f=>f.endsWith('.js')).sort())try{require('./pc/'+f)({r,entre,page:()=>h})}catch(e){throw Error(f+' : '+e.message)}
 fs.mkdirSync(O+'vendor',{recursive:true});fs.mkdirSync(O+'photos',{recursive:true});fs.writeFileSync(O+'index.html',h);
-const cp=(a,b)=>fs.copyFileSync(a,O+b);for(const f of fs.readdirSync(B+'vendor'))cp(B+'vendor/'+f,'vendor/'+f);for(const f of fs.readdirSync(B+'photos'))cp(B+'photos/'+f,'photos/'+f);
+const cp=(a,b)=>fs.copyFileSync(a,O+b);require('esbuild').buildSync({entryPoints:[path.join(__dirname,'moteur.js')],bundle:true,minify:true,format:'iife',globalName:'THREE',target:'chrome130',legalComments:'eof',outfile:O+'vendor/moteur.js',logLevel:'error'});fs.rmSync(O+'vendor/three.min.js',{force:true});for(const f of fs.readdirSync(B+'photos'))cp(B+'photos/'+f,'photos/'+f);
 const J=path.join(__dirname,'node_modules/@fontsource-variable/jost/');cp(J+'files/jost-latin-wght-normal.woff2','jost.woff2');cp(J+'LICENSE','jost-LICENSE');
 console.log('version PC fabriquée',h.length);

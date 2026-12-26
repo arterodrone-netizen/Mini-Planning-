@@ -13,19 +13,47 @@
   },
   "devDependencies": {
     "@fontsource-variable/jost": "^5.0.0",
+    "@three.ez/instanced-mesh": "0.3.16",
     "electron": "45.8.2",
-    "electron-builder": "26.18.0"
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2",
+    "n8ao": "2.1.2",
+    "postprocessing": "6.39.6",
+    "three": "0.186.1",
+    "three-mesh-bvh": "0.10.1"
   },
   "build": {
     "appId": "com.vadrouille.pc",
     "copyright": "Vadrouille",
-    "files": ["main.js", "pont.js", "app/**", "build/icon.png", "package.json"],
-    "directories": {"output": "sortie", "buildResources": "build"},
-    "electronLanguages": ["fr", "en-US"],
+    "files": [
+      "main.js",
+      "pont.js",
+      "app/**",
+      "build/icon.png",
+      "package.json"
+    ],
+    "directories": {
+      "output": "sortie",
+      "buildResources": "build"
+    },
+    "electronLanguages": [
+      "fr",
+      "en-US"
+    ],
     "compression": "maximum",
     "publish": null,
     "afterPack": "./allege.js",
-    "win": {"target": [{"target": "nsis", "arch": ["x64"]}], "icon": "build/icon.ico"},
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico"
+    },
     "nsis": {
       "oneClick": true,
       "differentialPackage": false,
@@ -35,7 +63,9 @@
       "shortcutName": "Vadrouille",
       "runAfterFinish": true,
       "deleteAppDataOnUninstall": false,
-      "installerLanguages": ["fr_FR"],
+      "installerLanguages": [
+        "fr_FR"
+      ],
       "language": "1036",
       "artifactName": "Vadrouille-Installation-${version}.${ext}"
     }

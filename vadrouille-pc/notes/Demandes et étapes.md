@@ -24,6 +24,16 @@ Demande : garder le style minimaliste et calme, détailler les façades (souvent
 - [x] Façades : pierre, bardage, crépi, briques, cadres, volets, corniches
 - [x] Tests complets et installateur 1.1.0
 
+## Étape carte : une île plus grande
+
+Demande : agrandir l'île de 80 % vers le milieu, ajouter une presqu'île à droite, d'autres paysages français calmes, raccorder routes et rails, puis une ville dans l'esprit de Saint-Malo au nord-ouest.
+
+- [x] Forme naturelle de l'île, validée : côtes irrégulières, larges caps, presqu'île à l'est
+- [x] Île agrandie : Normandie, Val de Loire, Auvergne, Périgord, gorges du Verdon
+- [x] 21 villages, 9 lieux à visiter, 10 gares, 3 lignes de bus
+- [ ] Presqu'île corse : calanques roses, tours génoises, citadelle, petit train
+- [ ] Ville de Saint-Marlo : remparts, port, forts, plage
+
 ## Étape 3 : conduite (attend un feu vert)
 
 - [ ] Physique du véhicule avec Jolt

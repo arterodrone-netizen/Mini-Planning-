@@ -19,6 +19,21 @@ Retour : [[Vadrouille PC]]
 | `facades.js` | détails des façades |
 | `lumiere.js` | image, ombres, eau, brume |
 | `nature.js` | prairie, arbres, forêt lointaine |
+| `zile.js` et `ile/` | île agrandie, appliqué en dernier |
+
+## Île agrandie
+
+L'ancienne île est coupée du nord au sud et une bande de 7 200 m est insérée au milieu. Tout ce qui était à l'est se décale d'autant, y compris la position gardée dans les sauvegardes.
+
+| Fichier | Contenu |
+| --- | --- |
+| `ile/terres.txt` | relief, côtes, rivières, régions, routes |
+| `ile/ponts.txt` | ponts de pierre |
+| `ile/styles.txt` | maisons de chaque région |
+| `ile/lieux.txt` | lieux à visiter |
+
+> [!warning] Forme validée
+> La forme de l'île a été choisie après plusieurs essais. Ne plus la changer sans demande.
 
 ## Niveaux de graphismes
 

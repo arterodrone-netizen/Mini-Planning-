@@ -107,6 +107,10 @@ r('["Montclair",808.7,510.7,-1.734,3.05,0,0]','["Montclair",808.7,506.8,-1.734,3
 const i=h.indexOf('BLI=[['),j=h.indexOf(']];',i),k=h.slice(h.indexOf('BSI=[['),i).split('].map((s,i)=>')[0].match(/\],\[/g).length+1-B9.length;h=h.slice(0,j)+'],'+L9.map(l=>JSON.stringify([l[0],l[1],l[2],l[3].map(q=>q+k),l[4]])).join()+h.slice(j+1)}
 r('voies=()=>{for(const v of VOIE){for(const g of v.g)g[1]=gX(g[1]);','voies=()=>{for(const [vi,...g] of [[0,"Sainte-Cigale",7557,5958,-1],[0,"Aiguevive",4938,6165,1],[0,"Roquegeac",3425,6211,1],[0,"Beuvronne",3359,-648,1],[0,"Camembrey",5035,-1065,1],[1,"Amboiselle",2973,1067,1],[1,"Pont-Audacieux",4367,862,1],[1,"Saumurette",6043,626,1],[2,"Sarladou",3958,4421,-1],[2,"Bessières",5583,4033,-1]])VOIE[vi].g.push([...g,1]);for(const v of VOIE){for(const g of v.g)if(!g[4])g[1]=gX(g[1]);');
 r('zone=p=>','zone=p=>gD(p.x)?["","Normandie","Val de Loire","Volcans d’Auvergne","Périgord","Gorges du Verdon"][payV(p.x,p.z)]:');
+// six départs de plus, dans le nouveau pays
+r("];\nlet DP=DEP[0]",",['Le Port des gabares',2687.67,4900.55,1.13,5.73,9.5,3.2,-1,17.8],['Le Manoir du verger',4912.39,-732.08,2.37,.69,9.5,3.2,-1,11],['Amboiselle',2676.11,1357.93,3.09,1.02,9.5,3.2,-1,17.5],['Honfleurette',2506.13,-1116.93,3.03,.96,9.5,3.2,-1,10],['Sarladou',4171.46,5077.63,1.07,5.28,9.5,3.2,-1,18],['Murolet',6926.82,3032.33,.83,5.04,9.5,3.2,-1,10]];\nlet DP=DEP[0]");
+// pas de palmiers sur les plages normandes : des tamaris
+r("pl=(id,x,z,h,s,ry)=>{if(BZ.some(","pl=(id,x,z,h,s,ry)=>{if(id==='palm'&&z<3000&&gD(x)>-300&&x<8900)id='tamar';if(BZ.some(");
 // le chemin d'accès va jusqu'à la placette de la gare
 r("}else{const {p,e}=best;allee(","}else{const {p,e}=best,i9=S1.indexOf(e);if(i9>0&&!gr)af.push(()=>{bande(pas(...e,...A(i9<2?-13:13,fb+D1/2+5)),4.4,'#a8a098',.13)});allee(");
 R0(h0,h)};

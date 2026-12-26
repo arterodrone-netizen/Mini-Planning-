@@ -79,7 +79,7 @@ const bioV=(x,z,h,k)=>{const z0=iW(x,z),n=(vn(x*.02,z*.02)-.5)*80+(hsh(x,z)-.5)*
  if(p===3){const y=puyH(x,z);if(y>26+n*.3){for(const [X,Z,R,Y,c] of PUY)if(c&&hypot(x-X,z-Z)<R*c*.9)return sl>.9?36:0;return y>96+n?12:w>.60||sl>.5&&w>.47?7:36}return w2>.57?7:w2>.54?28:h>58?36:champ(x,z,h,sl)||36}
  if(p===4)return sl>.95?35:sl>.42&&w>.4||w2>.56?7:w2>.52&&h>40?18:champ(x,z,h,sl)||0;
  if(sl>.95)return 37;if(h>88&&s>200)return w>.60?18:w>.47?8:w>.40?15:38;return s<420?w2>.52?18:15:w2>.57?7:champ(x,z,h,sl)||15};
-const bioT=(x,z,h,k)=>{{const u=capU(x,z);if(u&&u[0]>-8&&u[0]>u[2]+(vn(x*.012,z*.012)-.5)*110+70)return capB(x,z,h,k,u[0])}const d=gD(x);if(d>0&&d>15+vn(x*.013,z*.013)*110+vn(x*.004,z*.004+2)*260+vn(z*.0016,x*.0011+6)*420)return bioV(x,z,h,k);const b=bioT1(d?x-VX<GV/2?VX-d:VX+d:fX(x),abs(z-5030)<230&&x>VX?z+(vn(x*.004,z*.004)-.5)*380*ss(230,120,abs(z-5030)):z,h,k);return b===1&&d&&h>3.4?0:b};
+const bioT=(x,z,h,k)=>{{const u=capU(x,z);if(u&&u[0]>-8&&u[0]>u[2]+(vn(x*.012,z*.012)-.5)*110+70)return capB(x,z,h,k,u[0])}const d=gD(x);if(d>0&&d>15+vn(x*.013,z*.013)*110+vn(x*.004,z*.004+2)*260+vn(z*.0016,x*.0011+6)*420)return bioV(x,z,h,k);let z1=z,x1=d?x-VX<GV/2?VX-d:VX+d:fX(x);if(x>VX)for(const c of[5030,3330]){const q=abs(z-c);if(q<330)z1+=((vn(x*.0045,z*.0045+c)-.5)*520+(vn(x*.02+c,z*.02)-.5)*70)*ss(330,150,q)}if(d){const w=min(420,d*2.2);z1+=(vn(x*.0036+9,z*.0036)-.5)*2.4*w;x1+=(vn(x*.0036,z*.0036+31)-.5)*1.2*w}const b=bioT1(x1,z1,h,k);return b===1&&d&&h>3.4?0:b};
 // passages : chaque route, voie ou autoroute coupée traverse le pays par son propre chemin
 const WR0=(x,z)=>((vn(x*.0012+2,z*.0005+3)-.5)*620+(vn(x*.0031,z*.0009+9)-.5)*180)*ss(-980,-480,z)*ss(1010,560,z)*ss(1080,2300,x)*ss(8280,7100,x);
 const WRP=(x,z)=>WZ(x,z+WR0(x,z))-z;

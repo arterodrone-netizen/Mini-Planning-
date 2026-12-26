@@ -109,6 +109,11 @@ r('voies=()=>{for(const v of VOIE){for(const g of v.g)g[1]=gX(g[1]);','voies=()=
 r('zone=p=>','zone=p=>gD(p.x)?["","Normandie","Val de Loire","Volcans d’Auvergne","Périgord","Gorges du Verdon"][payV(p.x,p.z)]:');
 // six départs de plus, dans le nouveau pays
 r("];\nlet DP=DEP[0]",",['Le Port des gabares',2687.67,4900.55,1.13,5.73,9.5,3.2,-1,17.8],['Le Manoir du verger',4912.39,-732.08,2.37,.69,9.5,3.2,-1,11],['Amboiselle',2676.11,1357.93,3.09,1.02,9.5,3.2,-1,17.5],['Honfleurette',2506.13,-1116.93,3.03,.96,9.5,3.2,-1,10],['Sarladou',4171.46,5077.63,1.07,5.28,9.5,3.2,-1,18],['Murolet',6926.82,3032.33,.83,5.04,9.5,3.2,-1,10]];\nlet DP=DEP[0]");
+// la limite de la garrigue du sud ondule au lieu de suivre une ligne droite
+r("G[k]<170&&(O+i*D>-960||","G[k]<170&&j*D+O>5030+vn(i*.0125,j*.0125)*560+(vn(i*.08,j*.08)-.5)*90&&(O+i*D>-960||");
+r("lab('Belazur',X(5600)","X(12800)>0&&X(12800)<SL&&lab('Belazur',X(12800)");r("lab('Miarritze',X(-1400)","X(-1400)>0&&X(-1400)<SL&&lab('Miarritze',X(-1400)");r("lab('Cap-Boucarot',X(-1330)","X(-1330)>0&&X(-1330)<SL&&lab('Cap-Boucarot',X(-1330)");
+// les lacs d'altitude en bleu sur la carte
+r("x.putImageData(im,0,0);const g=(a)=>(a-O)/D;","x.putImageData(im,0,0);const g=(a)=>(a-O)/D;x.fillStyle='#58b3bd';for(const e of ETG){x.beginPath();x.arc(g(e[0]),g(e[1]),e[2]/D,0,7);x.fill()}");
 // pas de palmiers sur les plages normandes : des tamaris
 r("pl=(id,x,z,h,s,ry)=>{if(BZ.some(","pl=(id,x,z,h,s,ry)=>{if(id==='palm'&&z<3000&&gD(x)>-300&&x<8900)id='tamar';if(BZ.some(");
 // le chemin d'accès va jusqu'à la placette de la gare

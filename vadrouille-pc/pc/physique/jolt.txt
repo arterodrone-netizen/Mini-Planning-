@@ -1,0 +1,91 @@
+/* ---------- Physique (Jolt) : caisse sur quatre suspensions, objets qu'on bouscule, morceaux, flottaison ---------- */
+// La conduite reste celle du jeu ; Jolt anime la caisse et tout ce qui se renverse. S'il ne démarre pas, l'ancien calcul prend le relais.
+const JO={ok:0,ox:0,oz:0,n:0,TU:new Map,OS:new Set,RF:new Map,BS:new Map,SH:new Map,act:0,neuf:0},
+ JT=32,JNP=36;// tuile de sol : 32 m, relevée tous les mètres avec une marge
+JO.init=async()=>{const J=JO.J=await JOLT.default({locateFile:()=>'vendor/jolt.wasm'}),s=new J.JoltSettings;s.mMaxWorkerThreads=0;s.mMaxBodies=4096;s.mMaxBodyPairs=8192;s.mMaxContactConstraints=4096;
+ // 0 décor, 1 objets, 2 morceaux tout neufs, 3 voiture et passants, 4 caisse, 5 morceaux
+ const f=new J.ObjectLayerPairFilterTable(6);for(const [a,b] of[[0,1],[0,2],[0,5],[1,1],[1,3],[3,5]])f.EnableCollision(a,b);const b0=new J.BroadPhaseLayer(0),b1=new J.BroadPhaseLayer(1),bp=new J.BroadPhaseLayerInterfaceTable(6,2);for(let i=0;i<6;i++)bp.MapObjectToBroadPhaseLayer(i,i?b1:b0);
+ s.mObjectLayerPairFilter=f;s.mBroadPhaseLayerInterface=bp;s.mObjectVsBroadPhaseLayerFilter=new J.ObjectVsBroadPhaseLayerFilterTable(bp,2,f,6);
+ JO.j=new J.JoltInterface(s);J.destroy(s);const ps=JO.j.GetPhysicsSystem(),B=JO.B=ps.GetBodyInterface();
+ JO.v=new J.Vec3(0,0,0);JO.w=new J.Vec3(0,0,0);JO.p=new J.RVec3(0,0,0);JO.q=new J.Quat(0,0,0,1);JO.up=new J.Vec3(0,1,0);JO.z0=new J.Vec3(0,0,0);JO.g=new J.Vec3(0,-GR,0);ps.SetGravity(JO.g);
+ // la caisse : au banc, dans le repère de la voiture ; elle monte, tangue et roule
+ {const c=new J.BodyCreationSettings(JO.sh('caisse',()=>new J.BoxShape(JO.V(1,.5,1.9),.05)),JO.P(0,0,0),JO.Q(0,0,0,1),J.EMotionType_Dynamic,4);c.mAllowedDOFs=J.EAllowedDOFs_TranslationY|J.EAllowedDOFs_RotationX|J.EAllowedDOFs_RotationZ;c.mGravityFactor=0;c.mAllowSleeping=false;c.mLinearDamping=c.mAngularDamping=0;c.mOverrideMassProperties=J.EOverrideMassProperties_CalculateInertia;c.mMassPropertiesOverride.mMass=JO.M=1200;JO.ca=B.CreateBody(c);B.AddBody(JO.ca.GetID(),J.EActivation_Activate);J.destroy(c)}
+ const kin=sh=>{const c=new J.BodyCreationSettings(sh,JO.P(0,-900,0),JO.Q(0,0,0,1),J.EMotionType_Kinematic,3);c.mFriction=.35;c.mAllowSleeping=false;const b=B.CreateBody(c);J.destroy(c);B.AddBody(b.GetID(),J.EActivation_Activate);return{b,x:0,z:0,y:-900,on:0}};
+ JO.vo=kin(JO.boite(1.12,.72,2.08));JO.pi=kin(JO.sh('pied',()=>new J.CapsuleShape(.42,.3)));JO.tr=Array.from({length:6},()=>kin(JO.boite(.9,.7,2)));
+ JO.ok=1;self.PHYSIQUE=()=>[JO.ok,JO.n,JO.OS.size]};
+JO.V=(x,y,z)=>{JO.v.Set(x,y,z);return JO.v};JO.P=(x,y,z)=>{JO.p.Set(x,y,z);return JO.p};JO.Q=(x,y,z,w)=>{JO.q.Set(x,y,z,w);return JO.q};
+JO.sh=(k,f)=>{let s=JO.SH.get(k);if(!s){s=f();s.AddRef();JO.SH.set(k,s)}return s};
+JO.boite=(a,b,c)=>{const k=v=>max(.06,round(v*20)/20);a=k(a);b=k(b);c=k(c);return JO.sh('b'+a+'_'+b+'_'+c,()=>new JO.J.BoxShape(JO.V(a,b,c),.05))};
+JO.cyl=(h,r)=>{h=max(.1,round(h*10)/10);r=max(.06,round(r*20)/20);return JO.sh('c'+h+'_'+r,()=>new JO.J.CylinderShape(h,r,.04))};
+// enveloppe d'une forme dessinée
+JO.env=(k,g,sc=1)=>JO.sh(k,()=>{const J=JO.J,a=g.attributes.position,s=new J.ConvexHullShapeSettings,vu=new Set;let L=[];for(let i=0;i<a.count;i++){const p=[a.getX(i)*sc,a.getY(i)*sc,a.getZ(i)*sc],q=p.map(v=>round(v*50)).join();if(!vu.has(q)){vu.add(q);L.push(p)}}
+ const m=[0,1,2].map(i=>[min(...L.map(p=>p[i])),max(...L.map(p=>p[i]))]);if(L.length<200&&m.every(e=>e[1]-e[0]>.03)){for(const p of L)s.mPoints.push_back(JO.V(...p));s.mMaxConvexRadius=.03;const R=s.Create();if(R.IsValid()){const h=R.Get();h.AddRef();J.destroy(s);return h}}J.destroy(s);
+ return new J.BoxShape(JO.V(...m.map(e=>max(.06,abs(e[0]),abs(e[1])))),.03)});
+JO.forme=o=>{const J=JO.J;if(o.deb){const s=max(.3,round((o.sc||1)*10)/10);return JO.env('m'+o.im.id+'_'+s,o.im.geometry,s)}const t=o.t;return t.s?JO.sh(o.k,()=>t.s(J)):JO.env(o.k,t.im.geometry)};
+// ---- le sol et les murs autour des objets ----
+JO.fixe=(sh,x,y,z,ry)=>{const J=JO.J,c=new J.BodyCreationSettings(sh,JO.P(x-JO.ox,y,z-JO.oz),JO.Q(0,sin(ry/2),0,cos(ry/2)),J.EMotionType_Static,0);c.mFriction=.7;const b=JO.B.CreateBody(c);J.destroy(c);JO.B.AddBody(b.GetID(),J.EActivation_DontActivate);return b};
+JO.ote=b=>{const i=b.GetID();JO.B.RemoveBody(i);JO.B.DestroyBody(i)};
+JO.relief=(A,x0,z0)=>{const J=JO.J,s=new J.HeightFieldShapeSettings;s.mOffset.Set(0,0,0);s.mScale.Set(1,1,1);s.mSampleCount=JNP;s.mBlockSize=2;s.mHeightSamples.resize(JNP*JNP);new Float32Array(J.HEAPF32.buffer,J.getPointer(s.mHeightSamples.data()),JNP*JNP).set(A);const R=s.Create();let b=null;if(R.IsValid())b=JO.fixe(R.Get(),x0,0,z0,0);J.destroy(s);return b};
+JO.tuile=(i,j)=>{const k=i*4096+j;let t=JO.TU.get(k);if(t){t.n=JO.n;return t}t={i,j,n:JO.n,b:[],e:[],r:[]};JO.TU.set(k,t);JO.neuf++;const x0=i*JT-1,z0=j*JT-1,A=new Float32Array(JNP*JNP),B2=new Float32Array(JNP*JNP),NO=JO.J.HeightFieldShapeConstantValues.prototype.cNoCollisionValue;let up=0;
+ for(let b=0,n=0;b<JNP;b++)for(let a=0;a<JNP;a++,n++){const x=x0+a,z=z0+b,h=H(x,z),y=max(deckY(x,z),raY(x,z),rampY(x,z),lidY(x,z));A[n]=h+LFT(x,z);if(y>h+.12){B2[n]=y;up=1}else B2[n]=NO}
+ const g=JO.relief(A,x0,z0);if(g)t.b.push(g);if(up){const g2=JO.relief(B2,x0,z0);if(g2)t.b.push(g2)}
+ // bâtiments, murs et sols construits
+ for(const e of BX.get(k)||[]){if(e[7]===2)continue;let q=JO.BS.get(e);if(!q){const y1=e[6],y0=e[7]?y1-(e.m||4):min(y1-1,H(e[0],e[1])-2),h=(y1-y0)/2,c=new JO.J.BoxShape(JO.V(max(.06,e[4]),h,max(.06,e[5])),.05);q={n:0,b:JO.fixe(c,e[0],y0+h,e[1],atan2(e[3],e[2]))};JO.BS.set(e,q)}q.n++;t.e.push(e)}
+ JO.pleins(t);return t};
+// poteaux, troncs, clôtures : des cylindres
+JO.pleins=t=>{for(const [b] of t.r)JO.ote(b);t.r=[];t.sale=0;for(let a=0;a<2;a++)for(let c=0;c<2;c++){const L=HS.get((t.i*2+a)*4096+t.j*2+c);if(L)for(let k=0;k<L.length;k+=4){const r=L[k+2],f=L[k+3];if(r<=0)continue;const x=L[k],z=L[k+1],y0=(f&&f.hw?f.y:H(x,z))-1,h=(f&&f.h||6)+1;t.r.push([JO.fixe(JO.cyl(h/2,r),x,y0+h/2,z,0),f])}}};
+JO.oublie=t=>{for(const b of t.b)JO.ote(b);for(const [b] of t.r)JO.ote(b);for(const e of t.e){const q=JO.BS.get(e);if(--q.n<=0){JO.ote(q.b);JO.BS.delete(e)}}JO.TU.delete(t.i*4096+t.j)};
+// un poteau tombe ou se répare
+JO.vis=(f,on)=>{if(!JO.ok)return;const x=f.ob?f.ob.x:f.x,z=f.ob?f.ob.z:f.z;if(!isFinite(x))return;if(f.ob){JO.retire(f.ob);if(!on)JO.reveil(x,z,4)}for(const c of f.c)for(const t of JO.TU.values())if(HS.size&&abs(t.i*JT+16-x)<28&&abs(t.j*JT+16-z)<28)t.sale=1};
+JO.reveil=(x,z,r)=>{for(const o of JO.OS)if(!o.deb&&abs(o.x-x)<r&&abs(o.z-z)<r)JO.B.ActivateBody(o.jb.GetID())};
+// ---- un objet entre dans le calcul, ou en sort ----
+JO.ajoute=o=>{const J=JO.J,t=o.t,c=new J.BodyCreationSettings(JO.forme(o),JO.P(o.x-JO.ox,o.y,o.z-JO.oz),JO.Q(o.q.x,o.q.y,o.q.z,o.q.w),J.EMotionType_Dynamic,o.deb?2:1);c.mFriction=t.fr||(o.deb?.75:.6);c.mRestitution=o.deb?.18:t.e*.8;c.mLinearDamping=t.la||.1;c.mAngularDamping=t.an||(t.round?.3:.25);c.mMaxLinearVelocity=o.deb?45:30;c.mMaxAngularVelocity=22;c.mOverrideMassProperties=J.EOverrideMassProperties_CalculateInertia;c.mMassPropertiesOverride.mMass=max(1.5,t.m*70);c.mLinearVelocity.Set(o.vx,o.vy,o.vz);c.mAngularVelocity.Set(clamp(o.wx,-12,12),clamp(o.wy,-12,12),clamp(o.wz,-12,12));
+ const b=o.jb=JO.B.CreateBody(c);J.destroy(c);JO.B.AddBody(b.GetID(),o.on||t.eau||!o.mv&&(o.k==='crate'||o.k==='cageot')&&o.pt>.03?J.EActivation_Activate:J.EActivation_DontActivate);o.ag=0;o.eau=0;JO.OS.add(o)};
+JO.retire=o=>{if(!o.jb)return;JO.ote(o.jb);o.jb=null;JO.OS.delete(o)};
+JO.vide=()=>{for(const o of[...JO.OS])JO.retire(o);for(const t of[...JO.TU.values()])JO.oublie(t)};
+// la voiture, le marcheur et la circulation poussent les objets sans être arrêtés
+JO.mene=(k,on,x,y,z,a,p,r,dt)=>{const B=JO.B,i=k.b.GetID(),A=JO.J.EActivation_Activate;if(!on){if(k.on){k.on=0;B.SetPositionAndRotation(i,JO.P(0,-900,0),JO.Q(0,0,0,1),A);B.SetLinearAndAngularVelocity(i,JO.z0,JO.z0)}return}
+ QE.set(p,a,r,'YXZ');QU.setFromEuler(QE);const q=JO.Q(QU.x,QU.y,QU.z,QU.w),P1=JO.P(x-JO.ox,y,z-JO.oz);if(!k.on||hypot(x-k.x,y-k.y,z-k.z)>max(2.5,130*dt)){B.SetPositionAndRotation(i,P1,q,A);B.SetLinearAndAngularVelocity(i,JO.z0,JO.z0)}else B.MoveKinematic(i,P1,q,dt);k.on=1;k.x=x;k.y=y;k.z=z};
+const QE=new T.Euler;
+// ---- la caisse : quatre ressorts, un par roue ----
+JO.caisse=(dt,al,ax,so)=>{const b=JO.ca,B=JO.B,i=b.GetID(),M=JO.M,s=sin(P.a),c=cos(P.a),vol=P.air>.05;let fy=0,tx=0,tz=0;
+ if(vol){fy=-M*((P.hv-.16)*95+P.wh*7);tx=-M*(P.p2*38+P.wp*4.5);tz=-M*(P.r2*26+P.wr*3)}
+ else for(let n=0;n<4;n++){const w=car.w[n],x=w.x,z=w.z,g=clamp(gnd(P.x+c*x+s*z,P.z-s*x+c*z)-(P.y-z*sin(P.pit)+x*sin(P.rol)),-.2,.24)*.6,o=JO.rl[n]=lerp(JO.rl[n],g,1-exp(-dt*26)),v=clamp((o-JO.r0[n])/dt,-3,3),y=P.hv-z*P.p2+x*P.r2,vy=P.wh-z*P.wp+x*P.wr,F9=M/4*((o-y)*118+(v-vy)*10.5);JO.r0[n]=o;fy+=F9;tx-=z*F9;tz+=x*F9}
+ if(!vol){tz+=M*al*.98*so;tx-=M*ax*.86*so}else for(let n=0;n<4;n++)JO.r0[n]=JO.rl[n]=0;
+ B.SetPositionAndRotation(i,JO.P(0,P.hv,0),JO.Q(sin(P.p2/2),0,sin(P.r2/2),1),JO.J.EActivation_Activate);B.SetLinearAndAngularVelocity(i,JO.V(0,clamp(P.wh,-9,9),0),(JO.w.Set(clamp(P.wp,-6,6),0,clamp(P.wr,-6,6)),JO.w));b.AddForce(JO.V(0,fy,0));b.AddTorque(JO.V(tx,0,tz))};JO.rl=[0,0,0,0];JO.r0=[0,0,0,0];
+JO.lis=()=>{const b=JO.ca,y=b.GetPosition().GetY(),q=b.GetRotation(),p=2*q.GetX(),r=2*q.GetZ(),v=b.GetLinearVelocity().GetY(),w=b.GetAngularVelocity(),wp=w.GetX(),wr=w.GetZ();if(!isFinite(y+p+r+v+wp+wr)){P.hv=P.p2=P.r2=P.wh=P.wp=P.wr=0;return}
+ P.hv=clamp(y,-.32,.26);P.p2=clamp(p,-.17,.17);P.r2=clamp(r,-.24,.24);P.wh=y<-.32&&v<0?-v*.25:y>.26&&v>0?0:v;P.wp=abs(p)>.17&&p*wp>0?0:wp;P.wr=abs(r)>.24&&r*wr>0?0:wr};
+// ---- un pas de calcul ----
+JO.pas=dt=>{if(!JO.ok||!started)return;try{JO.pas1(dt)}catch(e){JO.ok=0;console.warn('physique',e);for(const o of OB){o.jb=null;if(!o.deb&&o.h&&o.mv){[o.x,o.y,o.z]=o.h;o.q.copy(o.h[3]);o.on=o.mv=0}}JO.OS.clear()}};
+JO.pas1=dt=>{const n=JO.n++,B=JO.B,J=JO.J,roule=!PED.on&&!F.sky;JO.neuf=0;hitCd-=dt;
+ // le calcul se fait près de l'origine : on la déplace avec le joueur
+ {const d=hypot(P.x-JO.ox,P.z-JO.oz);if(d>2600||d>900&&!JO.act){JO.vide();JO.ox=round(P.x/JT)*JT;JO.oz=round(P.z/JT)*JT;JO.vo.on=JO.pi.on=0;for(const k of JO.tr)k.on=0}}
+ // ce qui casse cède au premier choc
+ if(roule&&abs(P.v)>4){const s=sin(P.a),c=cos(P.a);for(const o of NB){const t=o.t;if(o.dead||o.deb||!t.brk)continue;const dx=o.x-P.x,dz=o.z-P.z;if(dx*dx+dz*dz>16||o.y-t.r>P.y+2.3||o.y+t.r<P.y)continue;const lx=dx*c-dz*s,lz=dx*s+dz*c,qx=clamp(lx,-1.15,1.15),qz=clamp(lz,-2.15,2.15);let u=lx-qx,v=lz-qz,d=hypot(u,v);if(d>=t.r+.12)continue;if(d<.01){u=0;v=sign(P.v);d=1}const ux=(u*c+v*s)/d,uz=(v*c-u*s)/d,vn=(P.vx-o.vx)*ux+(P.vz-o.vz)*uz;if(vn>t.brk){smash(o.ref||(o.ref={k:o.k,ob:o,c:[],x:o.x,z:o.z}),vn);P.wp+=.35;P.wr+=(random()-.5)*.8;break}}}
+ // objets proches : ils entrent dès que leur sol est prêt
+ if(n%3===0){let q=null,m=1e9;for(const o of NB){if(o.jb||o.dead||o.i<0&&!o.deb)continue;const d=hypot(o.x-P.x,o.z-P.z)-(o.deb?200:0);if(d<46&&d<m&&o.y<H(o.x,o.z)+60){const k=floor(o.x/JT)*4096+floor(o.z/JT);if(JO.TU.has(k)){if(!JO.pret(o.x,o.z,0))continue;JO.ajoute(o)}else{m=d;q=o}}}if(q&&!JO.neuf)JO.tuile(floor(q.x/JT),floor(q.z/JT))}
+ let act=0,go=JO.OS.size>0;
+ if(go){// nettoyage, sols manquants
+  for(const o of JO.OS){if(o.dead){JO.retire(o);continue}const d=abs(o.x-P.x)+abs(o.z-P.z);if(d>190||d>95&&(!o.on||o.t.eau)){o.on=0;o.vx=o.vy=o.vz=o.wx=o.wy=o.wz=0;JO.retire(o);continue}if(o.on){JO.tuile(floor(o.x/JT),floor(o.z/JT));if(o.y<H(o.x,o.z)-6){if(!o.deb){[o.x,o.y,o.z]=o.h;o.q.copy(o.h[3]);o.mv=0;drawO(o)}o.on=0;o.vx=o.vy=o.vz=o.wx=o.wy=o.wz=0;JO.retire(o);continue}
+    // il flotte
+    if(o.y<1.1&&H(o.x,o.z)<-.2){o.eau=1;b9(o,dt)}else o.eau=0;
+    if(o.deb&&o.ag<1&&(o.ag+=dt)>=.6){o.ag=1;B.SetObjectLayer(o.jb.GetID(),5)}}}
+  if(n%40===0)for(const t of[...JO.TU.values()])if(JO.n-t.n>900)JO.oublie(t);
+  for(const t of JO.TU.values()){if(t.sale){JO.pleins(t);break}}
+  if(n%20===7)for(const o of JO.OS){const t=JO.TU.get(floor(o.x/JT)*4096+floor(o.z/JT));if(t)t.n=JO.n}}
+ else if(JO.TU.size&&n%240===0)for(const t of[...JO.TU.values()])JO.oublie(t);
+ if(go){const c=PED.on?PED.car:P;JO.mene(JO.vo,!F.sky&&c,c?c.x:0,(c?c.y:0)+.92,c?c.z:0,c?c.a:0,PED.on?0:P.pit,PED.on?0:P.rol,dt);JO.mene(JO.pi,PED.on&&!RIDE,P.x,P.y+.8,P.z,0,0,0,dt);
+  let k=0;for(const v of VBX){if(k>=JO.tr.length)break;if(abs(v.x-P.x)>45||abs(v.z-P.z)>45||!isFinite(v.y))continue;const e=JO.tr[k++],W=min(1.3,v.t.w||.9),L=v.t.L||2;if(e.v!==v){e.v=v;e.on=0;B.SetShape(e.b.GetID(),JO.boite(W,.7,L),false,J.EActivation_Activate)}JO.mene(e,1,v.x,v.y+.9,v.z,v.a,0,0,dt)}for(;k<JO.tr.length;k++){JO.mene(JO.tr[k],0);JO.tr[k].v=null}}
+ JO.j.Step(dt,go?clamp(Math.ceil(max(dt*60,hypot(P.vx,P.vz)*dt/.4)),1,3):1);
+ if(roule)JO.lis();
+ for(const o of JO.OS){const b=o.jb;if(!b.IsActive()){if(o.on){o.on=0;o.vx=o.vy=o.vz=o.wx=o.wy=o.wz=0;o.y0=o.y}continue}
+  const p=b.GetPosition(),x=p.GetX()+JO.ox,y=p.GetY(),z=p.GetZ()+JO.oz,q=b.GetRotation();o.q.set(q.GetX(),q.GetY(),q.GetZ(),q.GetW());const v=b.GetLinearVelocity(),vx=v.GetX(),vy=v.GetY(),vz=v.GetZ(),w=b.GetAngularVelocity(),dv=hypot(vx-o.vx,vy-o.vy,vz-o.vz);o.wx=w.GetX();o.wy=w.GetY();o.wz=w.GetZ();
+  if(!isFinite(x+y+z)){o.dead||([o.x,o.y,o.z]=o.h||[0,-50,0]);o.on=0;JO.retire(o);continue}
+  if(hypot(x-(o.h?o.h[0]:x),z-(o.h?o.h[2]:z))>.25)o.mv=1;o.x=x;o.y=y;o.z=z;o.vx=vx;o.vy=vy;o.vz=vz;o.on=1;act++;drawO(o);
+  // le choc se sent dans la caisse et s'entend
+  if(dv>1.6&&!o.deb){const t=o.t,d=hypot(x-P.x,z-P.z);if(roule&&d<4.6&&abs(P.v)>2){const k=min(1,dv/14)*t.m;P.wr+=(random()-.5)*k*1.3;P.wp+=k*.35*sign(P.v);const f=1-min(.16,k*.11);P.v*=f;P.vx*=f;P.vz*=f}if(hitCd<0&&d<40){hitCd=.07;const g=min(.3,dv*.022)*(1-d/44);note(t.round?150:95,0,.16,g,'triangle');if(!t.round)note(420+random()*200,0,.05,g*.35,'square')}}}
+ JO.act=act};
+const b9=(o,dt)=>{o.jb.ApplyBuoyancyImpulse(JO.P(o.x-JO.ox,.12+sin(T0*1.1+o.x*.35+o.z*.2)*.1,o.z-JO.oz),JO.up,o.t.fl||1.7,.6,.25,JO.z0,JO.g,dt)};
+JO.pret=(x,z,m)=>{const k=JO.TU.get(floor(x/JT)*4096+floor(z/JT));return !!k};
+// le marcheur est arrêté par ce qui est lourd ; un ballon ou un cône s'écarte
+JO.gene=(x,z,y)=>{let hit=0;if(JO.ok)for(const o of NB){if(!o.jb||o.deb||o.t.m<.2)continue;const ox=x-o.x,oz=z-o.z,m=o.t.r*(o.t.m>.45?.92:.74)+RAY;if(abs(ox)>m||abs(oz)>m||abs(o.y-y-.7)>1.3)continue;const d=hypot(ox,oz)||.01;if(d<m){x+=ox/d*(m-d);z+=oz/d*(m-d);hit=1}}JO.gx=x;JO.gz=z;return hit};

@@ -34,9 +34,10 @@ Demande : agrandir l'île de 80 % vers le milieu, ajouter une presqu'île à dro
 - [x] Presqu'île corse : calanques roses, tours génoises, citadelle, 3 villages, port, chapelle, bergerie, plage, petit train, bus 14 (1.3.0)
 - [x] Ville de Saint-Marlo d'après le vrai plan de Saint-Malo (IGN) : 925 maisons, remparts où l'on marche, 6 portes, château, cathédrale, bassin et avant-port, trois-mâts, môle, forts, plage du Sillon, tour Solidor, halle, musée, crêperie, gare, bus 15 (1.4.0)
 
-## Étape 3 : conduite (attend un feu vert)
+## Étape 3 : conduite
 
-- [ ] Physique du véhicule avec Jolt
+- [x] Physique avec Jolt : caisse sur quatre suspensions, objets qui se renversent et flottent (1.5.0)
+- [x] Aux 46 points de départ, la voiture regarde un passage libre
 
 ## Hors sujet, ne pas ajouter sans demande
 

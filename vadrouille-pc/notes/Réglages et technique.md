@@ -19,7 +19,8 @@ Retour : [[Vadrouille PC]]
 | `facades.js` | détails des façades |
 | `lumiere.js` | image, ombres, eau, brume |
 | `nature.js` | prairie, arbres, forêt lointaine |
-| `zile.js` et `ile/` | île agrandie, appliqué en dernier |
+| `zile.js` et `ile/` | île agrandie |
+| `zphysique.js` et `physique/` | physique Jolt, appliqué en dernier |
 
 ## Île agrandie
 
@@ -38,6 +39,22 @@ L'ancienne île est coupée du nord au sud et une bande de 7 200 m est insérée
 > [!warning] Forme validée
 > La forme de l'île a été choisie après plusieurs essais. Ne plus la changer sans demande.
 
+## Physique
+
+La conduite (vitesse, volant, adhérence) reste celle du jeu. [Jolt](https://github.com/jrouwe/JoltPhysics.js) calcule le reste.
+
+| Élément | Fonctionnement |
+| --- | --- |
+| Caisse | un corps rigide sur quatre ressorts, un par roue ; elle penche, tangue et suit le sol |
+| Objets libres | ballons, caisses, barils, cônes, ballots, tonneaux, cageots, bouées ; ils entrent dans le calcul à moins de 46 m |
+| Morceaux | troncs, planches et poteaux cassés |
+| Décor | sol relevé tous les mètres par tuiles de 32 m, bâtiments, murs, troncs, créés seulement près des objets |
+| Eau | poussée d'Archimède, tout flotte |
+
+- `physique/jolt.txt` : le calcul ; `physique/objets.txt` : tonneaux, cageots et bouées ajoutés.
+- L'origine du calcul suit le joueur, car Jolt perd en précision loin de zéro.
+- Si Jolt ne démarre pas, l'ancien calcul reprend tout seul.
+
 ## Niveaux de graphismes
 
 | Niveau | Herbe jusqu'à | Effets |
@@ -54,5 +71,5 @@ L'ancienne île est coupée du nord au sud et une bande de 7 200 m est insérée
 
 - [three.js](https://github.com/mrdoob/three.js) : le moteur
 - [postprocessing](https://github.com/pmndrs/postprocessing) : halos et couleurs
-- [JoltPhysics.js](https://github.com/jrouwe/JoltPhysics.js) : prévu pour l'étape 3
+- [JoltPhysics.js](https://github.com/jrouwe/JoltPhysics.js) : la physique
 - [obsidian-skills](https://github.com/obsidianmd/obsidian-skills) : format de ce carnet

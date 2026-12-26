@@ -2,13 +2,7 @@
 const VX=1080,GV=7200,VE=VX+GV,gX=x=>x>VX?x+GV:x,fX=x=>x<=VX?x:x>=VE?x-GV:VX,gD=x=>x>VX&&x<VE?min(x-VX,VE-x):0;
 // une ligne souple passant par des points, lue par son abscisse
 const LIG=L=>{const P=new T.CatmullRomCurve3(L.map(p=>new T.Vector3(p[0],0,p[1])),false,'centripetal').getPoints(L.length*10);return x=>{let a=0,b=P.length-1;if(x<=P[0].x)return P[0].z;if(x>=P[b].x)return P[b].z;while(b-a>1){const m=(a+b)>>1;P[m].x<=x?a=m:b=m}return lerp(P[a].z,P[b].z,(x-P[a].x)/(P[b].x-P[a].x||1))}};
-// la forme de l'île : chaque bord du pays avance ou recule, et tout ce qui s'y trouve suit la courbe
-const WNL=LIG([[1080,0],[1400,0],[1900,-160],[2500,-520],[3200,-980],[3900,-1120],[4600,-820],[5400,-60],[6100,720],[6700,960],[7250,640],[7950,0],[8280,0]]),WSL=LIG([[1080,0],[1400,0],[1900,-330],[2600,-1120],[3250,-1650],[3800,-1680],[4500,-1060],[5250,-160],[5950,480],[6500,640],[7100,430],[7900,0],[8280,0]]),
- TBV=f=>{const n=GV/8,A=new Float32Array(n+2);for(let i=0;i<=n+1;i++)A[i]=f(VX+i*8);return x=>{const u=clamp((x-VX)/8,0,n),i=floor(u);return A[i]+(A[i+1]-A[i])*(u-i)}},WNT=TBV(WNL),WST=TBV(WSL),
- WZ=(x,z)=>{if(!gD(x))return z;const a=WNT(x),b=WST(x);return z+a+(b-a)*(z+1200)/7600},iW=(x,z)=>{if(!gD(x))return z;const a=WNT(x),b=WST(x),k=(b-a)/7600;return(z-a-k*1200)/(1+k)},
- LOB=(L,x)=>{let v=(vn(x*.0042+17,L.length)-.5)*150;for(const [c,w,h] of L)v+=h*exp(-(((x-c)/w)**2));return v*ss(1350,1750,x)*ss(8000,7600,x)};
-const CNW=LIG([[1080,-1190],[1500,-1270],[2100,-1180],[2700,-1330],[3300,-1250],[3900,-1400],[4300,-1350],[4900,-1240],[5500,-1380],[6100,-1290],[6700,-1180],[7300,-1300],[7900,-1240],[8280,-1190]]),CSW=LIG([[1080,6361],[1600,6500],[2200,6370],[2800,6250],[3400,6440],[4000,6580],[4600,6420],[5200,6400],[5800,6560],[6400,6680],[7000,6560],[7600,6420],[8280,6361]]);
-const CNV=TBV(x=>WZ(x,CNW(x))-LOB([[3500,250,220],[5020,230,280],[6350,210,340],[7650,140,170]],x)*ss(90,330,abs(x-1900))),CSV=TBV(x=>WZ(x,CSW(x))+LOB([[1850,170,170],[3950,190,280],[5550,240,330],[7300,190,360]],x)*ss(90,330,abs(x-2560))),CKN=TBV(x=>1/hypot(1,(CNV(x+30)-CNV(x-30))/60)),CKS=TBV(x=>1/hypot(1,(CSV(x+30)-CSV(x-30))/60));
+const CNV=LIG([[1080,-1190],[1500,-1270],[2100,-1180],[2700,-1330],[3300,-1250],[3900,-1400],[4300,-1350],[4900,-1240],[5500,-1380],[6100,-1290],[6700,-1180],[7300,-1300],[7900,-1240],[8280,-1190]]),CSV=LIG([[1080,6361],[1600,6500],[2200,6370],[2800,6250],[3400,6440],[4000,6580],[4600,6420],[5200,6400],[5800,6560],[6400,6680],[7000,6560],[7600,6420],[8280,6361]]);
 // valleuses : là où la falaise s'ouvre sur une plage
 const VLZ=[[2700,120],[4300,170],[5760,110],[7180,130]],valZ=x=>{let v=0;for(const [c,w] of VLZ)v=max(v,exp(-(((x-c)/w)**2)));return v};
 // rivières : tracé, demi-largeur au départ et à l'arrivée ; [nom, points, l0, l1]
@@ -16,71 +10,56 @@ const FLV=[['loire',[[7000,1740],[6700,1600],[6350,1560],[6000,1680],[5650,1590]
  ['dore',[[4180,4390],[3900,4470],[3620,4540],[3300,4400],[2980,4430],[2640,4620],[2620,4860],[2830,5080],[2800,5330],[2450,5440],[2230,5640],[2290,5860],[2500,6020],[2560,6250],[2560,6520],[2570,6800]],17,30],
  ['verd',[[6230,5470],[6470,5270],[6660,5080],[6930,5150],[7130,4970],[7360,5060],[7590,4900],[7760,5010]],20,11]],
  LCV=[['loire',7040,1760,130,85],['dore',4230,4370,95,70],['verd',6190,5510,250,170]];
-const RVW=GV/8+1,RVH=1361,RVD=new Float32Array(RVW*RVH).fill(540),RVI=new Uint8Array(RVW*RVH),RVZ=-2960,FLP=[];
+const RVW=GV/8+1,RVH=1121,RVD=new Float32Array(RVW*RVH).fill(540),RVI=new Uint8Array(RVW*RVH),RVZ=-2160,FLP=[];
 {const put=(x,z,w,id,R=540)=>{for(let j=max(0,floor((z-R-RVZ)/8));j<=min(RVH-1,(z+R-RVZ)/8);j++)for(let i=max(0,floor((x-R-VX)/8));i<=min(RVW-1,(x+R-VX)/8);i++){const k=j*RVW+i,d=hypot(VX+i*8-x,RVZ+j*8-z)-w;if(d<RVD[k]){RVD[k]=d;RVI[k]=id}}};
- FLV.forEach(([n,L,a,b],id)=>{const c=new T.CatmullRomCurve3(L.map(p=>new T.Vector3(p[0],0,WZ(p[0],p[1]))),false,'centripetal'),m=round(c.getLength()/9),P=c.getSpacedPoints(m);P.forEach((p,i)=>{p.w=lerp(a,b,i/m)*(.86+vn(p.x*.012,p.z*.012)*.28);put(p.x,p.z,p.w,id)});FLP.push(P)});
- LCV.forEach(([n,x,z,a,b])=>{z=WZ(x,z);const id=FLV.findIndex(f=>f[0]===n);for(let j=0;j<RVH;j++)for(let i=0;i<RVW;i++){const X=VX+i*8-x,Z=RVZ+j*8-z,q=hypot(X/a,Z/b);if(q>4)continue;const d=(q-1)*min(a,b)*(.9+vn(X*.01+9,Z*.01)*.25),k=j*RVW+i;if(d<RVD[k]){RVD[k]=d;RVI[k]=id}}})}
+ FLV.forEach(([n,L,a,b],id)=>{const c=new T.CatmullRomCurve3(L.map(p=>new T.Vector3(p[0],0,p[1])),false,'centripetal'),m=round(c.getLength()/9),P=c.getSpacedPoints(m);P.forEach((p,i)=>{p.w=lerp(a,b,i/m)*(.86+vn(p.x*.012,p.z*.012)*.28);put(p.x,p.z,p.w,id)});FLP.push(P)});
+ LCV.forEach(([n,x,z,a,b])=>{const id=FLV.findIndex(f=>f[0]===n);for(let j=0;j<RVH;j++)for(let i=0;i<RVW;i++){const X=VX+i*8-x,Z=RVZ+j*8-z,q=hypot(X/a,Z/b);if(q>4)continue;const d=(q-1)*min(a,b)*(.9+vn(X*.01+9,Z*.01)*.25),k=j*RVW+i;if(d<RVD[k]){RVD[k]=d;RVI[k]=id}}})}
 const rivD=(x,z)=>{const u=(x-VX)/8,v=(z-RVZ)/8,i=floor(u),j=floor(v);if(i<0||j<0||i>=RVW-1||j>=RVH-1)return 540;const a=u-i,b=v-j,k=j*RVW+i;return(RVD[k]*(1-a)+RVD[k+1]*a)*(1-b)+(RVD[k+RVW]*(1-a)+RVD[k+RVW+1]*a)*b},rivI=(x,z)=>{const i=round((x-VX)/8),j=round((z-RVZ)/8);return i<0||j<0||i>=RVW||j>=RVH?0:RVI[j*RVW+i]};
 // distance signée au rivage : positive à terre
-const mrG=(x,z)=>{const e=(vn(x*.011+5,z*.011)-.5)*26+(vn(x*.04,z*.04+3)-.5)*9;return min((z-CNV(x))*CKN(x),(CSV(x)-z)*CKS(x))+e},
+const mrG=(x,z)=>{const e=(vn(x*.011+5,z*.011)-.5)*26+(vn(x*.04,z*.04+3)-.5)*9;return min(z-CNV(x),CSV(x)-z)*.985+e},
  shG=(x,z)=>{const d=gD(x),s=mrG(x,z);if(d>=270)return s;const w=ss(0,270,d);return lerp(eS1(SG,x-VX<GV/2?VX:VX+.5,z),s,w)};
 // volcans endormis d'Auvergne : [x, z, rayon, hauteur, cratère (part du rayon), profondeur]
 const PUY=[[2720,2640,330,150,.24,42],[3330,2670,300,118,0,0],[4330,2650,330,168,.22,48],[4930,2690,300,128,.2,30],[5520,2660,320,150,0,0],[2560,3450,330,136,.22,34],[3250,3500,400,238,0,0],[4560,3510,400,196,.34,40],[5230,3460,310,140,.2,34],[5830,3490,320,158,.22,44]],
- MAA=[[6420,2790,78],[2080,2720,62]];for(const L of[PUY,MAA])for(const p of L)p[1]=WZ(p[0],p[1]);
+ MAA=[[6420,2790,78],[2080,2720,62]];
 const puyH=(x,z)=>{let e=0;for(const [X,Z,R,Y,c,p] of PUY){const d=hypot(x-X,z-Z);if(d>R)continue;const n=(vn(x*.02+X,z*.02)-.5)*.06,q=min(1,d/R+n*ss(0,.4,d/R)),b=c?ss(1,c,q)**1.18:cos(min(1,q)*PI/2)**1.7;let h=Y*b;if(c&&q<c*1.25)h=min(h,Y-p*(1-ss(0,c*1.1,q)));e=max(e,h)}return e};
 const ellV=(x,z,X,Z,a,b)=>hypot((x-X)/a,(z-Z)/b);
-const terG=(x,z)=>{const z0=iW(x,z),s=mrG(x,z),n1=vn(x*.0013+3,z*.0013+7),n2=vn(x*.0052+1,z*.0052),n3=vn(x*.021,z*.021+5);
- if(s<-115)return-14;if(s<0)return max(-14,s*(z0<2e3?.24:.14));
- const wn=ss(1000,250,z0),r=rivD(x,z),id=rivI(x,z);let h=16+n1*34+n2*10+n3*2;h=lerp(h,40+n1*22+n2*9+n3*1.5,wn);
+const terG=(x,z)=>{const s=mrG(x,z),n1=vn(x*.0013+3,z*.0013+7),n2=vn(x*.0052+1,z*.0052),n3=vn(x*.021,z*.021+5);
+ if(s<-115)return-14;if(s<0)return max(-14,s*(z<2e3?.24:.14));
+ const wn=ss(1000,250,z),r=rivD(x,z),id=rivI(x,z);let h=16+n1*34+n2*10+n3*2;h=lerp(h,40+n1*22+n2*9+n3*1.5,wn);
  // Loire : large vallée claire
- if(r<540&&id===0){h=lerp(4.6+n2*3+n3*.8,h,ss(40,z0<500?230:480,r))}
+ if(r<540&&id===0){h=lerp(4.6+n2*3+n3*.8,h,ss(40,z<500?230:480,r))}
  // Auvergne : plateau, puis les cônes
- {const w=ss(2050,2400,z0)*ss(4100,3750,z0)*ss(1500,2100,x)*ss(7100,6300,x);if(w>0){h=lerp(h,34+n1*16+n2*7+n3*2,w)+puyH(x,z);for(const [X,Z,R] of MAA){const d=hypot(x-X,z-Z);if(d<R*2.4)h+=26*exp(-(((d-R*1.35)/(R*.42))**2))-(d<R*1.1?9*(1-d/(R*1.1)):0)}}}
+ {const w=ss(2050,2400,z)*ss(4100,3750,z)*ss(1500,2100,x)*ss(7100,6300,x);if(w>0){h=lerp(h,34+n1*16+n2*7+n3*2,w)+puyH(x,z);for(const [X,Z,R] of MAA){const d=hypot(x-X,z-Z);if(d<R*2.4)h+=26*exp(-(((d-R*1.35)/(R*.42))**2))-(d<R*1.1?9*(1-d/(R*1.1)):0)}}}
  // Périgord : plateau calcaire, vallée plate, falaises blondes
- {const w=ss(4080,4330,z0)*ss(1250,1650,x)*ss(5200,4500,x);if(w>0){h=lerp(h,44+n1*30+n2*8+n3*2,w);if(r<540&&id===1){const f=vn(x*.0045+2,z*.0045+4),q=70+n2*70,c=ss(.40,.52,f),v=5+n3*1.6+n2*2;h=lerp(v,h,lerp(ss(q-20,q+250,r),ss(q,q+15,r)*.86+ss(q+15,q+120,r)*.14,c))}}}
+ {const w=ss(4080,4330,z)*ss(1250,1650,x)*ss(5200,4500,x);if(w>0){h=lerp(h,44+n1*30+n2*8+n3*2,w);if(r<540&&id===1){const f=vn(x*.0045+2,z*.0045+4),q=70+n2*70,c=ss(.40,.52,f),v=5+n3*1.6+n2*2;h=lerp(v,h,lerp(ss(q-20,q+250,r),ss(q,q+15,r)*.86+ss(q+15,q+120,r)*.14,c))}}}
  // hauts plateaux entaillés par les gorges
- {const e=ellV(x,z0,6880,5060,1150,560),w=ss(1.04,.52,e);if(w>0){h=lerp(h,104+n1*34+n2*9+n3*2,w);if(r<540&&id===2){const q=x<6420?46:13+n2*9,k=ss(6300,6560,x);h=min(h,lerp(lerp(3+r*.12,h,ss(30,240,r)),3+(h-3)*(ss(q,q+13,r)*.62+ss(q+15,q+27,r)*.38),k)+(r<q?0:n3*2))}}}
- if(id===2&&r<240&&ellV(x,z0,6880,5060,1150,560)>1)h=lerp(4+n2*3,h,ss(12,220,r));
+ {const e=ellV(x,z,6880,5060,1150,560),w=ss(1.04,.52,e);if(w>0){h=lerp(h,104+n1*34+n2*9+n3*2,w);if(r<540&&id===2){const q=x<6420?46:13+n2*9,k=ss(6300,6560,x);h=min(h,lerp(lerp(3+r*.12,h,ss(30,240,r)),3+(h-3)*(ss(q,q+13,r)*.62+ss(q+15,q+27,r)*.38),k)+(r<q?0:n3*2))}}}
+ if(id===2&&r<240&&ellV(x,z,6880,5060,1150,560)>1)h=lerp(4+n2*3,h,ss(12,220,r));
  // rivages
- if(z0<2e3){const v=valZ(x),c=4+n2*3;h=lerp(h,c+s*.055,v*ss(620,140,s));h=v>.35?min(h,.4+s*lerp(1.6,.075,ss(.35,.8,v))+max(0,s-60)*.2):h*ss(-2,13,s)}
+ if(z<2e3){const v=valZ(x),c=4+n2*3;h=lerp(h,c+s*.055,v*ss(620,140,s));h=v>.35?min(h,.4+s*lerp(1.6,.075,ss(.35,.8,v))+max(0,s-60)*.2):h*ss(-2,13,s)}
  else{const f=vn(x*.0032+8,2)*ss(0,1,1),c=ss(.60,.74,f);h=lerp(min(h,.3+s*.075+max(0,s-90)*.18),h*ss(-2,16,s),c)}
  return max(h,.25)};
-// caps et presqu'îles tout autour : une échine de points [x, z, demi-largeur] ; style 0 lande et falaises, 1 pins et sable, 2 terre rouge et garrigue, 3 roche rose et maquis
-const CPQ=[[0,[[-1500,-420,330],[-1950,-560,400],[-2380,-960,420],[-2480,-1500,400],[-2380,-2050,400],[-2150,-2420,280]]],[1,[[-1500,1120,330],[-1950,1180,330],[-2350,1330,260],[-2620,1620,190],[-2720,1950,120]]],[1,[[-1560,3000,300],[-1920,2960,270],[-2220,2820,170]]],
- [2,[[-850,6350,480],[-1300,6700,440],[-1700,6950,380],[-2100,7080,280],[-2420,7050,160]]],[2,[[60,6500,400],[250,6880,360],[520,7180,270],[840,7340,170]]],[0,[[-360,-1450,400],[-430,-1800,350],[-300,-2130,250],[-60,-2330,140]]],
- [0,[[9450,-1200,480],[9540,-1620,410],[9760,-1980,330],[10080,-2230,240],[10400,-2300,140]]],[2,[[8560,6120,400],[8480,6560,390],[8610,6980,320],[8880,7260,190]]],[0,[[12950,-250,330],[13110,-640,270],[13330,-880,170]]],
- [3,[[15050,4750,430],[15550,4650,480],[16050,4300,560],[16450,3750,600],[16650,3100,560],[16700,2450,470],[16620,1850,340],[16480,1400,190]]],[3,[[16100,4500,430],[16500,5000,400],[16750,5500,280],[16820,5900,140]]]]
- .map(([st,L])=>{const P=new T.CatmullRomCurve3(L.map(p=>new T.Vector3(p[0],p[2],p[1])),false,'centripetal').getPoints(L.length*9);let x0=9e9,x1=-9e9,z0=9e9,z1=-9e9;for(const p of P){x0=min(x0,p.x-p.y);x1=max(x1,p.x+p.y);z0=min(z0,p.z-p.y);z1=max(z1,p.z+p.y)}return{st,P,x0:x0-170,x1:x1+170,z0:z0-170,z1:z1+170}});
-let capS=0;const capD=(x,z)=>{let m=-999;for(const c of CPQ){if(x<c.x0||x>c.x1||z<c.z0||z>c.z1)continue;const P=c.P;let e=-999;for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],ux=b.x-a.x,uz=b.z-a.z,t=clamp(((x-a.x)*ux+(z-a.z)*uz)/(ux*ux+uz*uz||1),0,1),d=a.y+(b.y-a.y)*t-hypot(x-a.x-ux*t,z-a.z-uz*t);if(d>e)e=d}if(e>m){m=e;capS=c.st}}if(m<-200)return-999;return m+(vn(x*.0065+9,z*.0065)-.5)*190+(vn(x*.021,z*.021+4)-.5)*62+(vn(x*.06+2,z*.06)-.5)*14},
- capT=(x,z,d)=>{const st=capS,n1=vn(x*.0021+3,z*.0021),n2=vn(x*.008+1,z*.008),n3=vn(x*.03,z*.03+5);if(d<0)return max(-14,d*(st===1?.075:.2));
-  if(st===1){const dune=ss(30,80,d)*(3+n2*7+n3*1.5);return .2+min(d*.05,3.2)+dune}
-  const f=ss(.42,.56,vn(x*.0046+6,z*.0046+st)),y=(st===3?16+ss(60,420,d)*(30+n1*105)+n2*16+n3*3:st===2?12+ss(40,260,d)*(8+n1*26)+n2*9+n3*2:13+ss(30,240,d)*(6+n1*20)+n2*8+n3*1.5);
-  return lerp(min(y,.25+d*.07+max(0,d-70)*.2),y*ss(-2,st===3?22:12,d),f)},
- capB=(x,z,h,k,d)=>{const st=capS,gx=(G[k+2]||h)-(G[k-2]||h),gz=(G[k+N*2]||h)-(G[k-N*2]||h),sl=hypot(gx,gz)/16,w=vn(x*.0045+3,z*.0045)*.6+vn(x*.017+7,z*.017)*.4;
-  if(d<38&&h<3.2)return 1;if(st===1)return d<95?2:w>.42?26:2;if(st===0)return sl>1.3?4:d<130||w<.45?32:w>.58?7:0;if(st===2)return sl>1?3:w>.55?18:15;return sl>.85?37:w>.52?18:15};
-const baseT=(x,z)=>{const c=capD(x,z);if(c<-190)return baseT0(x,z);const q=capT(x,z,c),h=baseT0(x,z);return max(h,q)};
-const baseT0=(x,z)=>{const d=gD(x);if(!d)return baseT1(fX(x),z);let h=terG(x,z);if(d<270){const k=(vn(x*.008+31,z*.008)-.5)*d*.9;h=lerp(baseT1(x-VX<GV/2?VX-4:VX+4,z+k),h,ss(10,270,d))}
+const baseT=(x,z)=>{const d=gD(x);if(!d)return baseT1(fX(x),z);let h=terG(x,z);if(d<270){const k=(vn(x*.008+31,z*.008)-.5)*d*.9;h=lerp(baseT1(x-VX<GV/2?VX-4:VX+4,z+k),h,ss(10,270,d))}
  const r=rivD(x,z);if(r<16&&(r<0||h>0))h=r<0?min(h,max(-4.6,-1.1+r*.32)):lerp(-1.1,max(h,2.1),ss(0,rivI(x,z)===2&&x>6420?5:13,r));return h};
 // régions vues depuis la nouvelle île
-const eS0=(A,x,z)=>gD(x)?shG(x,z):eS1(A,fX(x),z),eS=(A,x,z)=>{if(FL)return eS1(A,x,z);const e=eS0(A,x,z),c=capD(x,z);return c>e?c:e},eC=(A,x,z)=>FL?eC1(A,x,z):gD(x)?20:eC1(A,fX(x),z),ecG=(x,z)=>FL?ecG1(x,z):gD(x)?0:ecG1(fX(x),z),
+const eS=(A,x,z)=>FL?eS1(A,x,z):gD(x)?shG(x,z):eS1(A,fX(x),z),eC=(A,x,z)=>FL?eC1(A,x,z):gD(x)?20:eC1(A,fX(x),z),ecG=(x,z)=>FL?ecG1(x,z):gD(x)?0:ecG1(fX(x),z),
  cityD=(x,z)=>FL?cityD1(x,z):cityD1(fX(x),z)+gD(x),cityR=(x,z)=>FL?cityR1(x,z):cityR1(fX(x),z),cityY=(x,z)=>FL?cityY1(x,z):cityY1(fX(x),z),CTY=(x,z)=>FL?CTY1(x,z):gD(x)?0:CTY1(fX(x),z),
  fwN=(x,z)=>FL?fwN1(x,z):gD(x)?0:fwN1(fX(x),z),dV=f=>(x,z)=>{if(FL)return f(x,z);const e=f(fX(x),z),d=gD(x);return d?(e||-1)-d/160:e},NRD=dV(NRD1),ALZ=dV(ALZ1),LRZ=dV(LRZ1),
  SAV=(x,z)=>FL?SAV1(x,z):!gD(x)&&SAV1(fX(x),z),LGN=(x,z)=>FL?LGN1(x,z):gD(x)?0:LGN1(fX(x),z),MIA=(x,z)=>FL?MIA1(x,z):gD(x)?0:MIA1(fX(x),z),bassD=(x,z)=>FL?bassD1(x,z):gD(x)?99:bassD1(fX(x),z),JUR=(x,z)=>!gD(x)&&JUR1(fX(x),z);
 const BA9=b=>b<35||b>38?b:[19,13,19,18][b-35];
 // pays du milieu : 1 Normandie, 2 Loire, 3 Auvergne, 4 Périgord, 5 Verdon ; 0 ailleurs
-const payV=(x,z)=>{if(!gD(x))return 0;z=iW(x,z);{const a=(vn(x*.0021+4,z*.0021)-.5)*760+(vn(x*.007,z*.007+3)-.5)*240,b=(vn(x*.0021,z*.0021+8)-.5)*620+(vn(x*.007+5,z*.007)-.5)*200;x+=a;z+=b}if(z<880+(vn(x*.004,z*.004)-.5)*240)return 1;if(z>3980+(vn(x*.004+7,z*.004)-.5)*200)return x<4900+(vn(x*.003,z*.003+4)-.5)*500?4:5;return z<2190+(vn(x*.004+3,z*.004)-.5)*220||x<1700||x>6750?2:3};
-const bioV=(x,z,h,k)=>{const z0=iW(x,z),n=(vn(x*.02,z*.02)-.5)*80+(hsh(x,z)-.5)*14,gx=(G[k+2]||h)-(G[k-2]||h),gz=(G[k+N*2]||h)-(G[k-N*2]||h),sl=hypot(gx,gz)/16,w=vn(x*.0045+3,z*.0045)*.6+vn(x*.017+7,z*.017)*.4,w2=vn(x*.0014+3,z*.0014)*.5+vn(x*.0045+7,z*.0045+1)*.36+vn(x*.016,z*.016)*.14,s=shG(x,z),r=rivD(x,z),id=rivI(x,z),p=payV(x,z);
- if(s<34+n*.3&&(h<3.2||s<4)&&!(z0<2e3&&h>4.5))return 1;if(r<3+n*.08&&r<540&&h<3.4)return id===0&&w>.42?1:id===2?37:0;
- if(z0<2e3&&s<46+n*.2&&(sl>.35||h>5))return 32;
+const payV=(x,z)=>{if(!gD(x))return 0;{const a=(vn(x*.0021+4,z*.0021)-.5)*760+(vn(x*.007,z*.007+3)-.5)*240,b=(vn(x*.0021,z*.0021+8)-.5)*620+(vn(x*.007+5,z*.007)-.5)*200;x+=a;z+=b}if(z<880+(vn(x*.004,z*.004)-.5)*240)return 1;if(z>3980+(vn(x*.004+7,z*.004)-.5)*200)return x<4900+(vn(x*.003,z*.003+4)-.5)*500?4:5;return z<2190+(vn(x*.004+3,z*.004)-.5)*220||x<1700||x>6750?2:3};
+const bioV=(x,z,h,k)=>{const n=(vn(x*.02,z*.02)-.5)*80+(hsh(x,z)-.5)*14,gx=(G[k+2]||h)-(G[k-2]||h),gz=(G[k+N*2]||h)-(G[k-N*2]||h),sl=hypot(gx,gz)/16,w=vn(x*.0045+3,z*.0045)*.6+vn(x*.017+7,z*.017)*.4,w2=vn(x*.0014+3,z*.0014)*.5+vn(x*.0045+7,z*.0045+1)*.36+vn(x*.016,z*.016)*.14,s=shG(x,z),r=rivD(x,z),id=rivI(x,z),p=payV(x,z);
+ if(s<34+n*.3&&(h<3.2||s<4)&&!(z<2e3&&h>4.5))return 1;if(r<3+n*.08&&r<540&&h<3.4)return id===0&&w>.42?1:id===2?37:0;
+ if(z<2e3&&s<46+n*.2&&(sl>.35||h>5))return 32;
  if(p===1)return sl>1?32:w2>.60?7:w2>.565&&w>.5?11:champ(x,z,h,sl)||0;
  if(p===2){if(r<90&&id===0&&w>.6)return 7;return w2>.585?w>.55?11:7:champ(x,z,h,sl)||0}
  if(p===3){const y=puyH(x,z);if(y>26+n*.3){for(const [X,Z,R,Y,c] of PUY)if(c&&hypot(x-X,z-Z)<R*c*.9)return sl>.9?36:0;return y>96+n?12:w>.60||sl>.5&&w>.47?7:36}return w2>.57?7:w2>.54?28:h>58?36:champ(x,z,h,sl)||36}
  if(p===4)return sl>.95?35:sl>.42&&w>.4||w2>.56?7:w2>.52&&h>40?18:champ(x,z,h,sl)||0;
  if(sl>.95)return 37;if(h>88&&s>200)return w>.60?18:w>.47?8:w>.40?15:38;return s<420?w2>.52?18:15:w2>.57?7:champ(x,z,h,sl)||15};
-const bioT=(x,z,h,k)=>{{const c=capD(x,z);if(c>-6){const e=eS0(SG,x,z);if(c>e+(vn(x*.012,z*.012)-.5)*120+30)return capB(x,z,h,k,c)}}const d=gD(x);if(d>0&&d>15+vn(x*.013,z*.013)*90+vn(x*.004,z*.004+2)*240)return bioV(x,z,h,k);return bioT1(d?x-VX<GV/2?VX:VX+.5:fX(x),z,h,k)};
+const bioT=(x,z,h,k)=>{const d=gD(x);if(d>0&&d>15+vn(x*.013,z*.013)*90+vn(x*.004,z*.004+2)*240)return bioV(x,z,h,k);return bioT1(d?x-VX<GV/2?VX:VX+.5:fX(x),z,h,k)};
 // passages : chaque route, voie ou autoroute coupée traverse le pays par son propre chemin
-const WR0=(x,z)=>((vn(x*.0012+2,z*.0005+3)-.5)*620+(vn(x*.0031,z*.0009+9)-.5)*180)*ss(-980,-480,z)*ss(1010,560,z)*ss(1080,2300,x)*ss(8280,7100,x);
-const WRP=(x,z)=>WZ(x,z+WR0(x,z))-z;
+const WRP=(x,z)=>((vn(x*.0012+2,z*.0005+3)-.5)*620+(vn(x*.0031,z*.0009+9)-.5)*180)*ss(-980,-480,z)*ss(1010,560,z)*ss(1080,2300,x)*ss(8280,7100,x);
 const LIG9=P=>{const f=LIG(P),L=[];for(let i=0;i<=72;i++){const x=VX+i*100,z=f(x);L.push([x,z+WRP(x,z)])}return L};
 const PASV=[[-1086,-1060,1300,-960,1700,-900,1930,-930,2200,-1080,2700,-1040,3300,-1170,3900,-1060,4300,-1040,4900,-1170,5500,-1080,6100,-980,6700,-1060,7300,-1040,7900,-1086],
  [-776,-700,1600,-760,2300,-640,3000,-760,3700,-680,4400,-780,5200,-690,6000,-780,6800,-700,7500,-776],[-678,-560,1600,-590,2300,-490,3000,-600,3700,-520,4400,-620,5200,-530,6000,-620,6800,-550,7500,-678],
@@ -93,10 +72,10 @@ const PASV=[[-1086,-1060,1300,-960,1700,-900,1930,-930,2200,-1080,2700,-1040,330
  [5813,5710,1700,5720,2250,5700,2900,5660,3500,5700,4200,5780,4800,5910,5400,6010,6000,5970,6700,5870,7400,5813],[5913,5870,1700,5930,2350,5900,2900,5860,3500,5900,4200,5960,4800,6090,5400,6160,6000,6140,6700,6030,7400,5913],
  [6229,6345,1600,6215,2200,6100,2560,6110,2800,6300,3400,6440,4000,6290,4600,6265,5200,6420,5800,6540,6400,6420,7000,6285,7600,6229]].map(L=>{const P=[[VX,L[0]]];for(let i=1;i<L.length-1;i+=2)P.push([L[i+1],L[i]]);P.push([VE,L[L.length-1]]);return{z:L[0],f:LIG(LIG9(P))}});
 const pasV=z=>PASV.reduce((a,b)=>abs(b.z-z)<abs(a.z-z)?b:a),
- passe2=(a,b,pas=64)=>{const ga=a[0]<=VX,gb=b[0]<=VX;if(ga===gb)return[];const t=clamp((VX-a[0])/(b[0]-a[0]),0,1),o=lerp(a[1],b[1],t),c=pasV(o),q=abs(c.z-o)<90,n=round(GV/pas),L=[];for(let i=0;i<=n;i++){const x=VX+i*GV/n,e=o-c.z,w=ss(0,.05,min(i/n,1-i/n)),k=q?c.f(x)+e*(1-w)+(vn(x*.0052+c.z,c.z*.1)-.5)*34*w:WZ(x,o+(vn(x*.004,o)-.5)*120*w);if(i===0&&abs((ga?a[0]:b[0])-VX)<30||i===n&&abs((ga?b[0]:a[0])-VX)<30)continue;L.push([x,k])}return ga?L:L.reverse()},
+ passe2=(a,b,pas=64)=>{const ga=a[0]<=VX,gb=b[0]<=VX;if(ga===gb)return[];const t=clamp((VX-a[0])/(b[0]-a[0]),0,1),o=lerp(a[1],b[1],t),c=pasV(o),q=abs(c.z-o)<90,n=round(GV/pas),L=[];for(let i=0;i<=n;i++){const x=VX+i*GV/n,e=o-c.z,w=ss(0,.05,min(i/n,1-i/n)),k=q?c.f(x)+e*(1-w)+(vn(x*.0052+c.z,c.z*.1)-.5)*34*w:o+(vn(x*.004,o)-.5)*120*w;if(i===0&&abs((ga?a[0]:b[0])-VX)<30||i===n&&abs((ga?b[0]:a[0])-VX)<30)continue;L.push([x,k])}return ga?L:L.reverse()},
  LV2=new Set,PV2=new Set,NV2=new Set,decV=(L,c,pas)=>{if(!L||LV2.has(L))return L;LV2.add(L);for(let i=L.length-(c?0:1);i-->0;){const a=L[i],b=L[(i+1)%L.length],A=PV2.has(a)?[fX(a[0]),a[1]]:a,B1=PV2.has(b)?[fX(b[0]),b[1]]:b;if(NV2.has(a)||NV2.has(b))continue;const q=passe2(A,B1,pas);if(q.length){for(const e of q)NV2.add(e);L.splice(i+1,0,...q)}}for(const p of L)if(!PV2.has(p)&&!NV2.has(p)){PV2.add(p);p[0]=gX(p[0])}return L};
 {CTR2[0]=gX(CTR2[0]);for(const p of PL)p.x=gX(p.x);for(const g of GIR)g.x=gX(g.x);for(const r of ROADS){if(r.g){r.p=circ(r.g).p;LV2.add(r.p)}else decV(r.p,r.c)}for(const r of RTE)decV(r.p);for(const h of HWY)decV(h.p,0,240);for(const L of[...SENT,...SENV])decV(L);for(const v of VOUS)for(let i=2;i<v.length;i+=2)v[i]=gX(v[i]);for(const t of TORR)decV(t.p);for(const t of CAN)decV(t.p);for(const e of ETG)e[0]=gX(e[0]);for(const p of RING0)if(!PV2.has(p)){PV2.add(p);p[0]=gX(p[0])}}
-ETG.push(...[[4560,3510,74],[6420,2790,72],[2080,2720,56]].map(([x,z,r])=>[x,WZ(x,z),r]));
+ETG.push([4560,3510,74],[6420,2790,72],[2080,2720,56]);
 // chemins du pays : [identifiant, nom, noeuds], un noeud = [x, z] ou [x, 'r' + ordonnée d'origine d'une route traversée]
 const CHN9=[['auge',"Route du Pays d'Auge",[[3000,'r-1086'],[2960,-900],[3010,'r-776'],[3060,-480],[3020,'r-373'],[2960,-60],[3000,'r536'],[3060,800],[3040,'r1070']]],
  ['caux','Route des Valleuses',[[4420,'r-1086'],[4400,-900],[4440,'r-776'],[4500,-520],[4460,'r-373'],[4420,60],[4470,'r536'],[4430,820],[4480,'r1070']]],
@@ -114,9 +93,3 @@ const CHN9=[['auge',"Route du Pays d'Auge",[[3000,'r-1086'],[2960,-900],[3010,'r
  ['calanque','Route des Pins hauts',[[6950,'r5357'],[6990,5950],[6950,'r5913'],[6990,6250],[6950,'r6229']]]];
 {const rz=(x,s)=>{const o=+s.slice(1);let b=null,m=1e9;for(const r of ROADS)if(!r.g&&!r.vn)for(const e of r.p)if(NV2.has(e)&&abs(e[0]-x)<34&&abs(e[1]-pasV(o).f(x))<70){const d=abs(e[0]-x);if(d<m){m=d;b=e}}return b||[x,pasV(o).f(x)]};
  for(const [i,n,L] of CHN9){const p=L.map(([x,z])=>typeof z==='string'?[...rz(x,z)]:[x,z+WRP(x,z)]),e={p,m:0,t:0,n,id:i,nw:1,vn:1};LV2.add(p);ROADS.push(e);RTE.push(e)}}
-
-// routes des caps : une boucle qui longe un rivage à l'aller et l'autre au retour
-{const near9=(x,z,no)=>{let b=null,m=1e9;for(const r of ROADS)if(!r.g&&!r.cap&&r.p)for(const e of r.p){const d=hypot(e[0]-x,e[1]-z);if(d<m&&(!no||hypot(e[0]-no[0],e[1]-no[1])>120)){m=d;b=e}}return b},
- NM=[['malouin','Route de la Pointe du Large'],['ferret','Route du Cap des Pins'],['sables','Route de la Pointe des Sables'],['rouges','Route du Cap Rouge'],['garrigues','Route du Cap Garrigue'],['landes','Route de la Pointe du Nord'],['bruyere','Route de la Longue Pointe'],['calas','Route du Cap de Calas'],['grisnez','Route du Cap Gris'],['corse','Route de la Presqu\'île'],['cala','Route des Calanques roses']];
- CPQ.forEach((c,ci)=>{const P=c.P,n=P.length,A=[],B1=[];let l=0;for(let i=1;i<n;i++){const a=P[i-1],b=P[i],d=hypot(b.x-a.x,b.z-a.z);l+=d;if(l<(i<n*.3?150:95)||i<n*.16||i>n*.9)continue;l=0;const e=max(26,b.y*.5),ux=(b.x-a.x)/d,uz=(b.z-a.z)/d,w=(vn(b.x*.006,b.z*.006+ci)-.5)*40;A.push([b.x-uz*(e+w),b.z+ux*(e+w)]);B1.push([b.x+uz*(e-w),b.z-ux*(e-w)])}
-  const a=near9(...A[0]),b=near9(...B1[0],a),t=P[floor(n*.93)],p=[[...a],...A,[t.x,t.z],...B1.reverse(),[...b]],e={p,m:0,t:0,n:NM[ci][1],id:NM[ci][0],nw:1,vn:1,cap:1};LV2.add(p);ROADS.push(e);RTE.push(e)})}

@@ -24,9 +24,11 @@
     "electronLanguages": ["fr", "en-US"],
     "compression": "maximum",
     "publish": null,
+    "afterPack": "./allege.js",
     "win": {"target": [{"target": "nsis", "arch": ["x64"]}], "icon": "build/icon.ico"},
     "nsis": {
       "oneClick": true,
+      "differentialPackage": false,
       "perMachine": false,
       "createDesktopShortcut": "always",
       "createStartMenuShortcut": true,

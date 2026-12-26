@@ -124,6 +124,8 @@ r("u:1,x:-1625,z:-830,f:20,r:40","u:1,x:-1642,z:-808,f:20,r:40");
 r("const da=(dr-(n-1)/2)*(w/n),T1=sp.toit(","if(o.hid)for(let i=F.length;i-->0;){const f=F[i],p=L.w(...(f[3]===0?[f[0],0,E+.8]:f[3]===2?[f[0],0,-E-.8]:f[3]===1?[W+.8,0,f[2]]:[-W-.8,0,f[2]]));if(o.hid(p[0],p[2],y+f[1]))F.splice(i,1)}const da=(dr-(n-1)/2)*(w/n),T1=sp.toit(");
 // les boutiques de Saint-Marlo prennent les derniers noms, les autres gardent le leur
 r(" out.forEach((e,i)=>{const n=NBO[i]"," out.sort((a,b)=>(a.ml||0)-(b.ml||0));out.forEach((e,i)=>{const n=NBO[i]");
+// une partie laissée là où la ville s'élève maintenant reprend sur la route du port
+r("if(!rep)glis0();load();started=true","if(rep&&!S.m4&&S.x<-1840&&S.z<-520&&(H(S.x,S.z)<1.5||obbHit(S.x,S.z,3,3,0)||hitAt(S.x,S.z,1.5))){S.x=-2344;S.z=-934.71;S.a=3.1}S.m4=1;if(!rep)glis0();load();started=true");
 // six départs de plus, dans le nouveau pays
 r("];\nlet DP=DEP[0]",",['Le Port des gabares',2687.67,4900.55,1.13,5.73,9.5,3.2,-1,17.8],['Le Manoir du verger',4912.39,-732.08,2.37,.69,9.5,3.2,-1,11],['Amboiselle',2676.11,1357.93,3.09,1.02,9.5,3.2,-1,17.5],['Honfleurette',2506.13,-1116.93,3.03,.96,9.5,3.2,-1,10],['Sarladou',4171.46,5077.63,1.07,5.28,9.5,3.2,-1,18],['Murolet',6926.82,3032.33,.83,5.04,9.5,3.2,-1,10],['La Citadelle de Bonifara',16487.79,4101.86,5.49,3.81,9.5,3.2,-1,17.5],['Les Calanques roses',16155.27,2804.86,1.67,6.27,9.5,3.2,-1,18],['Portu-Rosu',15590.6,3511.52,3.51,1.83,9.5,3.2,-1,10],['Saint-Marlo',-2212.96,-1370.76,2.79,1.11,9.5,3.2,-1,10],['Le Port de Saint-Marlo',-2344,-934.71,1.79,6.39,9.5,3.2,-1,10],['La Plage du Sillon',-2371.27,-1543.56,5.97,4.29,9.5,3.2,-1,17.5]];\nlet DP=DEP[0]");
 // la limite de la garrigue du sud ondule au lieu de suivre une ligne droite
